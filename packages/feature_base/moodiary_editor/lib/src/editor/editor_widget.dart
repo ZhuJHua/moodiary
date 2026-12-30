@@ -233,6 +233,7 @@ class MoodiaryEditorController {
           'displayName': l10n.editor.recording.name(
             time: TimeFormat.clock(file.startedAt),
           ),
+          'focus': false,
         });
       });
     } catch (_) {

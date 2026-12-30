@@ -12,9 +12,9 @@ abstract interface class PhotoInsertion {
 typedef PhotoSave = Future<String?> Function(PhotoAsset asset, PhotoFile file);
 
 class PendingPhoto {
-  PendingPhoto._(this.asset, this._library, this._target, this._save);
+  PendingPhoto._(this.asset, this.library, this._target, this._save);
   final PhotoAsset asset;
-  final PhotoLibrary _library;
+  final PhotoLibrary library;
   final PhotoInsertion _target;
   final PhotoSave _save;
   PhotoError? error;
@@ -95,7 +95,7 @@ class PhotoImports extends ChangeNotifier {
 
   Future<void> _import(PendingPhoto job) async {
     try {
-      final export = _export = job._library.export(
+      final export = _export = job.library.export(
         job.asset.id,
         onProgress: (value) {
           job.progress = value;

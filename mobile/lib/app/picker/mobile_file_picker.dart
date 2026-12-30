@@ -35,8 +35,12 @@ class MobileFilePicker extends NativeFileDialogs {
     final files = <XFile>[];
     for (final a in assets) {
       while (true) {
+        final task = toast.block();
         try {
-          final file = await _library.export(a.id).result;
+          final file = await _library
+              .export(a.id)
+              .result
+              .whenComplete(task.done);
           files.add(XFile(file.path, mimeType: file.mime, name: file.name));
           break;
         } catch (error) {

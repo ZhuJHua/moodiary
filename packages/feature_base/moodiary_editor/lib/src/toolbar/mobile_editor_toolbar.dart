@@ -145,10 +145,19 @@ class MobileEditorToolbar extends StatelessWidget {
       child: tools,
       builder: (context, tools) {
         final count = selection?.count ?? 0;
-        return AnimatedSwitcher(
-          duration: context.motion(context.theme.motion.enter),
-          layoutBuilder: mobileToolbarTransitionLayout,
-          child: count == 0 ? tools : _selection(context, selection!, count),
+        if (count == 0 && this.tools.isEmpty && contextItems.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return DecoratedBox(
+          decoration: ShapeDecoration(
+            color: context.theme.colors.thumb,
+            shape: StadiumBorder(side: MobileToolbarButton.outline(context)),
+          ),
+          child: AnimatedSwitcher(
+            duration: context.motion(context.theme.motion.enter),
+            layoutBuilder: mobileToolbarTransitionLayout,
+            child: count == 0 ? tools : _selection(context, selection!, count),
+          ),
         );
       },
     );
@@ -246,20 +255,7 @@ class MobileEditorToolbar extends StatelessWidget {
                           : _button(context, .insert),
                     ),
                   ),
-                  Expanded(
-                    child:
-                        tools.isEmpty && contextItems.isEmpty && photos == null
-                        ? const SizedBox.shrink()
-                        : DecoratedBox(
-                            decoration: ShapeDecoration(
-                              color: theme.colors.thumb,
-                              shape: StadiumBorder(
-                                side: MobileToolbarButton.outline(context),
-                              ),
-                            ),
-                            child: _middle(context),
-                          ),
-                  ),
+                  Expanded(child: _middle(context)),
                   const SizedBox(width: 8),
                   _icon(
                     MobileToolIcon(

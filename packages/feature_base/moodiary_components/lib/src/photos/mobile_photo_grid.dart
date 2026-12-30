@@ -13,7 +13,7 @@ class _Grid extends StatefulWidget {
   });
   final MobilePhotoSource source;
   final double bottom;
-  final VoidCallback? onCapture;
+  final VoidCallback onCapture;
   final VoidCallback onInsert;
   @override
   State<_Grid> createState() => _GridState();
@@ -22,7 +22,8 @@ class _Grid extends StatefulWidget {
 class _GridState extends State<_Grid> {
   final scroll = ScrollController(keepScrollOffset: false);
   MobilePhotoSource get source => widget.source;
-  int get extra => widget.onCapture == null ? 0 : 1;
+  // The camera comes first.
+  static const extra = 1;
   int columns = 1;
   double side = 0;
   // Kept while only the height changes, as when the panel is dragged.
@@ -96,7 +97,7 @@ class _GridState extends State<_Grid> {
               final i = index - extra;
               if (i < 0) {
                 return _CameraCell(
-                  onTap: widget.onCapture!,
+                  onTap: widget.onCapture,
                   video: source.selection.kind == .video,
                 );
               }

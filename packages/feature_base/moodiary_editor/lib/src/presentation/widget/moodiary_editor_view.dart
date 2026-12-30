@@ -399,9 +399,7 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   @override
   Widget build(BuildContext context) {
     return EditorToolbarHost(
-      library: widget.showBottomToolbar
-          ? ref.watch(photoLibraryProvider)
-          : null,
+      library: ref.watch(photoLibraryProvider),
       onInsertPhotos: _enqueue,
       camera: ref.watch(photoCameraProvider),
       controller: _controller,

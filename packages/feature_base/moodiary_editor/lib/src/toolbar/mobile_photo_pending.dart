@@ -5,13 +5,8 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import '../application/photo_imports.dart';
 
 class MobilePhotoPending extends StatelessWidget {
-  const MobilePhotoPending({
-    super.key,
-    required this.queue,
-    required this.library,
-  });
+  const MobilePhotoPending({super.key, required this.queue});
   final PhotoImports queue;
-  final PhotoLibrary library;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: queue,
@@ -57,7 +52,7 @@ class MobilePhotoPending extends StatelessWidget {
                           6,
                         ),
                         child: Image(
-                          image: PhotoThumbnail(library, job.asset, 192),
+                          image: PhotoThumbnail(job.library, job.asset, 192),
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) =>
                               const Icon(LucideIcons.imageOff),

@@ -12,13 +12,13 @@ class MobilePhotoPanel extends StatefulWidget {
     required this.visibleHeight,
     required this.collapsedHeight,
     required this.onInsert,
-    this.onCapture,
+    required this.onCapture,
   });
   final MobilePhotoSource source;
   // How much shows while the panel moves to or from collapsedHeight.
   final double visibleHeight;
   final double collapsedHeight;
-  final VoidCallback? onCapture;
+  final VoidCallback onCapture;
   final VoidCallback onInsert;
   @override
   MobilePhotoPanelState createState() => MobilePhotoPanelState();

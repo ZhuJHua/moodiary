@@ -414,8 +414,8 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
   Widget _albumOverlay(BuildContext context, OverlayChildLayoutInfo info) {
     final leaving = _leaving != null;
     final (enterDuration, enterCurve) = _panelEnter(context.theme.motion);
-    final source = _leaving ?? _photos;
-    if (!_editable || source == null || !leaving && _panel.panel != .photo) {
+    final source = _leaving ?? _photos!;
+    if (!_editable || !leaving && _panel.panel != .photo) {
       return const SizedBox.shrink();
     }
     return Positioned.fill(
@@ -470,16 +470,15 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
       children: [
         Positioned.fill(child: widget.document),
         if (_editable) ...[
-          if (widget.library case final library?)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 10,
-              child: TextFieldTapRegion(
-                groupId: _c,
-                child: MobilePhotoPending(queue: _c.photos, library: library),
-              ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 10,
+            child: TextFieldTapRegion(
+              groupId: _c,
+              child: MobilePhotoPending(queue: _c.photos),
             ),
+          ),
           // Hosts Undo inside the paper, so it moves with the panel.
           Positioned.fill(
             key: const ValueKey('recordingUndo'),

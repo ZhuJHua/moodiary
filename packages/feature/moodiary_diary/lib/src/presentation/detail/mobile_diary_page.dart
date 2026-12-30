@@ -389,18 +389,20 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
   Widget _editingStats() {
     final style = context.theme.typography.bodySmall;
     final failed = _session.saveStatus == .failed;
-    final warning = Semantics(
-      liveRegion: true,
-      child: FittedBox(
-        fit: .scaleDown,
-        child: Text(context.l10n.diary.unsaved, style: style.dangerText),
-      ),
-    );
     return MobileRecordingChip(
       editor: _editorController,
       showStatsWhileRecording: failed,
       stats: failed
-          ? warning
+          ? Semantics(
+              liveRegion: true,
+              child: FittedBox(
+                fit: .scaleDown,
+                child: Text(
+                  context.l10n.diary.unsaved,
+                  style: style.dangerText,
+                ),
+              ),
+            )
           : Consumer(
               builder: (context, ref, _) {
                 final words = ref.watch(

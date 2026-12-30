@@ -53,35 +53,18 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
   @override
   void initState() {
     super.initState();
-    _attach(_c);
-  }
-
-  void _attach(MoodiaryEditorController editor) {
-    editor
+    _c
       ..state.addListener(_syncPopover)
       ..dismissTransient = _dismissTransient
       ..insertItem = _insertItem;
   }
 
-  void _detach(MoodiaryEditorController editor) {
-    editor
+  @override
+  void dispose() {
+    _c
       ..state.removeListener(_syncPopover)
       ..dismissTransient = null
       ..insertItem = null;
-  }
-
-  @override
-  void didUpdateWidget(covariant EditorToolbarHost oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      _detach(oldWidget.controller);
-      _attach(_c);
-    }
-  }
-
-  @override
-  void dispose() {
-    _detach(_c);
     super.dispose();
   }
 

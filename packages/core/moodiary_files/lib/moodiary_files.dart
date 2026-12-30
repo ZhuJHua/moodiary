@@ -14,7 +14,6 @@ export 'src/media_exclusive.dart';
 export 'src/media_holds.dart';
 export 'src/media_manager.dart';
 export 'src/media_type.dart';
-export 'src/mime_sniff.dart';
 export 'src/native_photo_library.dart';
 export 'src/photo_library.dart';
 export 'src/photo_thumbnail.dart';

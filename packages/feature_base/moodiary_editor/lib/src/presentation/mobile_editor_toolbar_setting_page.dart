@@ -1,22 +1,21 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
 import '../toolbar/mobile_editor_toolbar.dart';
 import '../toolbar/toolbar_tools.dart';
 
-class MobileEditorToolbarSettingPage extends ConsumerStatefulWidget {
+class MobileEditorToolbarSettingPage extends StatefulWidget {
   const MobileEditorToolbarSettingPage({super.key});
 
   @override
-  ConsumerState<MobileEditorToolbarSettingPage> createState() =>
+  State<MobileEditorToolbarSettingPage> createState() =>
       _MobileEditorToolbarSettingPageState();
 }
 
 enum _Menu { reset }
 
 class _MobileEditorToolbarSettingPageState
-    extends ConsumerState<MobileEditorToolbarSettingPage> {
+    extends State<MobileEditorToolbarSettingPage> {
   late List<ToolbarTool> _shown = ToolbarPrefs.load();
 
   Set<ToolbarTool>? _removing;

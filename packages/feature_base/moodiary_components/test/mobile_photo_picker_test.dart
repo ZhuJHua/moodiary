@@ -125,6 +125,7 @@ void main() {
     await tester.pumpWidget(
       muiTestApp(
         MobilePhotoAlbum(
+          onCapture: () {},
           source: source,
           expanded: true,
           onInsert: () {},
@@ -253,6 +254,7 @@ void main() {
     await tester.pumpWidget(
       muiTestApp(
         MobilePhotoAlbum(
+          onCapture: () {},
           source: source,
           expanded: true,
           onClose: () {},

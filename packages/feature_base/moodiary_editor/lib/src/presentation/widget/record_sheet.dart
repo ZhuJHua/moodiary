@@ -32,6 +32,9 @@ class _RecordSheetState extends State<RecordSheet> {
         .paused => _record.resume(),
         _ => _record.start(),
       };
+      if (_record.phase == .denied) {
+        toast.error(message: l10n.editor.recording.denied);
+      }
     } catch (_) {
       toast.error(message: l10n.editor.recording.failed);
     }

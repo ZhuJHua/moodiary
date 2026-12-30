@@ -70,16 +70,18 @@ class _PickerPageState extends ConsumerState<MobilePhotoPickerPage> {
   }
 
   Future<void> _capture() async {
+    final selection = source.selection;
+    if (selection.count == selection.limit) {
+      selection.showLimit(context);
+      return;
+    }
     try {
       final shot = await ref
           .read(photoCameraProvider)!
           .capture(video: widget.kind == .video);
       if (shot == null || !mounted) return;
-      if (!source.selection.pick(shot)) {
-        source.selection.showLimit(context);
-      } else if (widget.limit == 1) {
-        _done();
-      }
+      selection.pick(shot);
+      if (widget.limit == 1) _done();
     } catch (_) {
       toast.error(message: l10n.picker.captureFailed);
     }
@@ -378,14 +380,14 @@ class MobilePhotoAlbum extends StatefulWidget {
     required this.source,
     required this.expanded,
     required this.onInsert,
+    required this.onCapture,
     this.onClose,
     this.header,
-    this.onCapture,
   }) : assert(header != null || onClose != null);
   final MobilePhotoSource source;
   final bool expanded;
-  final VoidCallback onInsert;
-  final VoidCallback? onClose, onCapture;
+  final VoidCallback onInsert, onCapture;
+  final VoidCallback? onClose;
 
   /// Replaces the page header, given the album switcher to place in it.
   final Widget Function(Widget albums)? header;
@@ -487,9 +489,6 @@ class MobilePhotoAlbumState extends State<MobilePhotoAlbum> {
     if (source.failed || !source.readable) return _Access(source: source);
     if (source.assets.isEmpty && source.hasMore) {
       return const Center(child: MSpinner());
-    }
-    if (source.assets.isEmpty && widget.onCapture == null) {
-      return _Access(source: source);
     }
     return _Grid(
       key: ValueKey(source.album?.id),

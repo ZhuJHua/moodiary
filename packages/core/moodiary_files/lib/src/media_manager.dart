@@ -10,6 +10,8 @@ import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:path/path.dart';
 
+import 'mime_sniff.dart';
+
 class MediaManager {
   static final _thumbnail = FcNativeVideoThumbnail();
 

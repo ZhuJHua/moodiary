@@ -55,6 +55,7 @@ actor PhotoIndex {
         let type: LibraryAlbumType
         switch album.assetCollectionSubtype {
         case .smartAlbumAllHidden: continue
+        case .smartAlbumVideos where kind != .all: continue
         case .smartAlbumUserLibrary: type = .recents
         case .smartAlbumFavorites: type = .favourites
         case .smartAlbumScreenshots: type = .screenshots

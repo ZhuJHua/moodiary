@@ -97,13 +97,13 @@ class _PreviewState extends State<_Preview> {
                       listenable: selection,
                       builder: (context, _) {
                         final order = selection.order(a.id);
-                        final picked = order > 0 && selection.limit > 1;
+                        final picked = order > 0;
                         return _Action(
                           label: picked
                               ? '${t.a11yUnselect} · ${t.order(count: order)}'
                               : t.a11ySelect,
                           text: picked ? t.picked(count: order) : null,
-                          tile: order == 0 ? c.fill : c.accent,
+                          tile: picked ? c.accent : c.fill,
                           onTap: () {
                             if (!selection.pick(a)) {
                               selection.showLimit(context);

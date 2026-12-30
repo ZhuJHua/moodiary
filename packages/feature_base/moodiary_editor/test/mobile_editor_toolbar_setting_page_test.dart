@@ -1,6 +1,5 @@
 import 'dart:ui' show CheckedState;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_editor/src/presentation/mobile_editor_toolbar_setting_page.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -21,11 +20,8 @@ void main() {
     final semantics = tester.ensureSemantics();
     try {
       await tester.pumpWidget(
-        ProviderScope(
-          retry: (_, _) => null,
-          child: TranslationProvider(
-            child: const MuiTestApp(home: MobileEditorToolbarSettingPage()),
-          ),
+        TranslationProvider(
+          child: const MuiTestApp(home: MobileEditorToolbarSettingPage()),
         ),
       );
       await tester.pumpAndSettle();
