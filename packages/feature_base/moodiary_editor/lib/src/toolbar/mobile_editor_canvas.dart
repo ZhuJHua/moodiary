@@ -32,18 +32,7 @@ class MobileEditorCanvas extends StatelessWidget {
           )!,
           child: Column(
             children: [
-              Expanded(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    boxShadow: BoxShadow.lerpList(
-                      null,
-                      theme.elevations.low,
-                      value,
-                    ),
-                  ),
-                  child: ClipRect(child: paper),
-                ),
-              ),
+              Expanded(child: ClipRect(child: paper)),
               if (editing || value > 0)
                 TextFieldTapRegion(
                   groupId: tapGroup,
