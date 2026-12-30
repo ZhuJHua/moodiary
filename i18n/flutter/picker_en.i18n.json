@@ -26,6 +26,7 @@
   "preview": "Preview",
   "photo": "Photo",
   "order": "Selected, number {count}",
+  "picked": "Selected {count}",
   "selected": "{count} selected",
   "insert": "Insert",
   "remove": "Remove",

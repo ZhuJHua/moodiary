@@ -25,6 +25,7 @@
   "preview": "预览",
   "photo": "照片",
   "order": "已选，第 {count} 项",
+  "picked": "已选 {count}",
   "selected": "已选 {count} 项",
   "insert": "插入",
   "remove": "移除",

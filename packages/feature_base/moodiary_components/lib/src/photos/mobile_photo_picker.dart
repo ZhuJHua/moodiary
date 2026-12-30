@@ -360,12 +360,16 @@ class _Action extends StatelessWidget {
   const _Action({
     required this.label,
     required this.onTap,
+    this.text,
     this.icon,
     this.child,
     this.tile,
   });
   final String label;
   final VoidCallback onTap;
+
+  /// Shown instead of [label], which screen readers still get.
+  final String? text;
   final IconData? icon;
   final Widget? child;
   final Color? tile;
@@ -403,7 +407,7 @@ class _Action extends StatelessWidget {
                         child: FittedBox(
                           fit: .scaleDown,
                           child: Text(
-                            label,
+                            text ?? label,
                             style: context
                                 .theme
                                 .typography

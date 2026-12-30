@@ -135,14 +135,14 @@ void main() {
       expect(find.text('${l10n.picker.insert} 2'), findsOneWidget);
       await tester.tap(find.text(l10n.picker.preview));
       await tester.pumpAndSettle();
-      expect(find.textContaining(l10n.picker.order(count: 1)), findsOneWidget);
+      expect(find.text(l10n.picker.picked(count: 1)), findsOneWidget);
       await tester.flingFrom(
         const Offset(650, 300),
         const Offset(-490, 0),
         900,
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining(l10n.picker.order(count: 2)), findsOneWidget);
+      expect(find.text(l10n.picker.picked(count: 2)), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await library.events.close();
     },

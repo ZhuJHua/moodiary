@@ -4715,6 +4715,9 @@ class Translations$picker$zh {
 	/// zh: '已选，第 {count} 项'
 	String order({required Object count}) => '已选，第 ${count} 项';
 
+	/// zh: '已选 {count}'
+	String picked({required Object count}) => '已选 ${count}';
+
 	/// zh: '已选 {count} 项'
 	String selected({required Object count}) => '已选 ${count} 项';
 

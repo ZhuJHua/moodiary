@@ -1712,6 +1712,7 @@ class _Translations$picker$en extends Translations$picker$zh {
 	@override String get preview => 'Preview';
 	@override String get photo => 'Photo';
 	@override String order({required Object count}) => 'Selected, number ${count}';
+	@override String picked({required Object count}) => 'Selected ${count}';
 	@override String selected({required Object count}) => '${count} selected';
 	@override String get insert => 'Insert';
 	@override String get remove => 'Remove';
