@@ -8,8 +8,6 @@ import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 
-import '../widget/diary_match_text.dart';
-
 /// A reader only, without a draft, save timer or open-diary registration.
 class DesktopDiaryPreview extends ConsumerStatefulWidget {
   const DesktopDiaryPreview({

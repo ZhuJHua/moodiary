@@ -27,6 +27,8 @@ class TiptapEditor extends StatefulWidget {
     this.nodeHeightEstimator,
     this.onLinkTap,
     this.onReferenceTap,
+    this.onReferenceHover,
+    this.openReferencesOnTap = false,
     this.onPasteText,
     this.onPasteImage,
     this.onPasteClipboard,
@@ -38,6 +40,12 @@ class TiptapEditor extends StatefulWidget {
   final TiptapNodeHeightEstimator? nodeHeightEstimator;
 
   final ValueChanged<String>? onLinkTap, onReferenceTap;
+
+  /// Reports the reference under a mouse, or null once it is left.
+  final ValueChanged<TiptapReferenceHover?>? onReferenceHover;
+
+  /// Opens references with a plain click while editing, not only when read-only.
+  final bool openReferencesOnTap;
 
   final TiptapPasteText? onPasteText;
 
@@ -133,6 +141,8 @@ class TiptapEditorState extends State<TiptapEditor>
   MouseCursor _cursor = SystemMouseCursors.text;
   _PointerHit? _pointerHit;
   bool _secondaryDown = false;
+  String? _pressedReference;
+  m.Node? _hoveredReference;
   PointerDownEvent? _pendingMouseSelection;
   final Map<int, ScrollHoldController> _scrollHolds = {};
   bool get _scrollInputBlocked =>
@@ -362,6 +372,17 @@ class TiptapEditorState extends State<TiptapEditor>
     if (!_caretHandleShown && mounted) setState(() => _caretHandleShown = true);
   }
 
+  void _hoverReference((m.Node, Rect)? hit) {
+    if (identical(_hoveredReference, hit?.$1)) return;
+    _hoveredReference = hit?.$1;
+    _render?._hoverReference(hit?.$1);
+    widget.onReferenceHover?.call(
+      hit == null
+          ? null
+          : (id: (hit.$1.attrs['id'] ?? '').toString(), rect: hit.$2),
+    );
+  }
+
   void _hideCaretHandle() {
     _caretHandleTimer?.cancel();
     _caretHandleTimer = null;
@@ -501,6 +522,7 @@ class TiptapEditorState extends State<TiptapEditor>
   void _setState(VoidCallback update) => setState(update);
 
   void _changed() {
+    _hoverReference(null);
     if (widget.controller.lastTransaction == null) _input.cancelComposition();
     final composing = widget.controller.composing;
     if (_input._composition != null &&
@@ -534,6 +556,7 @@ class TiptapEditorState extends State<TiptapEditor>
   }
 
   void _scrolled() {
+    _hoverReference(null);
     _snapCaret = true;
     _tapCount = 0;
     _hideContextMenu();
@@ -649,9 +672,14 @@ class TiptapEditorState extends State<TiptapEditor>
         MediaQuery.viewInsetsOf(context).bottom -
         render.localToGlobal(Offset.zero).dy;
     final height = math.min(render.size.height, math.max(0, available));
+    // A short viewport cannot spare the whole reserve above the caret.
+    final reserve = math.min(
+      _bottomReserve,
+      math.max(0.0, height - caret.height - widget.style.padding.top),
+    );
     var delta = 0.0;
-    if (caret.bottom > height - _bottomReserve) {
-      delta = caret.bottom - height + _bottomReserve;
+    if (caret.bottom > height - reserve) {
+      delta = caret.bottom - height + reserve;
     }
     if (caret.top < widget.style.padding.top) {
       delta = caret.top - widget.style.padding.top;
@@ -720,18 +748,22 @@ class TiptapEditorState extends State<TiptapEditor>
           onKeyEvent: _routeTextInputKey,
           child: MouseRegion(
             cursor: _cursor,
+            onExit: (_) => _hoverReference(null),
             onHover: (event) {
               _pointerKind = PointerDeviceKind.mouse;
               final point = _local(event.position), render = _render;
               if (render == null || !render.hasSize) return;
               final position = render.positionForOffset(point);
+              final reference = widget.readOnly || widget.openReferencesOnTap
+                  ? render._referenceHit(point)
+                  : null;
+              _hoverReference(reference);
               final actionable =
                   render._inChrome(point) ||
                   !widget.readOnly && render._taskAt(point) != null ||
+                  reference != null ||
                   widget.readOnly &&
-                      (render._referenceAt(point) != null ||
-                          m.linkAt(widget.controller.state.doc, position) !=
-                              null) ||
+                      m.linkAt(widget.controller.state.doc, position) != null ||
                   m.isMediaNode(widget.controller.state.doc.nodeAt(position)) &&
                       !render._trailingGapAt(point);
               final cursor = actionable

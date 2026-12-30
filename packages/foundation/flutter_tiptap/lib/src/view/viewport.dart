@@ -195,6 +195,13 @@ class _RenderEditorViewport extends RenderBox
   double _layoutOffset = 0, _paintOffset = 0;
   @override
   int layoutGeneration = 0;
+  m.Node? _hoveredReference;
+  void _hoverReference(m.Node? node) {
+    if (identical(node, _hoveredReference)) return;
+    _hoveredReference = node;
+    if (_style.referenceHoverBackground != null) markNeedsPaint();
+  }
+
   bool _ensureCaretLayout = true;
   ui.Paragraph? _placeholderParagraph;
   void update(
@@ -1039,15 +1046,18 @@ class _RenderEditorViewport extends RenderBox
     if (!_readOnly &&
         selection is m.NodeSelection &&
         _nodeViews.containsKey(_doc.nodeAt(selection.from)?.type)) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          rowRect(selection.from).deflate(1),
-          const Radius.circular(12),
+      const width = 2.0, outset = 2.0 + width / 2;
+      canvas.drawRSuperellipse(
+        RSuperellipse.fromRectAndRadius(
+          rowRect(selection.from).inflate(outset),
+          Radius.circular(
+            _style.nodeViewRadius == 0 ? 0 : _style.nodeViewRadius + outset,
+          ),
         ),
         Paint()
           ..color = _style.caretColor
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
+          ..strokeWidth = width,
       );
     }
     final composing = _controller.composing;

@@ -313,7 +313,13 @@ extension on _RenderEditorViewport {
       var y = origin.dy;
       for (final chunk in layout.chunks) {
         if (y + chunk.height >= 0 && y <= size.height) {
-          _paintInlineChunk(canvas, chunk, Offset(origin.dx, y), _style);
+          _paintInlineChunk(
+            canvas,
+            chunk,
+            Offset(origin.dx, y),
+            _style,
+            _hoveredReference,
+          );
         }
         y += chunk.height;
       }
@@ -502,7 +508,7 @@ void _prepareInlineChunk(_ParagraphChunk chunk, TiptapEditorStyle style) {
   final boxes = chunk.chips.isEmpty
       ? const <ui.TextBox>[]
       : paragraph.getBoxesForPlaceholders();
-  for (final (_, chip, index, at) in chunk.chips) {
+  for (final (node, chip, index, at) in chunk.chips) {
     final box = boxes[index].toRect();
     final baseline = paragraph
         .getLineMetricsAt(paragraph.getLineNumberAt(at) ?? 0)!
@@ -513,7 +519,7 @@ void _prepareInlineChunk(_ParagraphChunk chunk, TiptapEditorStyle style) {
       box.width,
       chip.height,
     );
-    chunk.chipRects.add((chip, rect));
+    chunk.chipRects.add((node, chip, rect));
   }
 }
 
@@ -522,16 +528,20 @@ void _paintInlineChunk(
   _ParagraphChunk chunk,
   Offset origin,
   TiptapEditorStyle style,
+  m.Node? hovered,
 ) {
   for (final (bounds, color) in chunk.inlineBackgrounds) {
     canvas.drawRRect(bounds.shift(origin), Paint()..color = color);
   }
   canvas.drawParagraph(chunk.paragraph!, origin);
-  for (final (chip, bounds) in chunk.chipRects) {
+  for (final (node, chip, bounds) in chunk.chipRects) {
     final rect = bounds.shift(origin);
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect, Radius.circular(style.referenceRadius)),
-      Paint()..color = style.referenceBackground,
+      Paint()
+        ..color = identical(node, hovered)
+            ? style.referenceHoverBackground ?? style.referenceBackground
+            : style.referenceBackground,
     );
     // SkParagraph snaps a fractional paint offset; keep it in the transform.
     canvas.save();

@@ -1051,6 +1051,7 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get citationRecycled => 'In the recycle bin';
 	@override String get outline => 'Outline';
 	@override String wordCount({required Object count}) => '${count} characters';
+	@override String selectedWordCount({required Object selected, required Object count}) => '${selected} of ${count} characters selected';
 	@override String get saving => 'Saving';
 	@override String get saved => 'Saved';
 	@override String get unsaved => 'Unsaved';
@@ -1246,6 +1247,7 @@ class _Translations$editor$en extends Translations$editor$zh {
 	@override String get migrationEnter => 'Get started';
 	@override late final _Translations$editor$recording$en recording = _Translations$editor$recording$en._(_root);
 	@override late final _Translations$editor$toolbar$en toolbar = _Translations$editor$toolbar$en._(_root);
+	@override late final _Translations$editor$diaryLinks$en diaryLinks = _Translations$editor$diaryLinks$en._(_root);
 	@override late final _Translations$editor$content$en content = _Translations$editor$content$en._(_root);
 	@override late final _Translations$editor$meta$en meta = _Translations$editor$meta$en._(_root);
 	@override String get heading1 => 'Heading 1';
@@ -2479,6 +2481,19 @@ class _Translations$editor$toolbar$en extends Translations$editor$toolbar$zh {
 	@override String get addToToolbar => 'Add to toolbar';
 	@override String get attachmentFailed => 'Could not save the file';
 	@override String get insertFailed => 'Could not insert';
+}
+
+// Path: editor.diaryLinks
+class _Translations$editor$diaryLinks$en extends Translations$editor$diaryLinks$zh {
+	_Translations$editor$diaryLinks$en._(TranslationsEn root) : this._root = root, super.internal(root);
+
+	final TranslationsEn _root; // ignore: unused_field
+
+	// Translations
+	@override String get recent => 'Recent diaries';
+	@override String get searching => 'Searching…';
+	@override String get noMatch => 'No matching diaries';
+	@override String get noOthers => 'No other diaries yet';
 }
 
 // Path: editor.content

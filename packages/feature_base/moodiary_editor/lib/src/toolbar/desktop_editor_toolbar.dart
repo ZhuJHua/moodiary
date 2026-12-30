@@ -706,10 +706,12 @@ class DesktopWritingStats extends ConsumerWidget {
   const DesktopWritingStats({
     super.key,
     this.count,
+    this.selected,
     this.elapsed,
     this.fallback = 0,
   });
   final ValueListenable<int?>? count;
+  final ValueListenable<int>? selected;
   final ValueListenable<int>? elapsed;
   final int fallback;
 
@@ -728,12 +730,19 @@ class DesktopWritingStats extends ConsumerWidget {
     final time = ref.watch(kvValueProvider(MoodiaryKVs.showWritingTime));
     final style = context.theme.typography.bodySmall.textMuted.tabular;
     return ListenableBuilder(
-      listenable: Listenable.merge([count, elapsed]),
+      listenable: Listenable.merge([count, selected, elapsed]),
       builder: (context, _) {
+        final total = count?.value ?? fallback;
+        final selection = selected?.value ?? 0;
         final seconds = elapsed?.value ?? 0;
         final parts = [
           if (words)
-            context.l10n.diary.wordCount(count: count?.value ?? fallback),
+            selection > 0
+                ? context.l10n.diary.selectedWordCount(
+                    selected: selection,
+                    count: total,
+                  )
+                : context.l10n.diary.wordCount(count: total),
           if (time && seconds > 0) _formatElapsed(seconds),
         ];
         if (parts.isEmpty) return const SizedBox.shrink();

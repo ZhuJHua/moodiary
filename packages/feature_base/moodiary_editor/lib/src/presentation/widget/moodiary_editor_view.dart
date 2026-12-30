@@ -18,11 +18,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../application/photo_imports.dart';
 import '../../data/markdown_media.dart';
 import '../../editor/editor_widget.dart';
+import '../../toolbar/editor_state.dart';
 import '../../toolbar/editor_toolbar_host.dart';
 import '../../toolbar/insert_item.dart';
 import 'record_sheet.dart';
 
 class MoodiaryEditorView extends ConsumerStatefulWidget {
+  /// Left out of the diary link suggestions.
+  final String? diaryId;
   final String initialContent;
   final String? initialContentText;
   final ValueChanged<TiptapMetadata>? onMetadataChanged;
@@ -66,6 +69,7 @@ class MoodiaryEditorView extends ConsumerStatefulWidget {
 
   const MoodiaryEditorView({
     super.key,
+    this.diaryId,
     required this.initialContent,
     this.initialContentText,
     this.onMetadataChanged,
@@ -383,20 +387,72 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   }
 
   Future<List<DiaryLinkCandidate>> _linkCandidates(String query) async {
-    final q = query.trim();
-    if (q.isEmpty) return const [];
-    final hits = await ref
-        .read(diaryRepositoryProvider)
-        .searchDiaries(query: q, limit: 12);
+    const limit = 12;
+    final repository = ref.read(diaryRepositoryProvider);
+    // One more, in case the open diary is among them.
+    final hits = query.isEmpty
+        ? [
+            for (final diary in await repository.getDiaryByCategory(
+              limit: limit + 1,
+            ))
+              (diary: diary, excerpt: null),
+          ]
+        : [
+            for (final hit in await repository.searchDiaries(
+              query: query,
+              limit: limit + 1,
+            ))
+              (diary: hit.diary, excerpt: hit.excerpt),
+          ];
     return [
-      for (final hit in hits)
-        (id: hit.diary.id, label: _candidateLabel(hit.diary)),
+      for (final hit
+          in hits.where((hit) => hit.diary.id != widget.diaryId).take(limit))
+        _candidate(hit.diary, query, hit.excerpt),
     ];
   }
 
-  String _candidateLabel(Diary d) {
-    final snippet = diarySnippet(d.contentText, maxChars: 16);
-    return snippet.isEmpty ? TimeFormat.isoDate(d.time) : snippet;
+  DiaryLinkCandidate _candidate(Diary diary, String query, String? excerpt) {
+    final snippet = diarySnippet(diary.contentText, maxChars: 16);
+    return (
+      id: diary.id,
+      label: snippet.isEmpty ? TimeFormat.isoDate(diary.time) : snippet,
+      date: snippet.isEmpty ? null : TimeFormat.anchorDate(diary.time),
+      excerpt:
+          excerpt == null || snippet.toLowerCase().contains(query.toLowerCase())
+          ? null
+          : _hitExcerpt(excerpt),
+    );
+  }
+
+  /// Starts close to the first hit, so that one line shows it.
+  String? _hitExcerpt(String marked) {
+    const lead = 6;
+    final text = MediaMarkup.body(marked)
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final hit = text.indexOf(searchHitStart);
+    if (hit < 0) return null;
+    final before = text.substring(0, hit).characters;
+    return before.length <= lead
+        ? text
+        : '…${before.takeLast(lead)}${text.substring(hit)}';
+  }
+
+  Future<DiaryLinkPreview?> _linkPreview(String id) async {
+    final diary = await ref
+        .read(diaryRepositoryProvider)
+        .getDiaryByBusinessId(id);
+    if (diary == null || !mounted) return null;
+    final category = switch (diary.categoryId) {
+      final id? =>
+        await ref.read(categoryRepositoryProvider).getCategoryById(id),
+      null => null,
+    };
+    return (
+      text: diarySnippet(diary.contentText, maxChars: 90),
+      date: TimeFormat.anchorDate(diary.time),
+      category: category?.categoryName,
+    );
   }
 
   @override
@@ -409,6 +465,7 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
       editable: widget.editable,
       onInsertMedia: _onInsertMedia,
       showBottomToolbar: widget.showBottomToolbar,
+      onRequestLinkPreview: _linkPreview,
       child: _buildEditor(),
     );
   }
@@ -432,6 +489,7 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
       onVideoFullscreen: _openVideoFullscreen,
       onSaveImage: _saveDataUriImage,
       onRequestLinkCandidates: _linkCandidates,
+      onRequestLinkPreview: _linkPreview,
       onOpenDiaryLink: widget.onOpenDiaryLink,
       metaJson: widget.metaJson,
       metaReady: widget.metaReady,

@@ -20,6 +20,7 @@ export 'src/common/desktop_category_mark.dart';
 export 'src/common/desktop_dates.dart';
 export 'src/common/desktop_pane_header.dart';
 export 'src/common/diary_citation_card.dart';
+export 'src/common/diary_match_text.dart';
 export 'src/common/diary_share.dart';
 export 'src/common/edge_fade.dart';
 export 'src/common/file_drop_chips.dart';

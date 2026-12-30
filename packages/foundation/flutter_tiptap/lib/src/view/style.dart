@@ -96,6 +96,7 @@ class TiptapEditorStyle {
     },
     this.reference = const TextStyle(color: Color(0xff2463c5)),
     this.referenceBackground = const Color(0xffe8eefb),
+    this.referenceHoverBackground,
     this.referencePadding = 6,
     this.referenceRadius = 4,
     this.inlineCodePadding = Offset.zero,
@@ -121,6 +122,7 @@ class TiptapEditorStyle {
     this.quoteIndent = 21.25,
     this.quoteBorderWidth = 4.25,
     this.bulletGlyphs = const ['•', '◦', '▪'],
+    this.nodeViewRadius = 0,
     this.caretColor = const Color(0xff2463c5),
     this.selectionColor = const Color(0x553878dc),
     this.composingColor = const Color(0xff2463c5),
@@ -148,6 +150,7 @@ class TiptapEditorStyle {
   }) : assert(caretWidth > 0),
        assert(caretHeightFactor > 0),
        assert(caretRadius >= 0),
+       assert(nodeViewRadius >= 0),
        assert(tableMinColumnWidth > 0),
        assert(tableCodeMinWidth > 0),
        assert(tableMediaMinWidth > 0),
@@ -203,6 +206,12 @@ class TiptapEditorStyle {
   final TextStyle paragraph, codeBlock, reference;
 
   final Color referenceBackground;
+
+  /// Fill under the pointer; null keeps [referenceBackground].
+  final Color? referenceHoverBackground;
+
+  /// Corner radius of the host's node views, which the selection ring follows.
+  final double nodeViewRadius;
 
   final double referencePadding, referenceRadius, inlineCodeRadius;
 
@@ -289,6 +298,8 @@ class TiptapEditorStyle {
           paragraph == other.paragraph &&
           reference == other.reference &&
           referenceBackground == other.referenceBackground &&
+          referenceHoverBackground == other.referenceHoverBackground &&
+          nodeViewRadius == other.nodeViewRadius &&
           referencePadding == other.referencePadding &&
           referenceRadius == other.referenceRadius &&
           inlineCodePadding == other.inlineCodePadding &&
@@ -333,6 +344,8 @@ class TiptapEditorStyle {
           keyboardAppearance == other.keyboardAppearance;
   @override
   int get hashCode => Object.hashAll([
+    referenceHoverBackground,
+    nodeViewRadius,
     referencePadding,
     referenceRadius,
     inlineCodePadding,

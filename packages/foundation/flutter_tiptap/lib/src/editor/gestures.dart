@@ -95,8 +95,14 @@ extension _Gestures on TiptapEditorState {
           widget.readOnly ||
           keyboard.isMetaPressed ||
           keyboard.isControlPressed;
-      if (chip != null && open) {
-        widget.onReferenceTap?.call((chip.attrs['id'] ?? '').toString());
+      if (chip != null && (open || widget.openReferencesOnTap)) {
+        final id = (chip.attrs['id'] ?? '').toString();
+        // A mouse press may still become a drag selection.
+        if (open || _touch) {
+          widget.onReferenceTap?.call(id);
+        } else {
+          _pressedReference = id;
+        }
       }
       if (open) {
         final link = m.linkAt(doc, position);
@@ -182,6 +188,8 @@ extension _Gestures on TiptapEditorState {
       return;
     }
     _tapMenuTimer?.cancel();
+    _hoverReference(null);
+    _pressedReference = null;
     _pointerKind = event.kind;
     _pointerDown = event.position;
     _reveal = false;
@@ -271,6 +279,7 @@ extension _Gestures on TiptapEditorState {
     }
     if (!_dragging && (event.position - _pointerDown!).distance < 3) return;
     _dragging = true;
+    _pressedReference = null;
     _updateDrag(event.position);
   }
 
@@ -284,6 +293,11 @@ extension _Gestures on TiptapEditorState {
     }
     if (event is PointerCancelEvent) _pointerHit = null;
     if (!_touch) _endDrag(showMenu: false);
+    final reference = _pressedReference;
+    _pressedReference = null;
+    if (reference != null && event is PointerUpEvent) {
+      widget.onReferenceTap?.call(reference);
+    }
   }
 
   void _updateDrag(Offset global) {

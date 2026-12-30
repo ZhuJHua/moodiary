@@ -147,9 +147,19 @@ class TiptapController extends ChangeNotifier {
   Rect _suggestionRect = Rect.zero;
 
   void _refreshSuggestion() {
-    final match = _state.selection.empty && _composing.isCollapsed
+    final match = _state.selection.empty
         ? m.findReferenceMatch(_state.doc, _state.selection.head)
         : null;
+    final shown = _suggestion.value;
+    final active = shown?.from == match?.from ? shown : null;
+    if (match != null && !_composing.isCollapsed) {
+      // Marked text is not a query yet; keep the list until it is committed.
+      _suggestionTimer?.cancel();
+      _suggestionCancellation?._cancel();
+      _suggestionKey = null;
+      _suggestion.value = active?._copyWith(match: match);
+      return;
+    }
     final key = match == null
         ? null
         : '${match.from}:${match.to}:${match.query}';
@@ -162,16 +172,14 @@ class TiptapController extends ChangeNotifier {
       return;
     }
     final cancellation = _suggestionCancellation = TiptapCancellation();
-    _suggestion.value = TiptapReferenceSuggestion(
-      match: match,
-      caretRect: _suggestionRect,
-    );
+    _suggestion.value =
+        active?._copyWith(match: match, loading: true) ??
+        TiptapReferenceSuggestion(match: match, caretRect: _suggestionRect);
     _suggestionTimer = Timer(const Duration(milliseconds: 200), () async {
+      final query = match.query.trim();
       List<TiptapReferenceItem> items;
       try {
-        items =
-            await referenceCandidates?.call(match.query.trim(), cancellation) ??
-            [];
+        items = await referenceCandidates?.call(query, cancellation) ?? [];
       } catch (_) {
         items = [];
       }
@@ -179,7 +187,9 @@ class TiptapController extends ChangeNotifier {
       _suggestion.value = TiptapReferenceSuggestion(
         match: match,
         caretRect: _suggestionRect,
+        triggerRect: _suggestion.value?.triggerRect,
         items: List.unmodifiable(items),
+        itemsQuery: query,
         loading: false,
       );
     });
@@ -193,6 +203,18 @@ class TiptapController extends ChangeNotifier {
     _suggestion.value = null;
   }
 
+  /// Makes [index] the item that Enter inserts.
+  void highlightReferenceSuggestion(int index) {
+    final active = _suggestion.value;
+    if (active == null ||
+        index == active.selectedIndex ||
+        index < 0 ||
+        index >= active.items.length) {
+      return;
+    }
+    _suggestion.value = active._copyWith(selectedIndex: index);
+  }
+
   /// Handles Escape, Enter and arrow navigation; returns whether consumed.
   bool handleReferenceSuggestionKey(String key) {
     final active = _suggestion.value;
@@ -201,19 +223,16 @@ class TiptapController extends ChangeNotifier {
       dismissReferenceSuggestion();
       return true;
     }
+    // The items still answer the previous query.
+    if (key == 'Enter' && active.loading) return true;
     if (active.items.isEmpty) return false;
     if (key == 'Enter') {
       insertReference(active.items[active.selectedIndex]);
       return true;
     }
     if (key != 'ArrowUp' && key != 'ArrowDown') return false;
-    _suggestion.value = TiptapReferenceSuggestion(
-      match: active.match,
-      caretRect: active.caretRect,
-      items: active.items,
-      loading: active.loading,
-      selectedIndex:
-          (active.selectedIndex + (key == 'ArrowUp' ? -1 : 1)) %
+    highlightReferenceSuggestion(
+      (active.selectedIndex + (key == 'ArrowUp' ? -1 : 1)) %
           active.items.length,
     );
     return true;
@@ -226,13 +245,12 @@ class TiptapController extends ChangeNotifier {
     final selection = state.selection;
     _suggestionRect = geometry.caretRect(selection.head);
     final active = _suggestion.value;
-    if (active != null && active.caretRect != _suggestionRect) {
-      _suggestion.value = TiptapReferenceSuggestion(
-        match: active.match,
+    if (active == null || active.to > state.doc.content.size) return;
+    final trigger = geometry.caretRect(active.from);
+    if (active.caretRect != _suggestionRect || active.triggerRect != trigger) {
+      _suggestion.value = active._copyWith(
         caretRect: _suggestionRect,
-        items: active.items,
-        selectedIndex: active.selectedIndex,
-        loading: active.loading,
+        triggerRect: trigger,
       );
     }
   }

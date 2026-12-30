@@ -159,7 +159,7 @@ as Map<String, Object?>,
 /// @nodoc
 mixin _$EditorState {
 
- Set<EditorMark> get marks; EditorBlock get block; EditorList? get list; bool get canIndent; bool get canOutdent; bool get canUndo; bool get canRedo; EditorSelectionKind get selection; EditorSelectedNode? get node; bool get inTable; EditorLinkInfo? get link; String get selectedText; bool get contentError;
+ Set<EditorMark> get marks; EditorBlock get block; EditorList? get list; bool get canIndent; bool get canOutdent; bool get canUndo; bool get canRedo; EditorSelectionKind get selection; EditorSelectedNode? get node; bool get inTable; EditorLinkInfo? get link; EditorDiaryLink? get diaryLink; String get selectedText; bool get contentError;
 /// Create a copy of EditorState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -171,20 +171,20 @@ $EditorStateCopyWith<EditorState> get copyWith => _$EditorStateCopyWithImpl<Edit
 @override
 bool operator ==(Object other) {
   final _this = this as EditorState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EditorState&&const DeepCollectionEquality().equals(other.marks, _this.marks)&&(identical(other.block, _this.block) || other.block == _this.block)&&(identical(other.list, _this.list) || other.list == _this.list)&&(identical(other.canIndent, _this.canIndent) || other.canIndent == _this.canIndent)&&(identical(other.canOutdent, _this.canOutdent) || other.canOutdent == _this.canOutdent)&&(identical(other.canUndo, _this.canUndo) || other.canUndo == _this.canUndo)&&(identical(other.canRedo, _this.canRedo) || other.canRedo == _this.canRedo)&&(identical(other.selection, _this.selection) || other.selection == _this.selection)&&(identical(other.node, _this.node) || other.node == _this.node)&&(identical(other.inTable, _this.inTable) || other.inTable == _this.inTable)&&(identical(other.link, _this.link) || other.link == _this.link)&&(identical(other.selectedText, _this.selectedText) || other.selectedText == _this.selectedText)&&(identical(other.contentError, _this.contentError) || other.contentError == _this.contentError));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EditorState&&const DeepCollectionEquality().equals(other.marks, _this.marks)&&(identical(other.block, _this.block) || other.block == _this.block)&&(identical(other.list, _this.list) || other.list == _this.list)&&(identical(other.canIndent, _this.canIndent) || other.canIndent == _this.canIndent)&&(identical(other.canOutdent, _this.canOutdent) || other.canOutdent == _this.canOutdent)&&(identical(other.canUndo, _this.canUndo) || other.canUndo == _this.canUndo)&&(identical(other.canRedo, _this.canRedo) || other.canRedo == _this.canRedo)&&(identical(other.selection, _this.selection) || other.selection == _this.selection)&&(identical(other.node, _this.node) || other.node == _this.node)&&(identical(other.inTable, _this.inTable) || other.inTable == _this.inTable)&&(identical(other.link, _this.link) || other.link == _this.link)&&(identical(other.diaryLink, _this.diaryLink) || other.diaryLink == _this.diaryLink)&&(identical(other.selectedText, _this.selectedText) || other.selectedText == _this.selectedText)&&(identical(other.contentError, _this.contentError) || other.contentError == _this.contentError));
 }
 
 
 @override
 int get hashCode {
   final _this = this as EditorState;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.marks),_this.block,_this.list,_this.canIndent,_this.canOutdent,_this.canUndo,_this.canRedo,_this.selection,_this.node,_this.inTable,_this.link,_this.selectedText,_this.contentError);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.marks),_this.block,_this.list,_this.canIndent,_this.canOutdent,_this.canUndo,_this.canRedo,_this.selection,_this.node,_this.inTable,_this.link,_this.diaryLink,_this.selectedText,_this.contentError);
 }
 
 @override
 String toString() {
   final _this = this as EditorState;
-  return 'EditorState(marks: ${_this.marks}, block: ${_this.block}, list: ${_this.list}, canIndent: ${_this.canIndent}, canOutdent: ${_this.canOutdent}, canUndo: ${_this.canUndo}, canRedo: ${_this.canRedo}, selection: ${_this.selection}, node: ${_this.node}, inTable: ${_this.inTable}, link: ${_this.link}, selectedText: ${_this.selectedText}, contentError: ${_this.contentError})';
+  return 'EditorState(marks: ${_this.marks}, block: ${_this.block}, list: ${_this.list}, canIndent: ${_this.canIndent}, canOutdent: ${_this.canOutdent}, canUndo: ${_this.canUndo}, canRedo: ${_this.canRedo}, selection: ${_this.selection}, node: ${_this.node}, inTable: ${_this.inTable}, link: ${_this.link}, diaryLink: ${_this.diaryLink}, selectedText: ${_this.selectedText}, contentError: ${_this.contentError})';
 }
 
 
@@ -195,7 +195,7 @@ abstract mixin class $EditorStateCopyWith<$Res>  {
   factory $EditorStateCopyWith(EditorState value, $Res Function(EditorState) _then) = _$EditorStateCopyWithImpl;
 @useResult
 $Res call({
- Set<EditorMark> marks, EditorBlock block, EditorList? list, bool canIndent, bool canOutdent, bool canUndo, bool canRedo, EditorSelectionKind selection, EditorSelectedNode? node, bool inTable, EditorLinkInfo? link, String selectedText, bool contentError
+ Set<EditorMark> marks, EditorBlock block, EditorList? list, bool canIndent, bool canOutdent, bool canUndo, bool canRedo, EditorSelectionKind selection, EditorSelectedNode? node, bool inTable, EditorLinkInfo? link, EditorDiaryLink? diaryLink, String selectedText, bool contentError
 });
 
 
@@ -212,7 +212,7 @@ class _$EditorStateCopyWithImpl<$Res>
 
 /// Create a copy of EditorState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? marks = null,Object? block = null,Object? list = freezed,Object? canIndent = null,Object? canOutdent = null,Object? canUndo = null,Object? canRedo = null,Object? selection = null,Object? node = freezed,Object? inTable = null,Object? link = freezed,Object? selectedText = null,Object? contentError = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? marks = null,Object? block = null,Object? list = freezed,Object? canIndent = null,Object? canOutdent = null,Object? canUndo = null,Object? canRedo = null,Object? selection = null,Object? node = freezed,Object? inTable = null,Object? link = freezed,Object? diaryLink = freezed,Object? selectedText = null,Object? contentError = null,}) {
   return _then(EditorState(
 marks: null == marks ? _self.marks : marks // ignore: cast_nullable_to_non_nullable
 as Set<EditorMark>,block: null == block ? _self.block : block // ignore: cast_nullable_to_non_nullable
@@ -225,7 +225,8 @@ as bool,selection: null == selection ? _self.selection : selection // ignore: ca
 as EditorSelectionKind,node: freezed == node ? _self.node : node // ignore: cast_nullable_to_non_nullable
 as EditorSelectedNode?,inTable: null == inTable ? _self.inTable : inTable // ignore: cast_nullable_to_non_nullable
 as bool,link: freezed == link ? _self.link : link // ignore: cast_nullable_to_non_nullable
-as EditorLinkInfo?,selectedText: null == selectedText ? _self.selectedText : selectedText // ignore: cast_nullable_to_non_nullable
+as EditorLinkInfo?,diaryLink: freezed == diaryLink ? _self.diaryLink : diaryLink // ignore: cast_nullable_to_non_nullable
+as EditorDiaryLink?,selectedText: null == selectedText ? _self.selectedText : selectedText // ignore: cast_nullable_to_non_nullable
 as String,contentError: null == contentError ? _self.contentError : contentError // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
@@ -251,7 +252,7 @@ $EditorSelectedNodeCopyWith<$Res>? get node {
 
 
 class _EditorState extends EditorState {
-  const _EditorState({ Set<EditorMark> marks = const <EditorMark>{}, this.block = EditorBlock.paragraph, this.list, this.canIndent = false, this.canOutdent = false, this.canUndo = false, this.canRedo = false, this.selection = EditorSelectionKind.caret, this.node, this.inTable = false, this.link, this.selectedText = '', this.contentError = false}): _marks = marks,super._();
+  const _EditorState({ Set<EditorMark> marks = const <EditorMark>{}, this.block = EditorBlock.paragraph, this.list, this.canIndent = false, this.canOutdent = false, this.canUndo = false, this.canRedo = false, this.selection = EditorSelectionKind.caret, this.node, this.inTable = false, this.link, this.diaryLink, this.selectedText = '', this.contentError = false}): _marks = marks,super._();
   
 
  final  Set<EditorMark> _marks;
@@ -271,6 +272,7 @@ class _EditorState extends EditorState {
 @override final  EditorSelectedNode? node;
 @override@JsonKey() final  bool inTable;
 @override final  EditorLinkInfo? link;
+@override final  EditorDiaryLink? diaryLink;
 @override@JsonKey() final  String selectedText;
 @override@JsonKey() final  bool contentError;
 
@@ -284,18 +286,18 @@ _$EditorStateCopyWith<_EditorState> get copyWith => __$EditorStateCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EditorState&&const DeepCollectionEquality().equals(other.marks, _marks)&&(identical(other.block, block) || other.block == block)&&(identical(other.list, list) || other.list == list)&&(identical(other.canIndent, canIndent) || other.canIndent == canIndent)&&(identical(other.canOutdent, canOutdent) || other.canOutdent == canOutdent)&&(identical(other.canUndo, canUndo) || other.canUndo == canUndo)&&(identical(other.canRedo, canRedo) || other.canRedo == canRedo)&&(identical(other.selection, selection) || other.selection == selection)&&(identical(other.node, node) || other.node == node)&&(identical(other.inTable, inTable) || other.inTable == inTable)&&(identical(other.link, link) || other.link == link)&&(identical(other.selectedText, selectedText) || other.selectedText == selectedText)&&(identical(other.contentError, contentError) || other.contentError == contentError));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EditorState&&const DeepCollectionEquality().equals(other.marks, _marks)&&(identical(other.block, block) || other.block == block)&&(identical(other.list, list) || other.list == list)&&(identical(other.canIndent, canIndent) || other.canIndent == canIndent)&&(identical(other.canOutdent, canOutdent) || other.canOutdent == canOutdent)&&(identical(other.canUndo, canUndo) || other.canUndo == canUndo)&&(identical(other.canRedo, canRedo) || other.canRedo == canRedo)&&(identical(other.selection, selection) || other.selection == selection)&&(identical(other.node, node) || other.node == node)&&(identical(other.inTable, inTable) || other.inTable == inTable)&&(identical(other.link, link) || other.link == link)&&(identical(other.diaryLink, diaryLink) || other.diaryLink == diaryLink)&&(identical(other.selectedText, selectedText) || other.selectedText == selectedText)&&(identical(other.contentError, contentError) || other.contentError == contentError));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_marks),block,list,canIndent,canOutdent,canUndo,canRedo,selection,node,inTable,link,selectedText,contentError);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_marks),block,list,canIndent,canOutdent,canUndo,canRedo,selection,node,inTable,link,diaryLink,selectedText,contentError);
 }
 
 @override
 String toString() {
-    return 'EditorState(marks: $marks, block: $block, list: $list, canIndent: $canIndent, canOutdent: $canOutdent, canUndo: $canUndo, canRedo: $canRedo, selection: $selection, node: $node, inTable: $inTable, link: $link, selectedText: $selectedText, contentError: $contentError)';
+    return 'EditorState(marks: $marks, block: $block, list: $list, canIndent: $canIndent, canOutdent: $canOutdent, canUndo: $canUndo, canRedo: $canRedo, selection: $selection, node: $node, inTable: $inTable, link: $link, diaryLink: $diaryLink, selectedText: $selectedText, contentError: $contentError)';
 }
 
 
@@ -306,7 +308,7 @@ abstract mixin class _$EditorStateCopyWith<$Res> implements $EditorStateCopyWith
   factory _$EditorStateCopyWith(_EditorState value, $Res Function(_EditorState) _then) = __$EditorStateCopyWithImpl;
 @override @useResult
 $Res call({
- Set<EditorMark> marks, EditorBlock block, EditorList? list, bool canIndent, bool canOutdent, bool canUndo, bool canRedo, EditorSelectionKind selection, EditorSelectedNode? node, bool inTable, EditorLinkInfo? link, String selectedText, bool contentError
+ Set<EditorMark> marks, EditorBlock block, EditorList? list, bool canIndent, bool canOutdent, bool canUndo, bool canRedo, EditorSelectionKind selection, EditorSelectedNode? node, bool inTable, EditorLinkInfo? link, EditorDiaryLink? diaryLink, String selectedText, bool contentError
 });
 
 
@@ -323,7 +325,7 @@ class __$EditorStateCopyWithImpl<$Res>
 
 /// Create a copy of EditorState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? marks = null,Object? block = null,Object? list = freezed,Object? canIndent = null,Object? canOutdent = null,Object? canUndo = null,Object? canRedo = null,Object? selection = null,Object? node = freezed,Object? inTable = null,Object? link = freezed,Object? selectedText = null,Object? contentError = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? marks = null,Object? block = null,Object? list = freezed,Object? canIndent = null,Object? canOutdent = null,Object? canUndo = null,Object? canRedo = null,Object? selection = null,Object? node = freezed,Object? inTable = null,Object? link = freezed,Object? diaryLink = freezed,Object? selectedText = null,Object? contentError = null,}) {
   return _then(_EditorState(
 marks: null == marks ? _self._marks : marks // ignore: cast_nullable_to_non_nullable
 as Set<EditorMark>,block: null == block ? _self.block : block // ignore: cast_nullable_to_non_nullable
@@ -336,7 +338,8 @@ as bool,selection: null == selection ? _self.selection : selection // ignore: ca
 as EditorSelectionKind,node: freezed == node ? _self.node : node // ignore: cast_nullable_to_non_nullable
 as EditorSelectedNode?,inTable: null == inTable ? _self.inTable : inTable // ignore: cast_nullable_to_non_nullable
 as bool,link: freezed == link ? _self.link : link // ignore: cast_nullable_to_non_nullable
-as EditorLinkInfo?,selectedText: null == selectedText ? _self.selectedText : selectedText // ignore: cast_nullable_to_non_nullable
+as EditorLinkInfo?,diaryLink: freezed == diaryLink ? _self.diaryLink : diaryLink // ignore: cast_nullable_to_non_nullable
+as EditorDiaryLink?,selectedText: null == selectedText ? _self.selectedText : selectedText // ignore: cast_nullable_to_non_nullable
 as String,contentError: null == contentError ? _self.contentError : contentError // ignore: cast_nullable_to_non_nullable
 as bool,
   ));

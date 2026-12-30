@@ -101,7 +101,11 @@ extension _HostCommands on MoodiaryEditorHost {
         _search.value = null;
       case EditorCommand.openLink:
         final link = state.value.link;
-        if (link != null) _configuration.onUrlTap?.call(link.href);
+        if (link != null) {
+          _configuration.onUrlTap?.call(link.href);
+        } else if (state.value.diaryLink case final diary?) {
+          _configuration.onOpenDiaryLink?.call(diary.id);
+        }
       case EditorCommand.copyLink:
         final link = state.value.link;
         if (link != null) {

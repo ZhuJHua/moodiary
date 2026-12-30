@@ -189,6 +189,12 @@
     "attachmentFailed": "Could not save the file",
     "insertFailed": "Could not insert"
   },
+  "diaryLinks": {
+    "recent": "Recent diaries",
+    "searching": "Searching…",
+    "noMatch": "No matching diaries",
+    "noOthers": "No other diaries yet"
+  },
   "content": {
     "audioProgress": "Audio progress",
     "videoProgress": "Video progress",

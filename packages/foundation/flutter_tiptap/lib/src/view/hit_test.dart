@@ -36,7 +36,9 @@ extension _ViewportHitTest on _RenderEditorViewport {
     return null;
   }
 
-  m.Node? _referenceAt(Offset point) {
+  m.Node? _referenceAt(Offset point) => _referenceHit(point)?.$1;
+
+  (m.Node, Rect)? _referenceHit(Offset point) {
     if (_heights == null || _doc.rowCount == 0) return null;
     for (final block in _contentBlocks(_rowIndexAt(point))) {
       if (block.clip != null && !block.clip!.contains(point)) continue;
@@ -46,17 +48,19 @@ extension _ViewportHitTest on _RenderEditorViewport {
     return null;
   }
 
-  m.Node? _referenceIn(_BlockLayout layout, Offset origin, Offset point) {
+  (m.Node, Rect)? _referenceIn(
+    _BlockLayout layout,
+    Offset origin,
+    Offset point,
+  ) {
     var y = origin.dy;
     for (final chunk in layout.chunks) {
       final boxes = chunk.paragraph!.getBoxesForPlaceholders();
       for (var c = 0; c < chunk.chips.length; c++) {
-        if (boxes[chunk.chips[c].$3]
-            .toRect()
-            .shift(Offset(origin.dx, y))
-            .contains(point)) {
-          return chunk.chips[c].$1;
-        }
+        final rect = boxes[chunk.chips[c].$3].toRect().shift(
+          Offset(origin.dx, y),
+        );
+        if (rect.contains(point)) return (chunk.chips[c].$1, rect);
       }
       y += chunk.height;
     }

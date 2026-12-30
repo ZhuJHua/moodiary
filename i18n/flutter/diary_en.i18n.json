@@ -232,6 +232,7 @@
   "citationRecycled": "In the recycle bin",
   "outline": "Outline",
   "wordCount": "{count} characters",
+  "selectedWordCount": "{selected} of {count} characters selected",
   "saving": "Saving",
   "saved": "Saved",
   "unsaved": "Unsaved",

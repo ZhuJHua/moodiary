@@ -334,8 +334,12 @@ extension on TiptapEditorState {
       return;
     }
     if (name == 'dismissSuggestion' && widget.onEscape?.call() == true) return;
-    if (!_touch && !widget.readOnly) {
-      final key = name == 'splitBlock'
+    // Touch keyboards have no current item, so Enter stays a line break.
+    final mobile =
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.android;
+    if (!mobile && !widget.readOnly) {
+      final key = name == 'splitBlock' || name == 'tab'
           ? 'Enter'
           : name == 'move' && args['direction'] == 'up'
           ? 'ArrowUp'

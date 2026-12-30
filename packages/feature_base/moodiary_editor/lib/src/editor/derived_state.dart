@@ -88,8 +88,23 @@ extension _HostDerivedState on MoodiaryEditorHost {
       link: link == null
           ? null
           : (href: link.href, text: _textBetween(link.from, link.to)),
+      diaryLink: switch (_adjacentReference()) {
+        final chip? when s.selection.empty => (
+          id: (chip.attrs['id'] ?? '').toString(),
+          label: (chip.attrs['label'] ?? '').toString(),
+        ),
+        _ => null,
+      },
       selectedText: selectedText,
     );
+  }
+
+  ft.Node? _adjacentReference() {
+    final pos = editor.state.doc.resolve(editor.state.selection.from);
+    for (final node in [pos.nodeAfter, pos.nodeBefore]) {
+      if (node?.type == ft.referenceNodeType) return node;
+    }
+    return null;
   }
 
   int? _adjacentRule() {

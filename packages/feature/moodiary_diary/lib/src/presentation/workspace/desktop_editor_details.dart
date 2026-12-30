@@ -10,7 +10,6 @@ class _DetailsPane extends ConsumerWidget {
     required this.qweatherReady,
     required this.diary,
     required this.editing,
-    this.characterCount,
     this.incoming = 0,
     this.outgoing = 0,
     this.onAddTag,
@@ -19,7 +18,6 @@ class _DetailsPane extends ConsumerWidget {
   final bool qweatherReady;
   final Diary? diary;
   final bool editing;
-  final ValueListenable<int?>? characterCount;
   final int incoming, outgoing;
   final VoidCallback? onAddTag;
 
@@ -378,31 +376,20 @@ class _DetailsPane extends ConsumerWidget {
         const MListDivider(indent: 16, endIndent: 16),
         Padding(
           padding: const EdgeInsets.all(16),
-          child: _DetailsFooter(
-            lastModified: d.lastModified,
-            count: characterCount,
-            fallback: _nonWhitespaceCount(d.contentText),
-          ),
+          child: _DetailsFooter(lastModified: d.lastModified),
         ),
       ],
     );
   }
 }
 
-class _DetailsFooter extends ConsumerWidget {
-  const _DetailsFooter({
-    required this.lastModified,
-    this.count,
-    this.fallback = 0,
-  });
+class _DetailsFooter extends StatelessWidget {
+  const _DetailsFooter({required this.lastModified});
 
   final DateTime lastModified;
-  final ValueListenable<int?>? count;
-  final int fallback;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final showWords = ref.watch(kvValueProvider(MoodiaryKVs.showWordCount));
+  Widget build(BuildContext context) {
     final style = context.theme.typography.bodySmall.textMuted.tabular;
     final local = lastModified.toLocal();
     final now = DateTime.now();
@@ -413,29 +400,7 @@ class _DetailsFooter extends ConsumerWidget {
     final stamp = sameDay
         ? formatDesktopClock(local)
         : formatDesktopEntryTime(context, local);
-    final updated = context.l10n.diary.updatedAt(time: stamp);
-    if (!showWords) {
-      return Text(updated, style: style);
-    }
-    Widget footerRow(int? live) => Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      spacing: 8,
-      runSpacing: 4,
-      children: [
-        Text(
-          context.l10n.diary.wordCount(count: live ?? fallback),
-          style: style,
-        ),
-        Text(updated, style: style),
-      ],
-    );
-    if (count case final listenable?) {
-      return ValueListenableBuilder<int?>(
-        valueListenable: listenable,
-        builder: (_, live, _) => footerRow(live),
-      );
-    }
-    return footerRow(null);
+    return Text(context.l10n.diary.updatedAt(time: stamp), style: style);
   }
 }
 

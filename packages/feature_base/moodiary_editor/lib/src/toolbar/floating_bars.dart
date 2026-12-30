@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
+import 'editor_state.dart';
 import 'toolbar_button.dart';
 
 const _minPercent = 25;
@@ -142,6 +144,90 @@ class LinkBar extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class DiaryLinkBar extends StatefulWidget {
+  final EditorDiaryLink link;
+  final Future<DiaryLinkPreview?> Function(String id)? onPreview;
+  final VoidCallback onOpen;
+
+  const DiaryLinkBar({
+    super.key,
+    required this.link,
+    required this.onPreview,
+    required this.onOpen,
+  });
+
+  @override
+  State<DiaryLinkBar> createState() => _DiaryLinkBarState();
+}
+
+class _DiaryLinkBarState extends State<DiaryLinkBar> {
+  String? _date;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(DiaryLinkBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.link.id == widget.link.id) return;
+    _date = null;
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final id = widget.link.id;
+    final preview = await widget.onPreview?.call(id);
+    if (mounted && id == widget.link.id) setState(() => _date = preview?.date);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final typography = context.theme.typography;
+    const buttonInset = 4.0;
+    return FloatingCard(
+      padding: const .only(left: 12, right: buttonInset),
+      child: Builder(
+        builder: (context) => SizedBox(
+          height: 44,
+          child: Row(
+            spacing: 10,
+            children: [
+              Icon(
+                LucideIcons.bookOpen,
+                size: 18,
+                color: context.theme.colors.textMuted,
+              ),
+              Expanded(
+                child: Text(
+                  widget.link.label,
+                  maxLines: 1,
+                  overflow: .ellipsis,
+                  style: typography.bodyMedium.text,
+                ),
+              ),
+              if (_date case final date?)
+                Text(date, style: typography.bodySmall.textMuted.tabular),
+              ToolbarIconButton(
+                icon: LucideIcons.externalLink,
+                tooltip: context.l10n.editor.toolbar.openLink,
+                borderRadius: MuiRadius.inside(
+                  MuiRadius.of(context) ??
+                      context.theme.containerBorderRadius(.group),
+                  buttonInset,
+                ),
+                onTap: widget.onOpen,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

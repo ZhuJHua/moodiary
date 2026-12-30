@@ -2931,6 +2931,9 @@ class Translations$diary$zh {
 	/// zh: '{count} 字'
 	String wordCount({required Object count}) => '${count} 字';
 
+	/// zh: '已选 {selected} / {count} 字'
+	String selectedWordCount({required Object selected, required Object count}) => '已选 ${selected} / ${count} 字';
+
 	/// zh: '保存中'
 	String get saving => '保存中';
 
@@ -3473,6 +3476,7 @@ class Translations$editor$zh {
 
 	late final Translations$editor$recording$zh recording = Translations$editor$recording$zh.internal(_root);
 	late final Translations$editor$toolbar$zh toolbar = Translations$editor$toolbar$zh.internal(_root);
+	late final Translations$editor$diaryLinks$zh diaryLinks = Translations$editor$diaryLinks$zh.internal(_root);
 	late final Translations$editor$content$zh content = Translations$editor$content$zh.internal(_root);
 	late final Translations$editor$meta$zh meta = Translations$editor$meta$zh.internal(_root);
 
@@ -6818,6 +6822,27 @@ class Translations$editor$toolbar$zh {
 
 	/// zh: '插入失败'
 	String get insertFailed => '插入失败';
+}
+
+// Path: editor.diaryLinks
+class Translations$editor$diaryLinks$zh {
+	Translations$editor$diaryLinks$zh.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh: '最近的日记'
+	String get recent => '最近的日记';
+
+	/// zh: '搜索中…'
+	String get searching => '搜索中…';
+
+	/// zh: '无匹配的日记'
+	String get noMatch => '无匹配的日记';
+
+	/// zh: '还没有其他日记'
+	String get noOthers => '还没有其他日记';
 }
 
 // Path: editor.content
