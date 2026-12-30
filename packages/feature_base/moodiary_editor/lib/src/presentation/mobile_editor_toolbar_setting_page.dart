@@ -189,7 +189,7 @@ class _Preview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: context.theme.colors.blocks.canvas,
+      color: context.theme.colors.sunken,
       child: MobileEditorToolbar(
         preview: true,
         tools: tools,

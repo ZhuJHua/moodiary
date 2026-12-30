@@ -496,7 +496,7 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
             compact: (panel) => panel == .block,
             raised: (panel) => panel == .photo,
             panelBuilder: _buildPanel,
-            backgroundColor: context.theme.colors.blocks.canvas,
+            backgroundColor: context.theme.colors.sunken,
           ),
         ),
       ],

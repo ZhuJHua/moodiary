@@ -31,7 +31,6 @@ class MobileRecordPanel extends StatelessWidget {
       if (controller.phase == .denied) return _PermissionHelp(onOpenSettings);
       final labels = context.l10n.editor.recording;
       final theme = context.theme;
-      final b = theme.colors.blocks;
       final running = controller.phase == .recording;
       final enabled = running || controller.phase == .paused;
       final large = MobilePanel.largeText(context);
@@ -41,9 +40,9 @@ class MobileRecordPanel extends StatelessWidget {
           Container(
             height: large ? 208 : 166,
             decoration: ShapeDecoration(
-              color: b.fill,
+              color: theme.colors.thumb,
               shape: MuiShape.circular(theme.radii.md)
-                  .copyWith(side: BorderSide(color: b.border)),
+                  .copyWith(side: MobileToolbarButton.outline(context)),
             ),
             padding: const .fromLTRB(18, 12, 18, 20),
             child: Column(
@@ -149,7 +148,6 @@ class _PermissionHelp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final b = theme.colors.blocks;
     final labels = context.l10n.editor.recording;
     final settings = context.l10n.picker.openSettings;
     return MobilePanel(
@@ -161,7 +159,10 @@ class _PermissionHelp extends StatelessWidget {
               Container(
                 width: 52,
                 height: 52,
-                decoration: BoxDecoration(shape: .circle, color: b.fill),
+                decoration: BoxDecoration(
+                  shape: .circle,
+                  color: theme.colors.thumb,
+                ),
                 child: Icon(LucideIcons.micOff, color: theme.colors.text),
               ),
               const SizedBox(height: 14),

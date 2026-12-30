@@ -201,7 +201,6 @@ class MobileEditorToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final b = theme.colors.blocks;
     final t = context.l10n.editor.toolbar;
     final showInsert = recordingPanel || !contextKind.replacesTools;
     return ExcludeFocus(
@@ -253,9 +252,9 @@ class MobileEditorToolbar extends StatelessWidget {
                         ? const SizedBox.shrink()
                         : DecoratedBox(
                             decoration: ShapeDecoration(
-                              color: b.fill,
+                              color: theme.colors.thumb,
                               shape: StadiumBorder(
-                                side: BorderSide(color: b.border),
+                                side: MobileToolbarButton.outline(context),
                               ),
                             ),
                             child: _middle(context),
@@ -326,7 +325,7 @@ class _ContextSlotState extends State<_ContextSlot> {
           margin: widget.leadingGap ? .only(left: gap) : .only(right: gap),
           clipBehavior: .antiAlias,
           decoration: ShapeDecoration(
-            color: context.theme.colors.blocks.group,
+            color: context.theme.colors.fill,
             shape: const StadiumBorder(),
           ),
           child: Opacity(

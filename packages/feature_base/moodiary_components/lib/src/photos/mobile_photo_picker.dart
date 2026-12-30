@@ -122,21 +122,21 @@ extension MobilePhotoLimitMessage on MobilePhotoSelection {
       toast.info(message: context.l10n.picker.limit(count: limit));
 }
 
-/// Paints the album on the mobile editor's panel surfaces.
-class MobilePhotoBlocks extends StatelessWidget {
-  const MobilePhotoBlocks({super.key, required this.child});
+/// Paints the album on [MuiColors.sunken], with [MuiColors.thumb] controls.
+class MobilePhotoSurface extends StatelessWidget {
+  const MobilePhotoSurface({super.key, required this.child});
   final Widget child;
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final b = theme.colors.blocks;
+    final colors = theme.colors;
     return MuiTheme(
       data: theme.copyWith(
-        colors: theme.colors.copyWith(
-          background: b.canvas,
-          fill: b.fill,
-          fillHover: b.fillHover,
-          fillPressed: b.fillPressed,
+        colors: colors.copyWith(
+          background: colors.sunken,
+          fill: colors.thumb,
+          fillHover: colors.thumbHover,
+          fillPressed: colors.thumbPressed,
         ),
       ),
       child: child,
@@ -163,7 +163,7 @@ class _MobilePhotoStripState extends State<MobilePhotoStrip> {
   }
 
   @override
-  Widget build(BuildContext context) => MobilePhotoBlocks(
+  Widget build(BuildContext context) => MobilePhotoSurface(
     child: ListenableBuilder(
       listenable: widget.source,
       builder: (context, _) {

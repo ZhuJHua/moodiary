@@ -113,12 +113,12 @@ class _RecordButton extends StatelessWidget {
               width: large ? 44 : 36,
               height: large ? 44 : 36,
               decoration: BoxDecoration(
-                color: colors.blocks.soft,
+                color: colors.accentSoft,
                 shape: .circle,
               ),
               child: Icon(
                 LucideIcons.mic,
-                color: colors.blocks.onSoft,
+                color: colors.onAccentSoft,
                 size: 20,
               ),
             ),

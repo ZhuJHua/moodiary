@@ -177,7 +177,7 @@ class MobilePhotoPanelState extends State<MobilePhotoPanel>
   }
 
   @override
-  Widget build(BuildContext context) => MobilePhotoBlocks(
+  Widget build(BuildContext context) => MobilePhotoSurface(
     child: Builder(
       builder: (context) {
         final panel = _content ??= MobilePhotoAlbum(

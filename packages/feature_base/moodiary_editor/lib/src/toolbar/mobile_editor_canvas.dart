@@ -27,7 +27,7 @@ class MobileEditorCanvas extends StatelessWidget {
         return ColoredBox(
           color: Color.lerp(
             theme.colors.background,
-            theme.colors.blocks.canvas,
+            theme.colors.sunken,
             value,
           )!,
           child: Column(

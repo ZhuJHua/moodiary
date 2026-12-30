@@ -114,69 +114,6 @@ class MuiStatusColors with MuiValue {
 }
 
 @immutable
-class MuiBlockColors with MuiValue {
-  const MuiBlockColors({
-    required this.canvas,
-    required this.group,
-    required this.fill,
-    required this.fillHover,
-    required this.fillPressed,
-    required this.soft,
-    required this.onSoft,
-    required this.selected,
-    required this.selectedHover,
-    required this.selectedPressed,
-    required this.onSelected,
-    required this.border,
-  });
-
-  final Color canvas;
-  final Color group;
-  final Color fill;
-  final Color fillHover;
-  final Color fillPressed;
-  final Color soft;
-  final Color onSoft;
-  final Color selected;
-  final Color selectedHover;
-  final Color selectedPressed;
-  final Color onSelected;
-  final Color border;
-
-  static MuiBlockColors lerp(MuiBlockColors a, MuiBlockColors b, double t) =>
-      MuiBlockColors(
-        canvas: Color.lerp(a.canvas, b.canvas, t)!,
-        group: Color.lerp(a.group, b.group, t)!,
-        fill: Color.lerp(a.fill, b.fill, t)!,
-        fillHover: Color.lerp(a.fillHover, b.fillHover, t)!,
-        fillPressed: Color.lerp(a.fillPressed, b.fillPressed, t)!,
-        soft: Color.lerp(a.soft, b.soft, t)!,
-        onSoft: Color.lerp(a.onSoft, b.onSoft, t)!,
-        selected: Color.lerp(a.selected, b.selected, t)!,
-        selectedHover: Color.lerp(a.selectedHover, b.selectedHover, t)!,
-        selectedPressed: Color.lerp(a.selectedPressed, b.selectedPressed, t)!,
-        onSelected: Color.lerp(a.onSelected, b.onSelected, t)!,
-        border: Color.lerp(a.border, b.border, t)!,
-      );
-
-  @override
-  List<Object?> get props => [
-    canvas,
-    group,
-    fill,
-    fillHover,
-    fillPressed,
-    soft,
-    onSoft,
-    selected,
-    selectedHover,
-    selectedPressed,
-    onSelected,
-    border,
-  ];
-}
-
-@immutable
 class MuiColors with MuiValue {
   const MuiColors({
     required this.brightness,
@@ -192,6 +129,12 @@ class MuiColors with MuiValue {
     required this.selected,
     required this.onSelected,
     required this.thumb,
+    required this.thumbHover,
+    required this.thumbPressed,
+    required this.sunken,
+    required this.sunkenSelected,
+    required this.sunkenSelectedPressed,
+    required this.onSunkenSelected,
     required this.switchThumb,
     required this.text,
     required this.textMuted,
@@ -224,7 +167,6 @@ class MuiColors with MuiValue {
     required this.chartOutgoing,
     required this.chartLow,
     required this.chartHigh,
-    required this.blocks,
     required this.danger,
     required this.success,
     required this.info,
@@ -244,6 +186,17 @@ class MuiColors with MuiValue {
   final Color selected;
   final Color onSelected;
   final Color thumb;
+  final Color thumbHover;
+  final Color thumbPressed;
+
+  /// Gray ground that carries [thumb] controls, such as a panel of tiles.
+  final Color sunken;
+
+  /// Selected [thumb] control on [sunken].
+  final Color sunkenSelected;
+  final Color sunkenSelectedPressed;
+  final Color onSunkenSelected;
+
   final Color switchThumb;
   final Color text;
   final Color textMuted;
@@ -280,7 +233,6 @@ class MuiColors with MuiValue {
   /// Opaque endpoints of the heatmap color scale.
   final Color chartLow;
   final Color chartHigh;
-  final MuiBlockColors blocks;
   final MuiStatusColors danger;
   final MuiStatusColors success;
   final MuiStatusColors info;
@@ -307,6 +259,12 @@ class MuiColors with MuiValue {
     Color? selected,
     Color? onSelected,
     Color? thumb,
+    Color? thumbHover,
+    Color? thumbPressed,
+    Color? sunken,
+    Color? sunkenSelected,
+    Color? sunkenSelectedPressed,
+    Color? onSunkenSelected,
     Color? switchThumb,
     Color? text,
     Color? textMuted,
@@ -339,7 +297,6 @@ class MuiColors with MuiValue {
     Color? chartOutgoing,
     Color? chartLow,
     Color? chartHigh,
-    MuiBlockColors? blocks,
     MuiStatusColors? danger,
     MuiStatusColors? success,
     MuiStatusColors? info,
@@ -358,6 +315,12 @@ class MuiColors with MuiValue {
     selected: selected ?? this.selected,
     onSelected: onSelected ?? this.onSelected,
     thumb: thumb ?? this.thumb,
+    thumbHover: thumbHover ?? this.thumbHover,
+    thumbPressed: thumbPressed ?? this.thumbPressed,
+    sunken: sunken ?? this.sunken,
+    sunkenSelected: sunkenSelected ?? this.sunkenSelected,
+    sunkenSelectedPressed: sunkenSelectedPressed ?? this.sunkenSelectedPressed,
+    onSunkenSelected: onSunkenSelected ?? this.onSunkenSelected,
     switchThumb: switchThumb ?? this.switchThumb,
     text: text ?? this.text,
     textMuted: textMuted ?? this.textMuted,
@@ -390,7 +353,6 @@ class MuiColors with MuiValue {
     chartOutgoing: chartOutgoing ?? this.chartOutgoing,
     chartLow: chartLow ?? this.chartLow,
     chartHigh: chartHigh ?? this.chartHigh,
-    blocks: blocks ?? this.blocks,
     danger: danger ?? this.danger,
     success: success ?? this.success,
     info: info ?? this.info,
@@ -411,6 +373,16 @@ class MuiColors with MuiValue {
     selected: Color.lerp(a.selected, b.selected, t)!,
     onSelected: Color.lerp(a.onSelected, b.onSelected, t)!,
     thumb: Color.lerp(a.thumb, b.thumb, t)!,
+    thumbHover: Color.lerp(a.thumbHover, b.thumbHover, t)!,
+    thumbPressed: Color.lerp(a.thumbPressed, b.thumbPressed, t)!,
+    sunken: Color.lerp(a.sunken, b.sunken, t)!,
+    sunkenSelected: Color.lerp(a.sunkenSelected, b.sunkenSelected, t)!,
+    sunkenSelectedPressed: Color.lerp(
+      a.sunkenSelectedPressed,
+      b.sunkenSelectedPressed,
+      t,
+    )!,
+    onSunkenSelected: Color.lerp(a.onSunkenSelected, b.onSunkenSelected, t)!,
     switchThumb: Color.lerp(a.switchThumb, b.switchThumb, t)!,
     text: Color.lerp(a.text, b.text, t)!,
     textMuted: Color.lerp(a.textMuted, b.textMuted, t)!,
@@ -447,7 +419,6 @@ class MuiColors with MuiValue {
     chartOutgoing: Color.lerp(a.chartOutgoing, b.chartOutgoing, t)!,
     chartLow: Color.lerp(a.chartLow, b.chartLow, t)!,
     chartHigh: Color.lerp(a.chartHigh, b.chartHigh, t)!,
-    blocks: MuiBlockColors.lerp(a.blocks, b.blocks, t),
     danger: MuiStatusColors.lerp(a.danger, b.danger, t),
     success: MuiStatusColors.lerp(a.success, b.success, t),
     info: MuiStatusColors.lerp(a.info, b.info, t),
@@ -469,6 +440,12 @@ class MuiColors with MuiValue {
     selected,
     onSelected,
     thumb,
+    thumbHover,
+    thumbPressed,
+    sunken,
+    sunkenSelected,
+    sunkenSelectedPressed,
+    onSunkenSelected,
     switchThumb,
     text,
     textMuted,
@@ -501,7 +478,6 @@ class MuiColors with MuiValue {
     chartOutgoing,
     chartLow,
     chartHigh,
-    blocks,
     danger,
     success,
     info,

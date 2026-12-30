@@ -27,6 +27,12 @@ class MobileToolbarButton extends StatefulWidget {
   final bool selected;
   final bool primary;
 
+  /// Outlines the panel's surfaces in high contrast.
+  static BorderSide outline(BuildContext context) =>
+      MediaQuery.highContrastOf(context)
+      ? BorderSide(color: context.theme.colors.border)
+      : .none;
+
   @override
   State<MobileToolbarButton> createState() => _MobileToolbarButtonState();
 }
@@ -67,18 +73,12 @@ class _MobileToolbarButtonState extends State<MobileToolbarButton>
   Widget build(BuildContext context) {
     final theme = context.theme;
     final colors = theme.colors;
-    final b = colors.blocks;
     final block = widget.surface == .block;
     final enabled = widget.onTap != null;
     final reduce = MediaQuery.disableAnimationsOf(context);
     final shape = block
         ? MuiShape.circular(theme.radii.md)
         : const StadiumBorder();
-    final rest = switch (widget.surface) {
-      .block || .tile => b.fill,
-      .group => b.group,
-      .tool => b.fill.withValues(alpha: 0),
-    };
     final (fill, hover, press, foreground) = widget.primary
         ? (
             colors.accent,
@@ -87,8 +87,32 @@ class _MobileToolbarButtonState extends State<MobileToolbarButton>
             colors.onAccent,
           )
         : widget.selected
-        ? (b.selected, b.selectedHover, b.selectedPressed, b.onSelected)
-        : (rest, b.fillHover, b.fillPressed, colors.text);
+        ? (
+            colors.sunkenSelected,
+            colors.sunkenSelectedPressed,
+            colors.sunkenSelectedPressed,
+            colors.onSunkenSelected,
+          )
+        : switch (widget.surface) {
+            .block || .tile => (
+              colors.thumb,
+              colors.thumbHover,
+              colors.thumbPressed,
+              colors.text,
+            ),
+            .group => (
+              colors.fill,
+              colors.fillHover,
+              colors.fillPressed,
+              colors.text,
+            ),
+            .tool => (
+              colors.fill.withValues(alpha: 0),
+              colors.fill,
+              colors.fillHover,
+              colors.text,
+            ),
+          };
     final duration = context.motion(theme.motion.fast);
 
     void tap() {
@@ -111,7 +135,7 @@ class _MobileToolbarButtonState extends State<MobileToolbarButton>
         child: DecoratedBox(
           position: DecorationPosition.foreground,
           decoration: ShapeDecoration(
-            shape: shape.copyWith(side: BorderSide(color: b.border)),
+            shape: shape.copyWith(side: MobileToolbarButton.outline(context)),
           ),
           child: child,
         ),
