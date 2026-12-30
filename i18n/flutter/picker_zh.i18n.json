@@ -5,6 +5,7 @@
   "limitedTip": "可访问 {count} 项",
   "limitedManage": "管理",
   "permissionDenied": "请前往设置中开启相册权限",
+  "cameraDenied": "请前往设置中开启相机权限",
   "a11ySelect": "选择",
   "a11yUnselect": "取消选择",
   "capture": "拍摄",
@@ -37,7 +38,5 @@
   "importing": "正在导入…",
   "cloud": "从 iCloud 下载",
   "noAccess": "没有相册权限",
-  "systemHint": "用系统相册选取，无需开放相册权限。",
-  "systemPicker": "用系统相册选",
   "openSettings": "去设置开启"
 }

@@ -1691,6 +1691,7 @@ class _Translations$picker$en extends Translations$picker$zh {
 	@override String limitedTip({required Object count}) => 'Visible items: ${count}';
 	@override String get limitedManage => 'Manage';
 	@override String get permissionDenied => 'Grant photo library access in Settings';
+	@override String get cameraDenied => 'Grant camera access in Settings';
 	@override String get a11ySelect => 'Select';
 	@override String get a11yUnselect => 'Deselect';
 	@override String get capture => 'Camera';
@@ -1724,8 +1725,6 @@ class _Translations$picker$en extends Translations$picker$zh {
 	@override String get importing => 'Importing…';
 	@override String get cloud => 'Downloading from iCloud';
 	@override String get noAccess => 'No photo library access';
-	@override String get systemHint => 'The system picker only shares what you choose.';
-	@override String get systemPicker => 'Use system picker';
 	@override String get openSettings => 'Open Settings';
 }
 

@@ -1,6 +1,14 @@
 import 'package:flutter/foundation.dart';
 
-enum PhotoAccess { full, limited, denied, deniedForever, notDetermined }
+enum PhotoAccess {
+  full,
+  limited,
+  denied,
+  deniedForever,
+  notDetermined;
+
+  bool get readable => this == full || this == limited;
+}
 
 enum PhotoKind { image, video, all }
 
@@ -101,4 +109,20 @@ abstract interface class PhotoLibrary {
     ValueChanged<double>? onProgress,
   });
   Future<PhotoAsset> save(String path, {required bool isVideo});
+}
+
+extension PhotoLibraryAccess on PhotoLibrary {
+  /// Asks for access while the system can still show its prompt.
+  Future<PhotoAccess> ensureAccess() async => switch (await access()) {
+    .notDetermined || .denied => await request(),
+    final access => access,
+  };
+}
+
+/// Shots are saved to the library, so both calls need access to it.
+abstract interface class PhotoCamera {
+  Future<PhotoAsset?> capture({required bool video});
+
+  /// Returns the shot Android delivered after it reclaimed the activity.
+  Future<PhotoAsset?> recover();
 }

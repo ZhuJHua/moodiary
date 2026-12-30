@@ -148,10 +148,7 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
     });
   }
 
-  Future<void> _captureOrVideo(
-    InsertItem item,
-    MobilePhotoCamera camera,
-  ) async {
+  Future<void> _captureOrVideo(InsertItem item, PhotoCamera camera) async {
     final target = _controller.photoInsertion();
     if (target == null) return;
     var queued = false;
@@ -159,11 +156,7 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
       final assets = await _controller.withInputSuspended(() async {
         if (!mounted) return <PhotoAsset>[];
         if (item == .video) {
-          return MobilePhotoPickerPage.pick(
-            context,
-            kind: .video,
-            camera: camera,
-          );
+          return MobilePhotoPickerPage.pick(context, kind: .video);
         }
         return <PhotoAsset>[?await camera.capture(video: false)];
       });
@@ -183,10 +176,8 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
       if (widget.showBottomToolbar && (item == .camera || item == .video)) {
         await _controller.recording.pause(.capture);
         if (!mounted || !widget.editable) return;
-        final picker = ref.read(filePickerProvider);
-        if (picker is MobilePhotoCamera &&
-            ref.read(photoLibraryProvider) != null) {
-          await _captureOrVideo(item, picker as MobilePhotoCamera);
+        if (ref.read(photoCameraProvider) case final camera?) {
+          await _captureOrVideo(item, camera);
           return;
         }
       }
@@ -416,13 +407,12 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
 
   @override
   Widget build(BuildContext context) {
-    final picker = ref.watch(filePickerProvider);
     return EditorToolbarHost(
       library: widget.showBottomToolbar
           ? ref.watch(photoLibraryProvider)
           : null,
       onInsertPhotos: _enqueue,
-      camera: picker is MobilePhotoCamera ? picker as MobilePhotoCamera : null,
+      camera: ref.watch(photoCameraProvider),
       controller: _controller,
       editable: widget.editable,
       onInsertMedia: _onInsertMedia,

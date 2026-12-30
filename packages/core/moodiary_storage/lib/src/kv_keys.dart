@@ -17,7 +17,6 @@ enum MoodiaryKVs<T extends Object> {
   desktopLockOnSleep<bool>(defaultValue: true),
   desktopCloseToTray<bool>(defaultValue: false),
 
-  cameraPending<bool>(defaultValue: false),
   firstStart<bool>(defaultValue: true),
 
   searchIndexBackfilled<bool>(defaultValue: false),

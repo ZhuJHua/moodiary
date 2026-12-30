@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -58,24 +56,12 @@ class MobilePhotoPending extends StatelessWidget {
                           theme.containerRadius(.group),
                           6,
                         ),
-                        child: switch (job.asset) {
-                          MobileSystemPhoto(isVideo: true) => const Icon(
-                            LucideIcons.video,
-                          ),
-                          MobileSystemPhoto(:final file) => Image.file(
-                            File(file.path),
-                            cacheWidth: 192,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                const Icon(LucideIcons.imageOff),
-                          ),
-                          _ => Image(
-                            image: PhotoThumbnail(library, job.asset, 192),
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                const Icon(LucideIcons.imageOff),
-                          ),
-                        },
+                        child: Image(
+                          image: PhotoThumbnail(library, job.asset, 192),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(LucideIcons.imageOff),
+                        ),
                       ),
                     ),
                     SizedBox(

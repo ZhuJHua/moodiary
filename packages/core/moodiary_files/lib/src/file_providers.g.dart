@@ -131,3 +131,44 @@ final class PhotoLibraryProvider
 }
 
 String _$photoLibraryHash() => r'869822e03581dfb44b83bdd628643a6942335009';
+
+@ProviderFor(photoCamera)
+final photoCameraProvider = PhotoCameraProvider._();
+
+final class PhotoCameraProvider
+    extends $FunctionalProvider<PhotoCamera?, PhotoCamera?, PhotoCamera?>
+    with $Provider<PhotoCamera?> {
+  PhotoCameraProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'photoCameraProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$photoCameraHash();
+
+  @$internal
+  @override
+  $ProviderElement<PhotoCamera?> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  PhotoCamera? create(Ref ref) {
+    return photoCamera(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(PhotoCamera? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<PhotoCamera?>(value),
+    );
+  }
+}
+
+String _$photoCameraHash() => r'3b7c22f601cc55c57dd230ca7f0ca78a9666f18a';

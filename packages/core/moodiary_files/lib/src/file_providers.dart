@@ -16,3 +16,6 @@ IHeifDecoder heifDecoder(Ref ref) =>
 
 @Riverpod(keepAlive: true)
 PhotoLibrary? photoLibrary(Ref ref) => null;
+
+@Riverpod(keepAlive: true)
+PhotoCamera? photoCamera(Ref ref) => null;

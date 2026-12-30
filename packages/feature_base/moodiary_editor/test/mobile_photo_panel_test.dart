@@ -52,7 +52,7 @@ class _Library extends Fake implements PhotoLibrary {
   ];
 }
 
-class _Camera extends Fake implements MobilePhotoCamera {
+class _Camera extends Fake implements PhotoCamera {
   @override
   Future<PhotoAsset?> recover() async => null;
   @override

@@ -1,5 +1,4 @@
 import 'package:moodiary_i18n/moodiary_i18n.dart';
-import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
@@ -16,18 +15,20 @@ class MobileRecordPanel extends StatelessWidget {
     required this.onDiscard,
     required this.onToggle,
     required this.onDone,
+    required this.onOpenSettings,
   });
 
   final RecordingController controller;
   final VoidCallback onDiscard;
   final VoidCallback onToggle;
   final VoidCallback onDone;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
-      if (controller.phase == .denied) return const _PermissionHelp();
+      if (controller.phase == .denied) return _PermissionHelp(onOpenSettings);
       final labels = context.l10n.editor.recording;
       final theme = context.theme;
       final b = theme.colors.blocks;
@@ -141,15 +142,9 @@ class MobileRecordPanel extends StatelessWidget {
 }
 
 class _PermissionHelp extends StatelessWidget {
-  const _PermissionHelp();
+  const _PermissionHelp(this.onOpenSettings);
 
-  Future<void> _openSettings() async {
-    try {
-      await PhotoLibraryApi().openSettings();
-    } catch (_) {
-      toast.error(message: l10n.common.openFailed);
-    }
-  }
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -188,7 +183,7 @@ class _PermissionHelp extends StatelessWidget {
                 child: MobileToolbarButton(
                   primary: true,
                   label: settings,
-                  onTap: _openSettings,
+                  onTap: onOpenSettings,
                   child: Padding(
                     padding: const .symmetric(horizontal: 18, vertical: 12),
                     child: Text(

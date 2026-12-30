@@ -17,8 +17,6 @@ dependencies:
   freezed_annotation: 3.1.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   gap: 3.1.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   image_picker: 1.2.4
-  image_picker_android: 0.8.13+25
-  image_picker_platform_interface: 2.11.2
   license_hook: 0.0.1
   moodiary_assistant: 0.0.1
   moodiary_components: 0.0.1

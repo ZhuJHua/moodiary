@@ -8,6 +8,7 @@ import 'package:moodiary_mcp/moodiary_mcp.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
 import 'package:moodiary_mobile/app/di/app_startup.dart';
 import 'package:moodiary_mobile/app/media/video_ambient_port_impl.dart';
+import 'package:moodiary_mobile/app/picker/device_photo_camera.dart';
 import 'package:moodiary_mobile/app/picker/mobile_file_picker.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
@@ -49,6 +50,9 @@ List<Override> buildMobilePortOverrides() => [
     ref.onDispose(library.dispose);
     return library;
   }),
+  photoCameraProvider.overrideWith(
+    (ref) => DevicePhotoCamera(ref.watch(photoLibraryProvider)!),
+  ),
   heifDecoderProvider.overrideWith((ref) => PlatformHeifDecoder()),
   videoPlayerPortFactoryProvider.overrideWithValue(createVideoPlaybackPort),
   videoSurfaceBuilderProvider.overrideWithValue(buildVideoSurface),

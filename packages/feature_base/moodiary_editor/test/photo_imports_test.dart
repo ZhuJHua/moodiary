@@ -3,8 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodiary_components/moodiary_components.dart'
-    show MobileSystemPhoto;
 import 'package:moodiary_editor/src/application/photo_imports.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 
@@ -71,40 +69,6 @@ void main() {
     queue.dispose();
     library.dir.deleteSync(recursive: true);
   });
-  testWidgets(
-    'system files retry in order without library access or deleting the source',
-    (tester) async {
-      final files = [
-        for (final name in ['b.mp4', 'a.jpg'])
-          File('${library.dir.path}/$name')..writeAsStringSync('data'),
-      ];
-      var fail = true;
-      queue.add(
-        library,
-        [
-          for (final file in files)
-            MobileSystemPhoto(
-              XFile(file.path),
-              isVideo: file.path.endsWith('.mp4'),
-            ),
-        ],
-        target,
-        (a, file) async {
-          if (fail) return null;
-          return file.name;
-        },
-      );
-      await tester.pump();
-      expect(queue.visible.single.error, PhotoError.unknown);
-      expect(target.added, isEmpty);
-      fail = false;
-      queue.retry(queue.visible.single);
-      await tester.pump();
-      expect(target.added, ['b.mp4', 'a.jpg']);
-      expect(library.jobs, isEmpty);
-      expect(files.every((f) => f.existsSync()), isTrue);
-    },
-  );
   testWidgets(
     'exports two, waits for retry and commits in order one at a time',
     (tester) async {

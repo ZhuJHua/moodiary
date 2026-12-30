@@ -250,20 +250,6 @@ class AppFiles {
     return filePaths;
   }
 
-  static Future<List<String>> getDirFileName(String fileType) async {
-    final path = join(dataDirectory, fileType);
-    final List<String> fileNames = [];
-    final Directory directory = Directory(path);
-    if (await directory.exists()) {
-      await for (final entity in directory.list()) {
-        if (entity is File) {
-          fileNames.add(basename(entity.path));
-        }
-      }
-    }
-    return fileNames;
-  }
-
   static String getCachePath(String fileName) {
     return join(_cachePath, fileName);
   }

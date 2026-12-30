@@ -5,8 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'file_extensions.dart';
 
 abstract class IFilePicker {
-  bool get canTakePhoto;
-
   Future<List<XFile>> pickImages(BuildContext context, {int maxAssets = 9});
 
   Future<XFile?> pickVideo(BuildContext context);
@@ -48,9 +46,6 @@ class NativeFilePicker extends NativeFileDialogs {
   NativeFilePicker({required this.onImagesSkipped});
 
   final ValueChanged<int> onImagesSkipped;
-
-  @override
-  bool get canTakePhoto => false;
 
   @protected
   Future<List<XFile>> selectImages() =>

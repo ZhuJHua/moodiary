@@ -4659,6 +4659,9 @@ class Translations$picker$zh {
 	/// zh: '请前往设置中开启相册权限'
 	String get permissionDenied => '请前往设置中开启相册权限';
 
+	/// zh: '请前往设置中开启相机权限'
+	String get cameraDenied => '请前往设置中开启相机权限';
+
 	/// zh: '选择'
 	String get a11ySelect => '选择';
 
@@ -4750,12 +4753,6 @@ class Translations$picker$zh {
 
 	/// zh: '没有相册权限'
 	String get noAccess => '没有相册权限';
-
-	/// zh: '用系统相册选取，无需开放相册权限。'
-	String get systemHint => '用系统相册选取，无需开放相册权限。';
-
-	/// zh: '用系统相册选'
-	String get systemPicker => '用系统相册选';
 
 	/// zh: '去设置开启'
 	String get openSettings => '去设置开启';

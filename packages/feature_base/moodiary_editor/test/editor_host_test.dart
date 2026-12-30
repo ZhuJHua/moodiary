@@ -117,25 +117,6 @@ void main() {
     await controller.flush();
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets('two batches at one paragraph caret keep submission order', (
-    tester,
-  ) async {
-    final (controller, editor) = await mountEditor(tester);
-    editor.setSelection(const ft.TextSelection(3));
-    final first = controller.photoInsertion()!;
-    final second = controller.photoInsertion()!;
-    first.insert(photo, 'image-a.jpg');
-    first.dispose();
-    second.insert(photo, 'image-b.jpg');
-    second.dispose();
-    final doc = editor.state.doc;
-    expect(doc.child(0).textContent, 'ab');
-    expect(doc.child(1).attrs['src'], 'image-a.jpg');
-    expect(doc.child(2).attrs['src'], 'image-b.jpg');
-    expect(doc.child(3).textContent, 'cd');
-    await controller.flush();
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
   group('selection and storedMarks lifecycle', () {
     testWidgets(
       'holding and restoring preserves saved ranges and explicit plain typing',

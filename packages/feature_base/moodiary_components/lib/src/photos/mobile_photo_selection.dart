@@ -4,25 +4,6 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 
-class MobileSystemPhoto extends PhotoAsset {
-  MobileSystemPhoto(this.file, {required super.isVideo})
-    : super(
-        id: file.path,
-        width: 0,
-        height: 0,
-        createdMs: 0,
-        modifiedMs: 0,
-        durationMs: 0,
-      );
-  final XFile file;
-}
-
-abstract interface class MobilePhotoCamera {
-  Future<List<MobileSystemPhoto>> pickSystem(PhotoKind kind, int limit);
-  Future<PhotoAsset?> capture({required bool video});
-  Future<PhotoAsset?> recover();
-}
-
 class MobilePhotoSelection extends ChangeNotifier {
   MobilePhotoSelection({this.limit = 9, this.kind = PhotoKind.all})
     : assert(limit > 0);
@@ -82,18 +63,16 @@ class MobilePhotoSelection extends ChangeNotifier {
 class MobilePhotoSource extends ChangeNotifier {
   MobilePhotoSource(
     this.library, {
-    this.camera,
     PhotoKind kind = PhotoKind.all,
     int limit = 9,
   }) : selection = MobilePhotoSelection(kind: kind, limit: limit);
 
   final PhotoLibrary library;
-  final MobilePhotoCamera? camera;
   int visibleCount = 0;
   final MobilePhotoSelection selection;
   PhotoAccess? access;
   bool get active => _active;
-  bool get readable => access == .full || access == .limited;
+  bool get readable => access?.readable ?? false;
   PhotoAlbum? album;
   bool isOpen(PhotoAlbum other) =>
       album == null ? other.isRecents : other.id == album!.id;
@@ -122,19 +101,14 @@ class MobilePhotoSource extends ChangeNotifier {
       },
     );
     _active = true;
-    await refresh();
+    await _refresh(ask: albumOpen);
   }
 
   bool _active = false;
 
   // Keep the outgoing grid and badge order stable while the live source resets.
   MobilePhotoSource snapshot() =>
-      MobilePhotoSource(
-          library,
-          camera: camera,
-          kind: selection.kind,
-          limit: selection.limit,
-        )
+      MobilePhotoSource(library, kind: selection.kind, limit: selection.limit)
         ..assets = assets
         ..access = access
         ..album = album
@@ -174,13 +148,17 @@ class MobilePhotoSource extends ChangeNotifier {
     }
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh() => _refresh();
+
+  Future<void> _refresh({bool ask = false}) async {
     if (_disposed || !_active) return;
     final generation = ++_generation;
     _loading = true;
     failed = false;
     try {
-      final permission = await library.access();
+      final permission = ask
+          ? await library.ensureAccess()
+          : await library.access();
       if (generation != _generation) return;
       access = permission;
       if (!readable) {
@@ -193,10 +171,8 @@ class MobilePhotoSource extends ChangeNotifier {
       final page = await library.page(kind: selection.kind, limit: 60);
       if (generation != _generation) return;
       recent = page;
-      final older = {
-        for (final a in selection.items)
-          if (a is! MobileSystemPhoto) a.id,
-      }..removeAll(page.map((a) => a.id));
+      final older = {for (final a in selection.items) a.id}
+        ..removeAll(page.map((a) => a.id));
       if (older.isNotEmpty) {
         final kept = await library.existing([...older]);
         if (generation != _generation) return;
@@ -218,9 +194,8 @@ class MobilePhotoSource extends ChangeNotifier {
     _open = true;
     final next = value?.isRecents == true ? null : value;
     // A refresh reloads the open album in place.
-    if (access == null ||
-        (next == null && album == null && assets.isNotEmpty)) {
-      await refresh();
+    if (!readable || (next == null && album == null && assets.isNotEmpty)) {
+      await _refresh(ask: !readable);
       return;
     }
     await _reload(next, preserve: false);

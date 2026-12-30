@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
@@ -18,11 +17,7 @@ enum _Menu { reset }
 
 class _MobileEditorToolbarSettingPageState
     extends ConsumerState<MobileEditorToolbarSettingPage> {
-  late final _canTakePhoto = ref.read(filePickerProvider).canTakePhoto;
-  bool _supported(ToolbarTool tool) =>
-      tool != .insert && (_canTakePhoto || tool != .camera);
-  List<ToolbarTool> _load() => ToolbarPrefs.load().where(_supported).toList();
-  late List<ToolbarTool> _shown = _load();
+  late List<ToolbarTool> _shown = ToolbarPrefs.load();
 
   Set<ToolbarTool>? _removing;
 
@@ -33,7 +28,7 @@ class _MobileEditorToolbarSettingPageState
 
   void _reset() {
     ToolbarPrefs.reset();
-    setState(() => _shown = _load());
+    setState(() => _shown = ToolbarPrefs.load());
   }
 
   void _reorder(int from, int to) {
@@ -62,7 +57,7 @@ class _MobileEditorToolbarSettingPageState
     final removing = _removing;
     final available = [
       for (final tool in ToolbarTool.values)
-        if (_supported(tool) && !_shown.contains(tool)) tool,
+        if (tool != .insert && !_shown.contains(tool)) tool,
     ];
     return PopScope(
       canPop: removing == null,

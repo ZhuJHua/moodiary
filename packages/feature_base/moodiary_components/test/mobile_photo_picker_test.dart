@@ -49,7 +49,11 @@ class _Library extends Fake implements PhotoLibrary {
   @override
   Future<PhotoAccess> access() async => permission;
   @override
-  Future<PhotoAccess> request() async => permission = .limited;
+  Future<PhotoAccess> request() async {
+    if (permission == .deniedForever) return permission;
+    return permission = .limited;
+  }
+
   @override
   Future<void> presentLimitedPicker() async {
     manages++;
@@ -90,124 +94,37 @@ class _Library extends Fake implements PhotoLibrary {
   }
 }
 
-class _Camera extends Fake implements MobilePhotoCamera {
-  (PhotoKind, int)? request;
+class _Camera extends Fake implements PhotoCamera {
   @override
   Future<PhotoAsset?> recover() async => null;
-  @override
-  Future<List<MobileSystemPhoto>> pickSystem(PhotoKind kind, int limit) async {
-    request = (kind, limit);
-    return [
-      for (final id in ['b', 'a', 'c'])
-        MobileSystemPhoto(XFile(id), isVideo: kind == .video),
-    ];
-  }
 }
 
 void main() {
-  testWidgets(
-    'a middle deletion keeps the grid, and the bar previews only the picks',
-    (tester) async {
-      final library = _Library();
-      final source = MobilePhotoSource(library);
-      addTearDown(source.dispose);
-      await source.start(albumOpen: true);
-      await tester.pumpWidget(
-        muiTestApp(
-          MobilePhotoAlbum(
-            source: source,
-            expanded: true,
-            onInsert: () {},
-            onClose: () {},
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final previous = source.assets;
-      library.assets.removeAt(1);
-      await source.refresh();
-      await tester.pumpAndSettle();
-      expect(source.assets.length, previous.length);
-      expect(source.assets.first, same(previous.first));
-      await tester.tap(find.byKey(const ValueKey('item3')));
-      await tester.tap(find.byKey(const ValueKey('item0')));
-      await tester.pumpAndSettle();
-      expect(find.text('${l10n.picker.insert} 2'), findsOneWidget);
-      await tester.tap(find.text(l10n.picker.preview));
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.picker.picked(count: 1)), findsOneWidget);
-      await tester.flingFrom(
-        const Offset(650, 300),
-        const Offset(-490, 0),
-        900,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.picker.picked(count: 2)), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await library.events.close();
-    },
-  );
-  testWidgets('access changes from Settings update only open surfaces', (
-    tester,
-  ) async {
+  testWidgets('denied access offers only Settings', (tester) async {
     final library = _Library()..permission = .deniedForever;
-    final source = MobilePhotoSource(library, camera: _Camera());
-    addTearDown(source.dispose);
-    await source.start(albumOpen: true);
     await tester.pumpWidget(
       muiTestApp(
-        MobilePhotoAlbum(
-          source: source,
-          expanded: true,
-          onInsert: () {},
-          onClose: () {},
-        ),
+        const SizedBox.shrink(),
+        overrides: [
+          photoLibraryProvider.overrideWithValue(library),
+          photoCameraProvider.overrideWithValue(_Camera()),
+        ],
+      ),
+    );
+    unawaited(
+      MobilePhotoPickerPage.pick(
+        tester.element(find.byType(MScaffold)),
+        kind: .image,
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text(l10n.picker.openSettings), findsOneWidget);
-    Future<void> notify(PhotoAccess access) async {
-      library.permission = access;
-      library.events.add(null);
-      await tester.pump();
-      await tester.pumpAndSettle();
-    }
-
-    await notify(.limited);
-    expect(find.text(l10n.picker.limitedTip(count: 420)), findsOneWidget);
-    await notify(.full);
-    expect(find.text(l10n.picker.limitedManage), findsNothing);
+    expect(find.text(l10n.picker.capture), findsNothing);
+    library.permission = .full;
+    library.events.add(null);
+    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('item0')), findsOneWidget);
-    source.leave();
-    await notify(.denied);
-    expect(source.access, PhotoAccess.full);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await library.events.close();
-  });
-  testWidgets('no access falls back to the system picker in order', (
-    tester,
-  ) async {
-    final library = _Library()..permission = .notDetermined;
-    final camera = _Camera();
-    await tester.pumpWidget(
-      muiTestApp(
-        const SizedBox.shrink(),
-        overrides: [photoLibraryProvider.overrideWithValue(library)],
-      ),
-    );
-    final result = MobilePhotoPickerPage.pick(
-      tester.element(find.byType(MScaffold)),
-      kind: .image,
-      limit: 2,
-      camera: camera,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text(l10n.picker.allow), findsOneWidget);
-    await tester.tap(find.text(l10n.picker.systemPicker));
-    await tester.pumpAndSettle();
-    expect(camera.request, (PhotoKind.image, 2));
-    expect((await result).map((a) => a.id), ['b', 'a']);
-    expect(library.permission, PhotoAccess.notDetermined);
     await tester.pumpWidget(const SizedBox.shrink());
     await library.events.close();
   });
@@ -256,9 +173,9 @@ void main() {
   test('pages once, follows access and drops deleted selections', () async {
     final library = _Library()..permission = .notDetermined;
     final source = MobilePhotoSource(library);
-    await source.start(albumOpen: true);
+    await source.start();
     expect(source.readable, isFalse);
-    await source.manage();
+    await source.openAlbum();
     expect(source.access, PhotoAccess.limited);
     await source.manage();
     expect(library.manages, 1);
@@ -290,13 +207,15 @@ void main() {
       await tester.pumpWidget(
         muiTestApp(
           const SizedBox.shrink(),
-          overrides: [photoLibraryProvider.overrideWithValue(library)],
+          overrides: [
+            photoLibraryProvider.overrideWithValue(library),
+            photoCameraProvider.overrideWithValue(_Camera()),
+          ],
         ),
       );
       final result = MobilePhotoPickerPage.pick(
         tester.element(find.byType(MScaffold)),
         kind: .image,
-        camera: _Camera(),
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('item2')), findsNothing);

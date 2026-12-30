@@ -59,7 +59,6 @@ void main() {
       isA<NativeReminderNotifications>(),
     );
     expect(container.read(filePickerProvider), isA<NativeFilePicker>());
-    expect(container.read(filePickerProvider).canTakePhoto, false);
     expect(container.read(photoLibraryProvider), isNull);
     expect(container.read(heifDecoderProvider), isA<PlatformHeifDecoder>());
     expect(

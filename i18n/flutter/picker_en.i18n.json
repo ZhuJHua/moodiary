@@ -5,6 +5,7 @@
   "limitedTip": "Visible items: {count}",
   "limitedManage": "Manage",
   "permissionDenied": "Grant photo library access in Settings",
+  "cameraDenied": "Grant camera access in Settings",
   "a11ySelect": "Select",
   "a11yUnselect": "Deselect",
   "capture": "Camera",
@@ -38,7 +39,5 @@
   "importing": "Importing…",
   "cloud": "Downloading from iCloud",
   "noAccess": "No photo library access",
-  "systemHint": "The system picker only shares what you choose.",
-  "systemPicker": "Use system picker",
   "openSettings": "Open Settings"
 }

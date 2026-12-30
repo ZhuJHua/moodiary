@@ -651,12 +651,7 @@ List<String> _checkThemePurity() {
   return out;
 }
 
-const _mobileOnlyPlugins = {
-  'image_picker',
-  'image_picker_android',
-  'image_picker_platform_interface',
-  'flutter_displaymode',
-};
+const _mobileOnlyPlugins = {'image_picker', 'flutter_displaymode'};
 
 const _desktopOnlyPlugins = {
   'window_manager',

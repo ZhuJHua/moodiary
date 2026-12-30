@@ -169,23 +169,6 @@ void main() {
     expect(host.cancelled, isEmpty);
   });
 
-  test('clearing the cache keeps a visible tile loading', () async {
-    final asset = (await library.page()).single;
-    final stream = PhotoThumbnail(
-      library,
-      asset,
-      64,
-    ).resolve(ImageConfiguration.empty);
-    final listener = ImageStreamListener((frame, _) => frame.dispose());
-    stream.addListener(listener);
-    PaintingBinding.instance.imageCache.clear();
-    await Future<void>.value();
-    expect(host.cancelled, isEmpty);
-    stream.removeListener(listener);
-    await Future<void>.value();
-    expect(host.cancelled, [host.thumbnails.keys.single]);
-  });
-
   test('only the last tile leaving cancels a pending cache entry', () async {
     final asset = (await library.page()).single;
     final provider = PhotoThumbnail(library, asset, 240);

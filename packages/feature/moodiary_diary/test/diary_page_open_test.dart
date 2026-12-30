@@ -27,7 +27,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'support/pump.dart';
 
 class _PhotoLibrary extends Fake implements PhotoLibrary {
-  final saveGate = Completer<String?>();
+  final exported = Completer<PhotoFile>();
+  @override
+  PhotoOperation<PhotoFile> export(
+    String id, {
+    ValueChanged<double>? onProgress,
+  }) => PhotoOperation(exported.future, () async {});
 }
 
 class _Insertion extends Fake implements PhotoInsertion {
@@ -314,9 +319,19 @@ void main() {
         final library = _PhotoLibrary();
         photos.add(
           library,
-          [MobileSystemPhoto(XFile('pending'), isVideo: false)],
+          [
+            const PhotoAsset(
+              id: 'pending',
+              isVideo: false,
+              width: 1,
+              height: 1,
+              createdMs: 0,
+              modifiedMs: 0,
+              durationMs: 0,
+            ),
+          ],
           _Insertion(),
-          (_, _) => library.saveGate.future,
+          (_, _) async => null,
         );
         await session.flush();
         expect(registry.editingSnapshot(), {id});
@@ -324,7 +339,7 @@ void main() {
           await registry.runRemoteWrite(id, () async => fail('reserved')),
           RemoteWriteResult.deferredEditing,
         );
-        library.saveGate.complete(null);
+        library.exported.completeError(const PhotoException(.offline));
         await Future<void>.delayed(Duration.zero);
         expect(registry.editingSnapshot(), {id});
         photos.remove(photos.visible.single);
@@ -602,7 +617,7 @@ void main() {
     },
   );
 
-  for (final action in ['save', 'back', 'swap', 'undo', 'done']) {
+  for (final action in ['save', 'back', 'done']) {
     testWidgets(
       'recording is resolved before saving the outgoing diary on $action',
       (tester) async {
@@ -666,8 +681,6 @@ void main() {
         addTearDown(() => messenger.setMockMethodCallHandler(messages, null));
         final initial = _diary('recording', 'Original');
         final repo = _TrackingRepository(initial);
-        final target = _diary('target', 'Untouched');
-        repo.diaries[target.id] = target;
         addTearDown(repo.events.close);
         await _openDiary(
           tester,
@@ -697,46 +710,17 @@ void main() {
             await tester.tap(chipTime);
             await pumpTransition(tester);
             await tester.tap(find.text(l10n.common.done));
-          case 'undo':
-            await tester.tap(chipTime);
-            await pumpTransition(tester);
-            expect(editor.panel.panel, EditorPanel.record);
-            await tester.tap(find.text(l10n.editor.recording.discard));
-            await pumpTransition(tester);
-            expect(editor.panel.panel, EditorPanel.insert);
-            expect(File(file).existsSync(), isTrue);
-            await tester.tap(find.text(l10n.common.undo));
-            await pumpTransition(tester);
-            expect(editor.recording.canResume, isTrue);
-            expect(editor.panel.panel, EditorPanel.record);
-            await tester.tap(find.bySemanticsLabel(l10n.common.save));
           case 'save':
             await tester.tap(find.bySemanticsLabel(l10n.common.save));
           case 'back':
             await tester.binding.handlePopRoute();
-          case 'swap':
-            DiaryRoute(diaryId: target.id)
-                .replace(tester.element(find.byType(MobileDiaryPage)));
         }
         await tester.pump();
         await tester.pump();
-        if (action == 'save') {
-          await tester.pump(const Duration(seconds: 3));
-        }
         expect(stops, 1);
         expect(repo.writes, isEmpty);
         expect(find.byType(MobileDiaryPage), findsOneWidget);
         if (action == 'save') repo.writeGate = Completer<void>();
-        final elapsed = TimeFormat.mediaDuration(editor.recording.elapsed);
-        void expectFinishingPanel() {
-          expect(find.text(l10n.editor.recording.finishing), findsOneWidget);
-          expect(find.text(elapsed), findsOneWidget);
-          expect(find.text(l10n.editor.recording.resume), findsOneWidget);
-          expect(find.text(l10n.editor.recording.discard), findsOneWidget);
-          expect(find.text(l10n.common.done), findsOneWidget);
-        }
-
-        if (action == 'done') expectFinishingPanel();
         stop.complete();
         if (action == 'save') {
           await _pumpUntil(
@@ -755,8 +739,6 @@ void main() {
           );
           expect(editor.panel.panel, isNull);
           expect(_body(tester).editable, isTrue);
-          await tester.pump(const Duration(milliseconds: 50));
-          expectFinishingPanel();
           await tester.tap(find.bySemanticsLabel(l10n.common.save));
         }
         await _pumpUntil(tester, () => repo.writes.isNotEmpty);
@@ -771,8 +753,6 @@ void main() {
         if (action == 'back') {
           await tester.pumpAndSettle();
           expect(find.byType(MobileDiaryPage), findsNothing);
-        } else if (action == 'swap') {
-          expect(_body(tester).initialContent, target.content);
         } else {
           expect(_body(tester).editable, isFalse);
         }

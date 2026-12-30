@@ -52,7 +52,6 @@ class MobilePanelAction extends StatelessWidget {
     this.horizontal = false,
     this.selected = false,
     this.primary = false,
-    this.prominent = false,
   });
 
   final String label;
@@ -61,11 +60,10 @@ class MobilePanelAction extends StatelessWidget {
   final bool horizontal;
   final bool selected;
   final bool primary;
-  final bool prominent;
 
   @override
   Widget build(BuildContext context) {
-    final glyph = Icon(icon, size: prominent ? 28 : 20);
+    final glyph = Icon(icon);
     final text = LayoutBuilder(
       builder: (context, constraints) {
         final narrow =
@@ -83,9 +81,7 @@ class MobilePanelAction extends StatelessWidget {
       label: label,
       selected: selected,
       primary: primary,
-      textRole: prominent || horizontal
-          ? context.theme.typography.labelLarge
-          : null,
+      textRole: horizontal ? context.theme.typography.labelLarge : null,
       onTap: onTap,
       child: Padding(
         padding: const .all(4),

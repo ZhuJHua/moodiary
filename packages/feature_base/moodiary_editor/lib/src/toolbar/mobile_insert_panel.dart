@@ -11,14 +11,12 @@ import 'recording_status.dart';
 class MobileInsertPanel extends StatelessWidget {
   final MobilePhotoSource? photos;
   final bool inTable;
-  final bool canTakePhoto;
   final ValueChanged<InsertItem> onInsert;
   final RecordingController recording;
 
   const MobileInsertPanel({
     super.key,
     required this.inTable,
-    required this.canTakePhoto,
     required this.onInsert,
     required this.recording,
     this.photos,
@@ -27,11 +25,11 @@ class MobileInsertPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final large = MobilePanel.largeText(context);
-    Widget action(InsertItem item, {bool prominent = false}) =>
+    Widget action(InsertItem item, {bool horizontal = false}) =>
         MobilePanelAction(
           label: item.label(context),
           icon: item.icon,
-          prominent: prominent,
+          horizontal: horizontal,
           onTap: () => onInsert(item),
         );
     final files = [action(.video), action(.audio), action(.attachment)];
@@ -51,46 +49,31 @@ class MobileInsertPanel extends StatelessWidget {
     );
     return MobilePanel(
       rows: [
-        if (photos case final source?)
-          SizedBox(
-            height: large ? 128 : 112,
-            child: LayoutBuilder(
-              builder: (context, box) => Row(
-                crossAxisAlignment: .stretch,
-                spacing: MobilePanel.gap,
-                children: [
-                  SizedBox(
-                    // Two of the bottom row's six columns.
-                    width: (box.maxWidth - 2 * MobilePanel.gap) / 3,
-                    child: Column(
-                      crossAxisAlignment: .stretch,
-                      spacing: MobilePanel.gap,
-                      children: [
-                        for (final item in [
-                          if (canTakePhoto) InsertItem.camera,
-                          InsertItem.gallery,
-                        ])
-                          Expanded(
-                            child: MobilePanelAction(
-                              label: item.label(context),
-                              icon: item.icon,
-                              horizontal: true,
-                              onTap: () => onInsert(item),
-                            ),
-                          ),
-                      ],
-                    ),
+        SizedBox(
+          height: large ? 128 : 112,
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              crossAxisAlignment: .stretch,
+              spacing: MobilePanel.gap,
+              children: [
+                SizedBox(
+                  // Two of the bottom row's six columns.
+                  width: (box.maxWidth - 2 * MobilePanel.gap) / 3,
+                  child: Column(
+                    crossAxisAlignment: .stretch,
+                    spacing: MobilePanel.gap,
+                    children: [
+                      Expanded(child: action(.camera, horizontal: true)),
+                      Expanded(child: action(.gallery, horizontal: true)),
+                    ],
                   ),
+                ),
+                if (photos case final source?)
                   Expanded(child: MobilePhotoStrip(source: source)),
-                ],
-              ),
+              ],
             ),
-          )
-        else
-          MobilePanel.row(large ? 128 : 112, [
-            if (canTakePhoto) action(.camera, prominent: true),
-            action(.gallery, prominent: true),
-          ]),
+          ),
+        ),
         if (large) ...[
           MobilePanel.row(76, [record]),
           MobilePanel.row(84, files),

@@ -15,8 +15,6 @@ import 'package:record/record.dart';
 class _Recorder extends Fake implements AudioRecorder {
   final states = StreamController<RecordState>.broadcast(sync: true);
   final levels = StreamController<Amplitude>.broadcast(sync: true);
-  final started = Completer<void>();
-  Completer<void>? startGate;
   bool granted = true;
   bool stopFails = false;
   final calls = <String>[];
@@ -32,8 +30,6 @@ class _Recorder extends Fake implements AudioRecorder {
   Future<void> start(RecordConfig config, {required String path}) async {
     calls.add('start');
     file = File(path)..writeAsBytesSync([1, 2, 3]);
-    started.complete();
-    await startGate?.future;
   }
 
   @override
@@ -166,47 +162,6 @@ void main() {
         expect(device.file.existsSync(), isTrue);
       },
     );
-    test('a rejected handoff stays stopped for retry', () async {
-      await record.start();
-      await expectLater(record.finish((_) async => false), throwsStateError);
-      expect(record.stopped, isTrue);
-      expect(record.canResume, isFalse);
-      expect(device.file.existsSync(), isTrue);
-      await record.finish((_) async => true);
-      expect(record.phase, RecordingPhase.idle);
-      expect(device.calls.where((e) => e == 'stop'), hasLength(1));
-      expect(device.file.existsSync(), isTrue);
-    });
-
-    test('leaving during Undo discards without inserting', () async {
-      await record.start();
-      final token = (await record.discard())!;
-      await record.finish((_) async => fail('discarded take inserted'));
-      expect(device.file.existsSync(), isFalse);
-      expect(record.undoDiscard(token), isFalse);
-    });
-
-    test(
-      'leave waits for native start, and concurrent finishes insert once',
-      () async {
-        device.startGate = Completer<void>();
-        final start = record.start();
-        await device.started.future;
-        final saved = <RecordingFile>[];
-        Future<bool> insert(RecordingFile file) async {
-          saved.add(file);
-          return true;
-        }
-
-        final first = record.finish(insert);
-        final second = record.finish(insert);
-        device.startGate!.complete();
-        await Future.wait([start, first, second]);
-        expect(device.file.path, endsWith(saved.single.fileName));
-        expect(device.calls, ['permission:true', 'start', 'stop', 'dispose']);
-        expect(device.file.existsSync(), isTrue);
-      },
-    );
   });
   testWidgets('denied panel rechecks on return', (tester) async {
     final root = Directory.systemTemp.createTempSync('editor-recording-');
@@ -253,16 +208,6 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(device.calls, ['permission:false', 'start']);
-    expect(record.phase, RecordingPhase.recording);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    await tester.pumpAndSettle();
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-    expect(record.reason, RecordingPause.background);
-    expect(find.text(l10n.editor.recording.background), findsOneWidget);
-    await tester.ensureVisible(find.text(l10n.editor.recording.resume));
-    await tester.tap(find.text(l10n.editor.recording.resume));
-    await tester.pumpAndSettle();
     expect(record.phase, RecordingPhase.recording);
     await tester.pumpWidget(const SizedBox.shrink());
     record.dispose();

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 
 abstract interface class PhotoInsertion {
@@ -13,15 +12,7 @@ abstract interface class PhotoInsertion {
 typedef PhotoSave = Future<String?> Function(PhotoAsset asset, PhotoFile file);
 
 class PendingPhoto {
-  PendingPhoto._(this.asset, this._batch) {
-    if (asset case MobileSystemPhoto(:final file)) {
-      _file = (
-        path: file.path,
-        mime: file.mimeType ?? 'application/octet-stream',
-        name: file.name,
-      );
-    }
-  }
+  PendingPhoto._(this.asset, this._batch);
   final PhotoAsset asset;
   final _Batch _batch;
   Timer? _delay;
@@ -87,7 +78,7 @@ class PhotoImports extends ChangeNotifier {
     if (!_jobs.remove(job)) return;
     job._delay?.cancel();
     job._operation?.cancel().ignore();
-    if (job._file case final file? when job.asset is! MobileSystemPhoto) {
+    if (job._file case final file?) {
       File(file.path).delete().ignore();
     }
     if (--job._batch.remaining == 0) job._batch.insertion.dispose();
@@ -183,10 +174,8 @@ class PhotoImports extends ChangeNotifier {
       }
     } catch (e) {
       _fail(job, e);
-      if (job.asset is! MobileSystemPhoto) {
-        job._file = null;
-        File(file.path).delete().ignore();
-      }
+      job._file = null;
+      File(file.path).delete().ignore();
     } finally {
       _saving = false;
       _pump();
