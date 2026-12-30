@@ -114,6 +114,97 @@ class MuiStatusColors with MuiValue {
 }
 
 @immutable
+class MuiBlockColors with MuiValue {
+  const MuiBlockColors({
+    required this.canvas,
+    required this.group,
+    required this.fill,
+    required this.fillHover,
+    required this.fillPressed,
+    required this.soft,
+    required this.onSoft,
+    required this.selected,
+    required this.selectedHover,
+    required this.selectedPressed,
+    required this.onSelected,
+    required this.border,
+  });
+
+  final Color canvas;
+  final Color group;
+  final Color fill;
+  final Color fillHover;
+  final Color fillPressed;
+  final Color soft;
+  final Color onSoft;
+  final Color selected;
+  final Color selectedHover;
+  final Color selectedPressed;
+  final Color onSelected;
+  final Color border;
+
+  MuiBlockColors copyWith({
+    Color? canvas,
+    Color? group,
+    Color? fill,
+    Color? fillHover,
+    Color? fillPressed,
+    Color? soft,
+    Color? onSoft,
+    Color? selected,
+    Color? selectedHover,
+    Color? selectedPressed,
+    Color? onSelected,
+    Color? border,
+  }) => MuiBlockColors(
+    canvas: canvas ?? this.canvas,
+    group: group ?? this.group,
+    fill: fill ?? this.fill,
+    fillHover: fillHover ?? this.fillHover,
+    fillPressed: fillPressed ?? this.fillPressed,
+    soft: soft ?? this.soft,
+    onSoft: onSoft ?? this.onSoft,
+    selected: selected ?? this.selected,
+    selectedHover: selectedHover ?? this.selectedHover,
+    selectedPressed: selectedPressed ?? this.selectedPressed,
+    onSelected: onSelected ?? this.onSelected,
+    border: border ?? this.border,
+  );
+
+  static MuiBlockColors lerp(MuiBlockColors a, MuiBlockColors b, double t) =>
+      MuiBlockColors(
+        canvas: Color.lerp(a.canvas, b.canvas, t)!,
+        group: Color.lerp(a.group, b.group, t)!,
+        fill: Color.lerp(a.fill, b.fill, t)!,
+        fillHover: Color.lerp(a.fillHover, b.fillHover, t)!,
+        fillPressed: Color.lerp(a.fillPressed, b.fillPressed, t)!,
+        soft: Color.lerp(a.soft, b.soft, t)!,
+        onSoft: Color.lerp(a.onSoft, b.onSoft, t)!,
+        selected: Color.lerp(a.selected, b.selected, t)!,
+        selectedHover: Color.lerp(a.selectedHover, b.selectedHover, t)!,
+        selectedPressed: Color.lerp(a.selectedPressed, b.selectedPressed, t)!,
+        onSelected: Color.lerp(a.onSelected, b.onSelected, t)!,
+        border: Color.lerp(a.border, b.border, t)!,
+      );
+
+  @override
+  List<Object?> get props => [
+    canvas,
+    group,
+    fill,
+    fillHover,
+    fillPressed,
+    soft,
+    onSoft,
+    selected,
+    selectedHover,
+    selectedPressed,
+    onSelected,
+    border,
+  ];
+}
+
+@immutable
 class MuiColors with MuiValue {
   const MuiColors({
     required this.brightness,
@@ -161,6 +252,7 @@ class MuiColors with MuiValue {
     required this.chartOutgoing,
     required this.chartLow,
     required this.chartHigh,
+    required this.blocks,
     required this.danger,
     required this.success,
     required this.info,
@@ -216,6 +308,7 @@ class MuiColors with MuiValue {
   /// Opaque endpoints of the heatmap color scale.
   final Color chartLow;
   final Color chartHigh;
+  final MuiBlockColors blocks;
   final MuiStatusColors danger;
   final MuiStatusColors success;
   final MuiStatusColors info;
@@ -274,6 +367,7 @@ class MuiColors with MuiValue {
     Color? chartOutgoing,
     Color? chartLow,
     Color? chartHigh,
+    MuiBlockColors? blocks,
     MuiStatusColors? danger,
     MuiStatusColors? success,
     MuiStatusColors? info,
@@ -324,6 +418,7 @@ class MuiColors with MuiValue {
     chartOutgoing: chartOutgoing ?? this.chartOutgoing,
     chartLow: chartLow ?? this.chartLow,
     chartHigh: chartHigh ?? this.chartHigh,
+    blocks: blocks ?? this.blocks,
     danger: danger ?? this.danger,
     success: success ?? this.success,
     info: info ?? this.info,
@@ -380,6 +475,7 @@ class MuiColors with MuiValue {
     chartOutgoing: Color.lerp(a.chartOutgoing, b.chartOutgoing, t)!,
     chartLow: Color.lerp(a.chartLow, b.chartLow, t)!,
     chartHigh: Color.lerp(a.chartHigh, b.chartHigh, t)!,
+    blocks: MuiBlockColors.lerp(a.blocks, b.blocks, t),
     danger: MuiStatusColors.lerp(a.danger, b.danger, t),
     success: MuiStatusColors.lerp(a.success, b.success, t),
     info: MuiStatusColors.lerp(a.info, b.info, t),
@@ -433,6 +529,7 @@ class MuiColors with MuiValue {
     chartOutgoing,
     chartLow,
     chartHigh,
+    blocks,
     danger,
     success,
     info,

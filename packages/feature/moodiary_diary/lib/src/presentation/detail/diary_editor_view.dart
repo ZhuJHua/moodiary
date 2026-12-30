@@ -23,6 +23,13 @@ class DiaryEditorStats {
   final headings = ValueNotifier<List<({int level, String text})>>(const []);
   final characterCount = ValueNotifier<int?>(null);
   final links = ValueNotifier((incoming: 0, outgoing: 0));
+
+  void seedCount(String text) {
+    if (characterCount.value == null && text.length < 24 * 1024) {
+      characterCount.value = TiptapContent.countCharacters(text);
+    }
+  }
+
   void dispose() {
     activeHeading.dispose();
     headings.dispose();
@@ -41,7 +48,6 @@ class DiaryEditorView extends ConsumerStatefulWidget {
     required this.dateText,
     this.compactHeader = false,
     this.showBottomToolbar = true,
-    this.statusBar,
   });
   final Diary diary;
   final DiaryMetadataController metadata;
@@ -50,7 +56,6 @@ class DiaryEditorView extends ConsumerStatefulWidget {
   final String dateText;
   final bool compactHeader;
   final bool showBottomToolbar;
-  final Widget? statusBar;
 
   @override
   ConsumerState<DiaryEditorView> createState() => _DiaryEditorViewState();
@@ -135,13 +140,8 @@ class _DiaryEditorViewState extends ConsumerState<DiaryEditorView> {
     if ((!_session.editing && !_session.entering) || widget.compactHeader) {
       _ensureLinksLoaded(diary.id);
     }
-    if ((_session.editing || widget.compactHeader) &&
-        !_wasEditing &&
-        widget.stats.characterCount.value == null &&
-        diary.contentText.length < 24 * 1024) {
-      widget.stats.characterCount.value = TiptapContent.countCharacters(
-        diary.contentText,
-      );
+    if (widget.compactHeader && !_wasEditing) {
+      widget.stats.seedCount(diary.contentText);
     }
     _wasEditing = _session.editing;
     _session.noteContent(diary.content);
@@ -208,7 +208,6 @@ class _DiaryEditorViewState extends ConsumerState<DiaryEditorView> {
       onOpenGraph: () => _session.editor.withInputSuspended(
         () => DiaryGraphRoute(diaryId: diary.id).push<void>(context),
       ),
-      statusBar: widget.statusBar,
       showBottomToolbar: widget.showBottomToolbar,
       compactHeader: widget.compactHeader,
     );

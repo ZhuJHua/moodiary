@@ -62,6 +62,16 @@ void main() {
             for (final level in [0.0, 0.5, 1.0]) {
               final c = resolveColorScheme(b, accent, contrastLevel: level);
               final hc = level >= 0.5 || accent == .gray;
+              final blocks = c.blocks;
+              expect(_ratio(c, c.text, blocks.fill), greaterThanOrEqualTo(4.5));
+              expect(
+                _ratio(c, blocks.onSoft, blocks.soft),
+                greaterThanOrEqualTo(4.5),
+              );
+              expect(
+                _ratio(c, blocks.onSelected, blocks.selected),
+                greaterThanOrEqualTo(hc ? 7 : 4.5),
+              );
               for (final bg in [
                 c.background,
                 c.fillSubtle,

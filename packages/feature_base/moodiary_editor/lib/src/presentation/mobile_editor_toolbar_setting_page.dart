@@ -3,7 +3,7 @@ import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
-import '../toolbar/edge_fade_scroll.dart';
+import '../toolbar/mobile_editor_toolbar.dart';
 import '../toolbar/toolbar_tools.dart';
 
 class MobileEditorToolbarSettingPage extends ConsumerStatefulWidget {
@@ -19,7 +19,8 @@ enum _Menu { reset }
 class _MobileEditorToolbarSettingPageState
     extends ConsumerState<MobileEditorToolbarSettingPage> {
   late final _canTakePhoto = ref.read(filePickerProvider).canTakePhoto;
-  bool _supported(ToolbarTool tool) => _canTakePhoto || tool != .camera;
+  bool _supported(ToolbarTool tool) =>
+      tool != .insert && (_canTakePhoto || tool != .camera);
   List<ToolbarTool> _load() => ToolbarPrefs.load().where(_supported).toList();
   late List<ToolbarTool> _shown = _load();
 
@@ -27,7 +28,11 @@ class _MobileEditorToolbarSettingPageState
 
   void _update(List<ToolbarTool> shown) {
     setState(() => _shown = shown);
-    ToolbarPrefs.save(shown);
+    // The fixed insert action still has a slot in older saved layouts.
+    final saved = [...shown];
+    final index = ToolbarPrefs.load().indexOf(.insert);
+    if (index >= 0) saved.insert(index.clamp(0, saved.length), .insert);
+    ToolbarPrefs.save(saved);
   }
 
   void _reset() {
@@ -192,39 +197,16 @@ class _Preview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
-    Widget icon(IconData data, {bool dim = false}) => SizedBox.square(
-      dimension: 40,
-      child: AnimatedOpacity(
-        opacity: dim ? 0.3 : 1,
-        duration: const Duration(milliseconds: 150),
-        child: Icon(data, size: 20, color: colors.text),
-      ),
-    );
-    return Padding(
-      padding: const .symmetric(horizontal: 10, vertical: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: EdgeFadeScroll(
-              child: Row(
-                spacing: 2,
-                children: [
-                  for (final tool in tools)
-                    icon(tool.icon, dim: dimmed.contains(tool)),
-                ],
-              ),
-            ),
-          ),
-          if (tools.isNotEmpty)
-            Container(
-              width: 1,
-              height: 22,
-              margin: const .symmetric(horizontal: 4),
-              color: colors.divider,
-            ),
-          icon(LucideIcons.chevronDown),
-        ],
+    return ColoredBox(
+      color: context.theme.colors.blocks.canvas,
+      child: MobileEditorToolbar(
+        preview: true,
+        tools: tools,
+        toneOf: (_) => .plain,
+        enabledOf: (tool) => !dimmed.contains(tool),
+        onTool: (_) {},
+        keyboardShown: true,
+        onKeyboardToggle: () {},
       ),
     );
   }

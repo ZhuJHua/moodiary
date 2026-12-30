@@ -1249,6 +1249,7 @@ class _Translations$editor$en extends Translations$editor$zh {
 	@override String get migrationSummaryCategories => 'Categories';
 	@override String migrationSummaryCategoriesCount({required Object count}) => '${count}';
 	@override String get migrationEnter => 'Get started';
+	@override late final _Translations$editor$recording$en recording = _Translations$editor$recording$en._(_root);
 	@override late final _Translations$editor$toolbar$en toolbar = _Translations$editor$toolbar$en._(_root);
 	@override late final _Translations$editor$content$en content = _Translations$editor$content$en._(_root);
 	@override late final _Translations$editor$meta$en meta = _Translations$editor$meta$en._(_root);
@@ -1690,12 +1691,10 @@ class _Translations$picker$en extends Translations$picker$zh {
 
 	// Translations
 	@override String get recentAlbum => 'Recent';
+	@override String get favouritesAlbum => 'Favorites';
 	@override String get done => 'Done';
-	@override String doneCount({required Object count, required Object max}) => 'Done ${count}/${max}';
-	@override String get limitedTip => 'The app can only access selected photos and videos';
+	@override String limitedTip({required Object count}) => 'Visible items: ${count}';
 	@override String get limitedManage => 'Manage';
-	@override String get limitedEmptyImages => 'No accessible photos. Tap Manage to select photos to allow access to.';
-	@override String get limitedEmptyVideos => 'No accessible videos. Tap Manage to select videos to allow access to.';
 	@override String get permissionDenied => 'Grant photo library access in Settings';
 	@override String get a11ySelect => 'Select';
 	@override String get a11yUnselect => 'Deselect';
@@ -1706,6 +1705,32 @@ class _Translations$picker$en extends Translations$picker$zh {
 		one: 'Selection limit reached. Skipped ${count} image.',
 		other: 'Selection limit reached. Skipped ${count} images.',
 	);
+	@override String get cameraAlbum => 'Camera';
+	@override String get screenshotsAlbum => 'Screenshots';
+	@override String get selfiesAlbum => 'Selfies';
+	@override String get allow => 'Allow access';
+	@override String get accessHint => 'Allow access to see recent photos';
+	@override String get empty => 'No photos or videos';
+	@override String limit({required Object count}) => 'Select up to ${count} items';
+	@override String get expand => 'Expand album';
+	@override String get collapse => 'Collapse album';
+	@override String get preview => 'Preview';
+	@override String get photo => 'Photo';
+	@override String order({required Object count}) => 'Selected, number ${count}';
+	@override String selected({required Object count}) => '${count} selected';
+	@override String get insert => 'Insert';
+	@override String get remove => 'Remove';
+	@override String get offline => 'Connect to download from iCloud';
+	@override String get noSpace => 'Not enough storage';
+	@override String get notFound => 'Item no longer available';
+	@override String get failed => 'Could not import media';
+	@override String notAdded({required Object count}) => 'Items not added: ${count}';
+	@override String get importing => 'Importing…';
+	@override String get cloud => 'Downloading from iCloud';
+	@override String get noAccess => 'No photo library access';
+	@override String get systemHint => 'The system picker only shares what you choose.';
+	@override String get systemPicker => 'Use system picker';
+	@override String get openSettings => 'Open Settings';
 }
 
 // Path: reminder
@@ -2341,6 +2366,32 @@ class _Translations$ui$en extends Translations$ui$zh {
 	@override String videoPlayerSpeedBoost({required Object speed}) => 'Playing at ${speed}×';
 }
 
+// Path: editor.recording
+class _Translations$editor$recording$en extends Translations$editor$recording$zh {
+	_Translations$editor$recording$en._(TranslationsEn root) : this._root = root, super.internal(root);
+
+	final TranslationsEn _root; // ignore: unused_field
+
+	// Translations
+	@override String get active => 'Recording';
+	@override String get paused => 'Paused';
+	@override String get interrupted => 'Interrupted';
+	@override String get background => 'Paused in background';
+	@override String get capture => 'Paused for camera';
+	@override String get stopped => 'Recording stopped';
+	@override String get starting => 'Starting…';
+	@override String get finishing => 'Finishing…';
+	@override String get resume => 'Resume';
+	@override String get discard => 'Discard';
+	@override String get discarded => 'Recording discarded';
+	@override String get returnHint => 'Tap to return';
+	@override String name({required Object time}) => 'Recording ${time}';
+	@override String get denied => 'Microphone access is off';
+	@override String get help => 'Allow access to record audio in your diary.';
+	@override String get settings => 'Open settings';
+	@override String get failed => 'Couldn’t record audio';
+}
+
 // Path: editor.toolbar
 class _Translations$editor$toolbar$en extends Translations$editor$toolbar$zh {
 	_Translations$editor$toolbar$en._(TranslationsEn root) : this._root = root, super.internal(root);
@@ -2377,6 +2428,7 @@ class _Translations$editor$toolbar$en extends Translations$editor$toolbar$zh {
 	@override String get camera => 'Camera';
 	@override String get video => 'Video';
 	@override String get record => 'Record';
+	@override String get recordHint => 'Tap to start';
 	@override String get audio => 'Audio';
 	@override String get attachment => 'File';
 	@override String get table => 'Table';

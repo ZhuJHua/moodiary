@@ -33,6 +33,8 @@ class ImePanelController<T> extends ChangeNotifier {
   ImePanelType get type => _type;
 
   T? get panel => _panel;
+  double heightOf(T panel) => _state?._heightOf(panel) ?? defaultImeHeight;
+  bool keepPanelOnBlur = false;
 
   void setKeyboardSuppressed(bool suppressed) {
     _keyboardSuppressed = suppressed;
@@ -93,6 +95,9 @@ class ImePanelContainer<T> extends StatefulWidget {
 
   final bool Function(T panel)? compact;
 
+  // Taller than the keyboard, for panels that browse content.
+  final bool Function(T panel)? raised;
+
   final Color? backgroundColor;
 
   @visibleForTesting
@@ -104,6 +109,7 @@ class ImePanelContainer<T> extends StatefulWidget {
     required this.target,
     required this.panelBuilder,
     this.compact,
+    this.raised,
     this.backgroundColor,
     this.keyboardHeights,
   });
@@ -116,7 +122,8 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
     with WidgetsBindingObserver {
   ImePanelType _type = .none;
   ImePanelType _lastType = .none;
-  T? _panel;
+  // Keep painting the panel while control passes to the keyboard or the panel closes.
+  T? _displayPanel;
 
   double? _measured;
 
@@ -192,11 +199,15 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
     );
   }
 
+  double _heightOf(T panel) => widget.raised?.call(panel) ?? false
+      ? raisedImePanelHeight(_panelHeight(), MediaQuery.sizeOf(context))
+      : _panelHeight();
+
   void _onFocusChanged() {
     if (_ignoreFocus || !mounted) return;
     if (widget.target.focused.value) {
       if (_type == .none) _switchTo(.keyboard, fromFocus: true);
-    } else if (_type != .none) {
+    } else if (_type != .none && !widget.controller.keepPanelOnBlur) {
       _switchTo(.none, fromFocus: true);
     }
   }
@@ -269,7 +280,10 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
   // Hold the panel height until the keyboard covers it.
   void _settleFromPanel() {
     if (_lastType != .custom) return;
-    setState(() => _lastType = .keyboard);
+    setState(() {
+      _lastType = .keyboard;
+      _displayPanel = null;
+    });
   }
 
   @override
@@ -337,7 +351,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
     bool fromFocus = false,
   }) async {
     final previous = _type;
-    if (previous == type && panel == _panel) return;
+    if (previous == type && (type != .custom || panel == _displayPanel)) return;
     if (type != .custom) {
       _awaitingHide = false;
     } else if (previous == .keyboard) {
@@ -345,9 +359,9 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
     }
     _lastType = previous;
     _type = type;
-    _animate = type == .custom || previous == .custom;
-    _panel = type == .custom ? panel : null;
-    widget.controller._sync(_type, _panel);
+    if (type == .custom || previous == .none) _displayPanel = panel;
+    _animate = type == .custom || previous == .custom || _displayPanel != null;
+    widget.controller._sync(type, panel);
     setState(() {});
     if (!fromFocus) {
       _ignoreFocus = true;
@@ -382,37 +396,49 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
 
   @override
   Widget build(BuildContext context) {
-    final panel = _panel;
-    final (height, content) = switch (_type) {
-      .custom when panel != null && (widget.compact?.call(panel) ?? false) => (
-        _safeBottom,
-        widget.panelBuilder(context, panel),
-      ),
-      .custom when panel != null => (
-        _panelHeight(),
-        widget.panelBuilder(context, panel),
-      ),
-      .keyboard => (_keyboardPlaceholder(), null),
-      _ => (max(_insets, _safeBottom), null),
+    final panel = _displayPanel;
+    final active = _type == .custom;
+    final compact = panel != null && (widget.compact?.call(panel) ?? false);
+    final height = switch (_type) {
+      .custom => compact || panel == null ? _safeBottom : _heightOf(panel),
+      .keyboard => _keyboardPlaceholder(),
+      .none => max(_insets, _safeBottom),
     };
+    final closing = _type == .none && panel != null && !compact;
+    final contentHeight = closing ? _heightOf(panel) : height;
     return ColoredBox(
       color: widget.backgroundColor ?? MColors.transparent,
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: height),
-        duration: _animate ? const Duration(milliseconds: 200) : Duration.zero,
+        onEnd: closing ? () => _displayPanel = null : null,
+        duration: _animate && !MediaQuery.disableAnimationsOf(context)
+            ? context.theme.motion.enter
+            : Duration.zero,
+        curve: context.theme.motion.enterCurve,
         builder: (context, value, child) => SizedBox(
           width: double.infinity,
           height: value,
           child: ClipRect(
             child: OverflowBox(
               alignment: .topCenter,
-              minHeight: height,
-              maxHeight: height,
-              child: child,
+              minHeight: contentHeight,
+              maxHeight: contentHeight,
+              child: closing && value <= height ? null : child,
             ),
           ),
         ),
-        child: content,
+        child: panel == null || (!active && compact)
+            ? null
+            : TickerMode(
+                enabled: active,
+                child: ExcludeSemantics(
+                  excluding: !active,
+                  child: IgnorePointer(
+                    ignoring: !active,
+                    child: widget.panelBuilder(context, panel),
+                  ),
+                ),
+              ),
       ),
     );
   }

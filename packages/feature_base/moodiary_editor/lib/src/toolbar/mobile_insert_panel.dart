@@ -1,123 +1,175 @@
+import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
-import 'package:mui/mui.dart';
+import 'package:moodiary_utils/moodiary_utils.dart';
 
+import '../application/recording_controller.dart';
 import 'insert_item.dart';
-import 'panel_parts.dart';
+import 'mobile_panel.dart';
+import 'mobile_toolbar_button.dart';
+import 'recording_status.dart';
 
 class MobileInsertPanel extends StatelessWidget {
+  final MobilePhotoSource? photos;
   final bool inTable;
   final bool canTakePhoto;
   final ValueChanged<InsertItem> onInsert;
+  final RecordingController? recording;
 
   const MobileInsertPanel({
     super.key,
     required this.inTable,
     required this.canTakePhoto,
     required this.onInsert,
+    this.recording,
+    this.photos,
   });
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n.editor.toolbar;
+    final large = MobilePanel.largeText(context);
+    Widget action(InsertItem item, {bool prominent = false}) =>
+        MobilePanelAction(
+          label: item.label(context),
+          icon: item.icon,
+          prominent: prominent,
+          onTap: () => onInsert(item),
+        );
+    final files = [action(.video), action(.audio), action(.attachment)];
     final blocks = [
       for (final item in InsertItem.values)
-        if (!item.media && !(inTable && item == .table)) item,
+        if (!item.media && !(inTable && item == .table)) action(item),
     ];
-    return PanelScroll(
-      top: 20,
-      gap: 24,
-      children: [
-        _Section(
-          title: t.mediaAndFiles,
-          items: [
-            for (final item in InsertItem.values)
-              if (item.media && (item != .camera || canTakePhoto)) item,
-          ],
-          onInsert: onInsert,
-        ),
-        _Section(title: t.blocks, items: blocks, onInsert: onInsert),
-      ],
+    final controller = recording;
+    Widget button([String? status]) => _RecordButton(
+      large: large,
+      status: status,
+      onTap: () => onInsert(.record),
     );
-  }
-}
-
-class _Section extends StatelessWidget {
-  final String title;
-  final List<InsertItem> items;
-  final ValueChanged<InsertItem> onInsert;
-
-  const _Section({
-    required this.title,
-    required this.items,
-    required this.onInsert,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final typo = context.theme.typography;
-    return Column(
-      crossAxisAlignment: .stretch,
-      spacing: 10,
-      children: [
-        Padding(
-          padding: const .only(left: 2),
-          child: Text(
-            title,
-            style: typo.labelMedium.withColor(context.theme.colors.textMuted),
-          ),
-        ),
-        Row(
-          children: [
-            for (var i = 0; i < 6; i++)
-              Expanded(
-                child: i < items.length
-                    ? _Tile(item: items[i], onTap: () => onInsert(items[i]))
-                    : const SizedBox.shrink(),
+    final record = controller == null
+        ? button()
+        : ListenableBuilder(
+            listenable: Listenable.merge([controller, controller.seconds]),
+            builder: (context, _) => button(
+              controller.active
+                  ? '${recordingStatus(context.l10n, controller)} ${TimeFormat.mediaDuration(controller.elapsed)}'
+                  : null,
+            ),
+          );
+    return MobilePanel(
+      rows: [
+        if (photos case final source?)
+          SizedBox(
+            height: large ? 128 : 112,
+            child: LayoutBuilder(
+              builder: (context, box) => Row(
+                crossAxisAlignment: .stretch,
+                spacing: MobilePanel.gap,
+                children: [
+                  SizedBox(
+                    // Two of the bottom row's six columns.
+                    width: (box.maxWidth - 2 * MobilePanel.gap) / 3,
+                    child: Column(
+                      crossAxisAlignment: .stretch,
+                      spacing: MobilePanel.gap,
+                      children: [
+                        for (final item in [
+                          if (canTakePhoto) InsertItem.camera,
+                          InsertItem.gallery,
+                        ])
+                          Expanded(
+                            child: MobilePanelAction(
+                              label: item.label(context),
+                              icon: item.icon,
+                              horizontal: true,
+                              onTap: () => onInsert(item),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Expanded(child: MobilePhotoStrip(source: source)),
+                ],
               ),
-          ],
-        ),
+            ),
+          )
+        else
+          MobilePanel.row(large ? 128 : 112, [
+            if (canTakePhoto) action(.camera, prominent: true),
+            action(.gallery, prominent: true),
+          ]),
+        if (large) ...[
+          MobilePanel.row(76, [record]),
+          MobilePanel.row(84, files),
+          MobilePanel.row(84, blocks.take(3).toList()),
+          MobilePanel.row(84, blocks.skip(3).toList()),
+        ] else ...[
+          MobilePanel.row(66, [record, MobilePanel.cells(files)]),
+          MobilePanel.row(62, blocks),
+        ],
       ],
     );
   }
 }
 
-class _Tile extends StatelessWidget {
-  final InsertItem item;
-  final VoidCallback onTap;
+class _RecordButton extends StatelessWidget {
+  const _RecordButton({required this.large, required this.onTap, this.status});
 
-  const _Tile({required this.item, required this.onTap});
+  final String? status;
+
+  final bool large;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
-    final label = item.label(context);
-    return Semantics(
-      button: true,
+    final label = status ?? context.l10n.editor.toolbar.record;
+    return MobileToolbarButton(
       label: label,
-      excludeSemantics: true,
       onTap: onTap,
-      child: MInkWell.fade(
-        semanticButton: false,
-        onTap: onTap,
-        child: Column(
-          spacing: 7,
+      child: Padding(
+        padding: const .symmetric(horizontal: 8),
+        child: Row(
+          mainAxisAlignment: .center,
+          spacing: 8,
           children: [
             Container(
-              width: 48,
-              height: 48,
-              alignment: .center,
-              decoration: MuiShape.decoration(
-                color: colors.fill,
-                borderRadius: .circular(MuiRadius.forHeight(48)),
+              width: large ? 44 : 36,
+              height: large ? 44 : 36,
+              decoration: BoxDecoration(
+                color: colors.blocks.soft,
+                shape: .circle,
               ),
-              child: Icon(item.icon, size: 21, color: colors.text),
+              child: Icon(
+                LucideIcons.mic,
+                color: colors.blocks.onSoft,
+                size: 20,
+              ),
             ),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: .ellipsis,
-              style: context.theme.typography.labelMedium.withColor(
-                colors.text,
+            Flexible(
+              child: Column(
+                mainAxisSize: .min,
+                crossAxisAlignment: .start,
+                children: [
+                  FittedBox(
+                    fit: .scaleDown,
+                    child: Text(
+                      label,
+                      style: context.theme.typography.labelLarge.emphasized
+                          .withColor(colors.text),
+                    ),
+                  ),
+                  if (!large || status != null)
+                    Flexible(
+                      child: FittedBox(
+                        fit: .scaleDown,
+                        child: Text(
+                          status == null
+                              ? context.l10n.editor.toolbar.recordHint
+                              : context.l10n.editor.recording.returnHint,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ],

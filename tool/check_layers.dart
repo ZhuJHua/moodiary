@@ -299,7 +299,6 @@ List<String> findManualRootContainerInDart(String content, String filePath) {
 }
 
 const _mui = 'packages/foundation/mui/';
-const _pickerScope = 'mobile/lib/app/picker/picker_scope.dart';
 const _pinInput =
     'packages/feature/moodiary_sync/lib/src/presentation/lan/lan_widgets.dart';
 const _widgetPrimitives = {
@@ -327,14 +326,12 @@ Iterable<String> checkUiBoundary(String source, String path) sync* {
         'package:flutter/material.dart' ||
         'package:flutter/cupertino.dart' => true,
         final value when value.startsWith('package:material_ui/') => true,
-        // wechat_assets_picker reads the SDK's Material strings.
         'package:flutter_localizations/flutter_localizations.dart' =>
-          path != _pickerScope &&
-              !directive.combinators.whereType<ShowCombinator>().any(
-                (show) => show.shownNames.every(
-                  (name) => !name.name.contains('Material'),
-                ),
-              ),
+          !directive.combinators.whereType<ShowCombinator>().any(
+            (show) => show.shownNames.every(
+              (name) => !name.name.contains('Material'),
+            ),
+          ),
         final value
             when value.startsWith('package:flutter_localizations/') &&
                 value.contains('material_localizations') =>
@@ -654,14 +651,7 @@ List<String> _checkThemePurity() {
   return out;
 }
 
-const Set<String> _mobileOnlyPlugins = {
-  'photo_manager',
-  'wechat_assets_picker',
-  'wechat_picker_library',
-  'wechat_camera_picker',
-  'image_picker',
-  'flutter_displaymode',
-};
+const Set<String> _mobileOnlyPlugins = {'image_picker', 'flutter_displaymode'};
 
 const _desktopOnlyPlugins = {
   'window_manager',

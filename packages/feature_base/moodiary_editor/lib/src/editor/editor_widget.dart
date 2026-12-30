@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_components/moodiary_components.dart' as components;
 import 'package:moodiary_content/moodiary_content.dart';
+import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart' as models;
 import 'package:moodiary_native/moodiary_native.dart';
@@ -22,6 +23,8 @@ import 'package:moodiary_theme/moodiary_theme.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
+import '../application/photo_imports.dart';
+import '../application/recording_controller.dart';
 import '../ime/ime_panel.dart';
 import '../media.dart';
 import '../toolbar/editor_command.dart';
@@ -38,6 +41,7 @@ part 'host.dart';
 part 'media_controls.dart';
 part 'meta_options.dart';
 part 'nodes.dart';
+part 'photo_insertion.dart';
 part 'playback.dart';
 part 'style.dart';
 part 'transfer.dart';
@@ -195,6 +199,59 @@ enum EditorFocusTarget { none, editor }
 typedef EditorSearchState = ({String query, int total, int current});
 
 class MoodiaryEditorController {
+  MoodiaryEditorController({RecordingController? recording, this.canRecord})
+    : recording = recording ?? RecordingController();
+
+  final photos = PhotoImports();
+  bool get hasPendingMedia =>
+      photos.active || recording.active || recording.pendingDiscard != null;
+
+  PhotoInsertion? photoInsertion() {
+    final host = _host;
+    final valid = insertionGuard(checkRevision: false);
+    return host != null && valid() ? _PhotoInsertion(host, valid) : null;
+  }
+
+  Future<void> finishPhotos() async {
+    final count = await photos.finish();
+    if (count > 0) toast.info(message: l10n.picker.notAdded(count: count));
+  }
+
+  final RecordingController recording;
+  final bool Function()? canRecord;
+
+  Future<bool> finishRecording() async {
+    final valid = insertionGuard(checkRevision: false);
+    try {
+      await recording.finish((file) async {
+        if (!valid()) {
+          throw StateError('Recording target is no longer editable');
+        }
+        final before = _host!.editor.state.doc;
+        await exec(.insertAudio, {
+          'name': file.fileName,
+          'displayName': l10n.editor.recording.name(
+            time: TimeFormat.clock(file.startedAt),
+          ),
+        });
+        return !identical(before, _host?.editor.state.doc);
+      });
+    } catch (_) {
+      toast.error(message: l10n.editor.recording.failed);
+      if (recording.active) panel.showPanel(.record);
+    }
+    return !recording.active;
+  }
+
+  Future<void> pauseRecording(RecordingPause reason) async {
+    if (!recording.active) return;
+    try {
+      await recording.pause(reason);
+    } catch (_) {
+      toast.error(message: l10n.editor.recording.failed);
+    }
+  }
+
   MoodiaryEditorHost? _host;
 
   final _state = ValueNotifier<EditorState>(.empty);

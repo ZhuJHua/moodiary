@@ -104,7 +104,7 @@ void main() {
         isTrue,
       );
       expect(
-        find.text(
+        find.textContaining(
           l10n.diary.wordCount(count: countMetadata.contentTextCharacterCount),
         ),
         findsOneWidget,

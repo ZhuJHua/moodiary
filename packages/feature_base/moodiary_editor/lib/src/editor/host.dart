@@ -289,6 +289,8 @@ class MoodiaryEditorHost extends ChangeNotifier {
     if (view) _viewChanges.notifyListeners();
   }
 
+  final _photoTargets = <_PhotoInsertion>{};
+  final _newPhotos = <String>{};
   void _changed() {
     final doc = editor.state.doc, tr = editor.lastTransaction;
     if (!readOnly &&
@@ -299,6 +301,9 @@ class MoodiaryEditorHost extends ChangeNotifier {
       _untouched = false;
     }
     if (!identical(doc, _lastDocument)) {
+      for (final target in _photoTargets) {
+        target.map(identical(tr?.before, _lastDocument) ? tr : null);
+      }
       _syncMedia();
       _metadata = null;
       _metadataDocument = null;
@@ -516,6 +521,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
     _releaseAllMedia();
     _mediaSources.clear();
     _mediaRequests.clear();
+    _newPhotos.clear();
     _imageRatios.clear();
     _pendingImageProbes = null;
     _indexedImageDoc = null;
@@ -674,6 +680,7 @@ class MoodiaryEditorHost extends ChangeNotifier {
     _releaseAllMedia();
     _mediaSources.clear();
     _mediaRequests.clear();
+    _newPhotos.clear();
     _imageRatios.clear();
     _pendingImageHeights.clear();
     _pendingImageProbes = null;

@@ -43,11 +43,13 @@ final class _SnackbarSlot {
   _SnackbarSlot({
     required this.builder,
     required this.actionKey,
+    required this.onDismissed,
     required this.bottom,
   });
 
   final Widget Function() builder;
   final GlobalKey<_SnackbarState>? actionKey;
+  final VoidCallback? onDismissed;
   bool get hasAction => actionKey != null;
   final double? bottom;
 }
@@ -82,15 +84,17 @@ class _MSnackbarHostState extends State<MSnackbarHost> {
       _pending.add(snackbar);
       return;
     }
+    _snackbar?.onDismissed?.call();
     _snackbar = snackbar;
     _syncPortal();
   }
 
   void removeSnackbar(_SnackbarSlot snackbar) {
     if (_snackbar != snackbar) {
-      _pending.remove(snackbar);
+      if (_pending.remove(snackbar)) snackbar.onDismissed?.call();
       return;
     }
+    snackbar.onDismissed?.call();
     if (_pending.isEmpty) {
       _snackbar = null;
     } else {
@@ -142,6 +146,10 @@ class _MSnackbarHostState extends State<MSnackbarHost> {
 
   @override
   void dispose() {
+    _snackbar?.onDismissed?.call();
+    for (final slot in _pending) {
+      slot.onDismissed?.call();
+    }
     if (_listening) FocusManager.instance.removeEarlyKeyEventHandler(_undo);
     super.dispose();
   }
@@ -266,22 +274,31 @@ abstract final class MSnackbar {
 
   /// Returns a callback that dismisses this snackbar. A null [duration] keeps
   /// it until closed; [bottom] overrides the host's clearance.
+  /// [onDismissed] runs once after removal, including replacement.
   static VoidCallback show(
     BuildContext context, {
     required String message,
     MSnackbarAction? action,
+    VoidCallback? onDismissed,
     IconData? icon,
     Duration? duration = const Duration(seconds: 5),
     double? bottom,
   }) {
     final host = context.findAncestorStateOfType<_MSnackbarHostState>();
+    void dismissed() {
+      if (onDismissed != null) scheduleMicrotask(onDismissed);
+    }
+
     if (host == null) {
       _currentSnackbar?.remove();
       final overlay = Overlay.of(context, rootOverlay: true);
       final themes = InheritedTheme.capture(from: context, to: overlay.context);
       final handle = _Handle<_SnackbarState>(
         onClear: (h) {
-          if (identical(_currentSnackbar, h)) _currentSnackbar = null;
+          if (identical(_currentSnackbar, h)) {
+            _currentSnackbar = null;
+            dismissed();
+          }
         },
         onClose: (state) => state.close(),
       );
@@ -311,6 +328,7 @@ abstract final class MSnackbar {
     late final _SnackbarSlot slot;
     slot = _SnackbarSlot(
       actionKey: action == null ? null : key,
+      onDismissed: dismissed,
       bottom: bottom,
       builder: () => themes.wrap(
         _Snackbar(

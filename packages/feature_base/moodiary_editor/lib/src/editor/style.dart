@@ -45,6 +45,10 @@ TextStyle _textStyle({
   );
 }
 
+@internal
+Color editorHighlightColor(Brightness brightness) =>
+    brightness == .dark ? const Color(0xff5c4b14) : const Color(0xfffbe7a1);
+
 ft.TiptapEditorStyle buildEditorStyle({
   MuiColors? colors,
   required Brightness brightness,
@@ -173,9 +177,7 @@ ft.TiptapEditorStyle buildEditorStyle({
         backgroundColor: container,
       ),
       'highlight': TextStyle(
-        backgroundColor: dark
-            ? const Color(0xff5c4b14)
-            : const Color(0xfffbe7a1),
+        backgroundColor: editorHighlightColor(brightness),
         color: dark ? const Color(0xfff6ebc8) : textColor,
       ),
       'link': TextStyle(

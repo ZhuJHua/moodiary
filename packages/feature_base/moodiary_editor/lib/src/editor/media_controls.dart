@@ -1,6 +1,21 @@
 part of 'editor_widget.dart';
 
 extension on _MediaNodeState {
+  Future<void> _togglePlayback(
+    bool playing,
+    Future<void> Function() toggle,
+  ) async {
+    final controller = widget.host._configuration.controller;
+    final playback = _playback;
+    if (!playing && controller != null && controller.recording.active) {
+      await controller.pauseRecording(.interruption);
+      if (!mounted || playback != _playback || playback?.disposed == true) {
+        return;
+      }
+    }
+    await toggle();
+  }
+
   Widget _mediaButton(
     String label,
     Widget icon,
@@ -67,7 +82,9 @@ extension on _MediaNodeState {
             ),
             path == null || audio == null
                 ? null
-                : () => unawaited(audio.toggle()),
+                : () => unawaited(
+                    _togglePlayback(progress.playing, audio.toggle),
+                  ),
             size: 40,
             filled: true,
           ),
@@ -178,7 +195,7 @@ extension on _MediaNodeState {
               video == null
                   ? null
                   : () {
-                      unawaited(video.togglePlay());
+                      unawaited(_togglePlayback(playing, video.togglePlay));
                       _keepControls();
                     },
               size: math.min(44, math.max(16, (widget.view.width - 16) / 2)),

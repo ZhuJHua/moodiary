@@ -14,6 +14,7 @@ import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_editor/src/toolbar/divider_picker.dart';
 import 'package:moodiary_editor/src/toolbar/editor_toolbar_host.dart';
 import 'package:moodiary_editor/src/toolbar/find_bar.dart';
+import 'package:moodiary_editor/src/toolbar/mobile_editor_toolbar.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -297,6 +298,41 @@ void main() {
     variant: interactionPlatforms,
   );
 
+  testWidgets('canvas gaps preserve the active text input connection', (
+    tester,
+  ) async {
+    final controller = MoodiaryEditorController();
+    await tester.pumpWidget(
+      _app(
+        EditorToolbarHost(
+          controller: controller,
+          editable: true,
+          onInsertMedia: (_) async {},
+          child: MoodiaryEditor(controller: controller),
+        ),
+      ),
+    );
+    await controller.focus();
+    await settleEditor(tester);
+    final plus = tester.getCenter(find.byIcon(LucideIcons.plus));
+    final gap = plus + const Offset(28, 0);
+    await tester.tapAt(gap);
+    await tester.tapAt(plus - const Offset(0, 28));
+    await tester.pump();
+    expect(controller.focusTarget.value, EditorFocusTarget.editor);
+    expect(tester.testTextInput.isVisible, isTrue);
+    controller.openSearch();
+    await tester.pump();
+    await tester.pump();
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    expect(field.focusNode.hasFocus, isTrue);
+    await tester.tapAt(gap, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(field.focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('toolbar follows content errors across document swaps', (
     tester,
   ) async {
@@ -307,7 +343,6 @@ void main() {
           controller: controller,
           editable: true,
           onInsertMedia: (_) async {},
-          statusBar: const Text('editor status'),
           child: MoodiaryEditor(
             controller: controller,
             initialContent: '{broken',
@@ -318,19 +353,19 @@ void main() {
     await settleEditor(tester);
     expect(controller.state.value.contentError, isTrue);
     expect(_editor(tester).readOnly, isTrue);
-    expect(find.text('editor status'), findsNothing);
+    expect(find.byType(MobileEditorToolbar), findsNothing);
 
     await controller.swapDocument(content: _json([_p('valid')]));
     await settleEditor(tester);
     expect(controller.state.value.contentError, isFalse);
     expect(_editor(tester).readOnly, isFalse);
-    expect(find.text('editor status'), findsOneWidget);
+    expect(find.byType(MobileEditorToolbar), findsOneWidget);
 
     await controller.swapDocument(content: '{broken');
     await settleEditor(tester);
     expect(controller.state.value.contentError, isTrue);
     expect(_editor(tester).readOnly, isTrue);
-    expect(find.text('editor status'), findsNothing);
+    expect(find.byType(MobileEditorToolbar), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

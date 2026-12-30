@@ -10,8 +10,6 @@ import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:path/path.dart';
 
-import 'mime_sniff.dart';
-
 class MediaManager {
   static final _thumbnail = FcNativeVideoThumbnail();
 
@@ -135,13 +133,27 @@ class MediaManager {
         final videoName = 'video-$uuid.mp4';
         MediaHolds.add(.video, videoName);
         videoNameMap[videoFile.path] = videoName;
-        await videoFile.saveTo(AppFiles.getRealPath('video', videoName));
-        final tempThumbnailPath = AppFiles.getRealPath('thumbnail', videoName);
-        await _getVideoThumbnail(videoFile, tempThumbnailPath);
+        try {
+          await videoFile.saveTo(AppFiles.getRealPath('video', videoName));
+          await _getVideoThumbnail(
+            videoFile,
+            AppFiles.getRealPath('thumbnail', videoName),
+          );
+        } catch (_) {
+          await deleteVideo(videoName);
+          rethrow;
+        }
       }),
     );
 
     return videoNameMap;
+  }
+
+  static Future<void> deleteVideo(String name) async {
+    await Future.wait([
+      AppFiles.deleteFile(AppFiles.getRealPath('video', name)),
+      AppFiles.deleteFile(AppFiles.getRealPath('thumbnail', name)),
+    ]);
   }
 
   static Future<void> regenerateMissingThumbnails() async {

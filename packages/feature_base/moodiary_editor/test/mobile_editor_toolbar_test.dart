@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart'
+    show RenderAnimatedOpacity, OpacityLayer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_editor/src/editor/editor_widget.dart';
@@ -10,8 +12,13 @@ import 'package:moodiary_editor/src/toolbar/context_items.dart';
 import 'package:moodiary_editor/src/toolbar/editor_state.dart';
 import 'package:moodiary_editor/src/toolbar/editor_toolbar_host.dart';
 import 'package:moodiary_editor/src/toolbar/floating_bars.dart';
+import 'package:moodiary_editor/src/toolbar/insert_item.dart';
+import 'package:moodiary_editor/src/toolbar/mobile_editor_canvas.dart';
 import 'package:moodiary_editor/src/toolbar/mobile_editor_toolbar.dart';
-import 'package:moodiary_editor/src/toolbar/toolbar_button.dart';
+import 'package:moodiary_editor/src/toolbar/mobile_format_panel.dart';
+import 'package:moodiary_editor/src/toolbar/mobile_insert_panel.dart';
+import 'package:moodiary_editor/src/toolbar/mobile_record_panel.dart';
+import 'package:moodiary_editor/src/toolbar/mobile_toolbar_button.dart';
 import 'package:moodiary_editor/src/toolbar/toolbar_tools.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -95,8 +102,10 @@ void main() {
     });
   });
 
-  testWidgets('选区工具在 360dp 宽的屏上一屏放下', (tester) async {
-    tester.view.physicalSize = const Size(360, 640);
+  testWidgets('selection tools scroll without displacing the keyboard toggle', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -124,9 +133,23 @@ void main() {
     );
     Finder button(IconData icon) => find.ancestor(
       of: find.byIcon(icon),
-      matching: find.byType(ToolbarIconButton),
+      matching: find.byType(MobileToolIcon),
     );
     final toggle = tester.getTopLeft(button(LucideIcons.chevronDown)).dx;
+    expect(find.byIcon(LucideIcons.plus), findsNothing);
+    // The edge cuts a button in half, which shows that the row scrolls.
+    final edge = tester.getRect(find.byType(SingleChildScrollView)).right;
+    final cut = ToolbarTool.selection
+        .map((tool) => tester.getRect(button(tool.icon)))
+        .firstWhere((rect) => rect.right > edge);
+    expect(cut.center.dx, closeTo(edge, 4));
+    expect(cut.width, greaterThanOrEqualTo(36));
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(-120, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(button(LucideIcons.chevronDown)).dx, toggle);
     for (final tool in ToolbarTool.selection) {
       expect(
         tester.getTopRight(button(tool.icon)).dx,
@@ -206,77 +229,388 @@ void main() {
     expect(tester.getSize(chip).width, lessThanOrEqualTo(160));
   });
 
-  for (final brightness in Brightness.values) {
-    testWidgets('后台收键盘保留焦点时安全区随工具栏，只有展开面板使用面板色：${brightness.name}', (
-      tester,
-    ) async {
+  testWidgets('paper animation keeps the document mounted and skips desktop', (
+    tester,
+  ) async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    final controller = MoodiaryEditorController();
+    var builds = 0;
+    final document = Builder(
+      builder: (context) {
+        builds++;
+        return const SizedBox.expand();
+      },
+    );
+    Future<void> mount(bool editing, {bool desktop = false}) =>
+        tester.pumpWidget(
+          TranslationProvider(
+            child: MuiTestApp(
+              home: EditorToolbarHost(
+                controller: controller,
+                editable: editing,
+                showBottomToolbar: !desktop,
+                onInsertMedia: (_) async {},
+                child: document,
+              ),
+            ),
+          ),
+        );
+    await mount(false);
+    expect(find.byType(MobileEditorToolbar), findsNothing);
+    await mount(true);
+    final element = tester.element(find.byWidget(document));
+    await tester.pump(const Duration(milliseconds: 80));
+    await mount(false);
+    await tester.pump(const Duration(milliseconds: 40));
+    await mount(true);
+    await tester.pumpAndSettle();
+    expect(tester.element(find.byWidget(document)), same(element));
+    expect(builds, 1);
+    await mount(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(MobileEditorToolbar), findsNothing);
+    expect(builds, 1);
+    await mount(true, desktop: true);
+    expect(find.byType(MobileEditorCanvas), findsNothing);
+    expect(find.byType(MobileEditorToolbar), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  Future<ImePanelController<EditorPanel>> mountPanels(
+    WidgetTester tester,
+  ) async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    final controller = MoodiaryEditorController();
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MuiTestApp(
+          home: MScaffold(
+            avoidKeyboard: false,
+            body: EditorToolbarHost(
+              controller: controller,
+              editable: true,
+              onInsertMedia: (_) async {},
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return controller.panel;
+  }
+
+  double paintedOpacity(WidgetTester tester, Type panel) {
+    final fade = find.ancestor(
+      of: find.byType(panel),
+      matching: find.byType(FadeTransition),
+    );
+    if (fade.evaluate().isEmpty) return 0;
+    final layer =
+        tester.renderObject<RenderAnimatedOpacity>(fade.first).debugLayer
+            as OpacityLayer?;
+    return layer != null && layer.attached ? layer.alpha! / 255 : 0;
+  }
+
+  testWidgets('panel switches paint overlapping fades in both directions', (
+    tester,
+  ) async {
+    final controller = await mountPanels(tester);
+    controller.showPanel(.format);
+    await tester.pumpAndSettle();
+
+    var previous = MobileFormatPanel;
+    for (final (panel, next) in [
+      (EditorPanel.insert, MobileInsertPanel),
+      (EditorPanel.record, MobileRecordPanel),
+      (EditorPanel.insert, MobileInsertPanel),
+      (EditorPanel.format, MobileFormatPanel),
+    ]) {
+      controller.showPanel(panel);
+      await tester.pump();
+      expect(paintedOpacity(tester, previous), 1);
+      var overlap = false;
+      for (var frame = 0; frame < 18; frame++) {
+        final before = paintedOpacity(tester, previous);
+        final after = paintedOpacity(tester, next);
+        expect(
+          before + after,
+          greaterThan(.4),
+          reason: '$previous to $next, frame $frame',
+        );
+        if (before > .1 && before < .95 && after > .1 && after < .95) {
+          overlap = true;
+        }
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(overlap, isTrue);
+      expect(paintedOpacity(tester, previous), 0);
+      expect(paintedOpacity(tester, next), 1);
+      previous = next;
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'keyboard handoff freezes the painted recording panel until covered',
+    (tester) async {
+      final controller = await mountPanels(tester);
+      addTearDown(tester.view.reset);
+      controller.showPanel(.record);
+      await tester.pumpAndSettle();
+      final panel = find.byType(MobileRecordPanel);
+      final original = tester.element(panel);
+      final time = find.text('0:00');
+      final label = find.semantics.byLabel(RegExp('0:00'));
+      expect(time.hitTestable(), findsOneWidget);
+      expect(label.evaluate(), hasLength(1));
+      controller.showKeyboard();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 110));
+      expect(controller.panel, isNull);
+      expect(tester.element(panel), same(original));
+      expect(paintedOpacity(tester, MobileRecordPanel), 1);
+      expect(TickerMode.valuesOf(original).enabled, isFalse);
+      expect(time.hitTestable(), findsNothing);
+      expect(label.evaluate(), isEmpty);
+      tester.view.viewInsets = FakeViewPadding(
+        bottom: 100 * tester.view.devicePixelRatio,
+      );
+      await tester.pump();
+      expect(tester.element(panel), same(original));
+      expect(paintedOpacity(tester, MobileRecordPanel), 1);
+      tester.view.viewInsets = FakeViewPadding(
+        bottom: 300 * tester.view.devicePixelRatio,
+      );
+      await tester.pump();
+      expect(panel, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'panels scroll at every size and keep the same space during a switch',
+    (tester) async {
       KVStore.installForTesting(MemoryKVStorage());
       addTearDown(KVStore.resetForTesting);
-      tester.view.physicalSize = const Size(1200, 2400);
-      tester.view.devicePixelRatio = 3;
-      tester.view.viewPadding = const FakeViewPadding(bottom: 60);
       addTearDown(tester.view.reset);
+      tester.view.devicePixelRatio = 1;
       final controller = MoodiaryEditorController();
       final focus = controller.focusTarget as ValueNotifier<EditorFocusTarget>;
-      final theme = buildMuiTheme(
-        brightness: brightness,
-        accent: MuiAccent.grass,
+      final panel = find.byType(ImePanelContainer<EditorPanel>);
+      final insertions = <InsertItem>[];
+      ToolbarPrefs.save([.insert, .bold, .format]);
+      for (final width in [320.0, 390.0, 820.0]) {
+        tester.view.physicalSize = Size(width, width < 400 ? 640 : 1180);
+        for (final scale in [1.0, 1.5, 2.0]) {
+          await tester.pumpWidget(
+            TranslationProvider(
+              child: MuiTestApp(
+                textScaler: TextScaler.linear(scale),
+                brightness: scale == 1 ? .light : .dark,
+                accent: scale == 2 ? .orange : .gray,
+                disableAnimations: scale == 1.5,
+                home: MScaffold(
+                  avoidKeyboard: false,
+                  body: EditorToolbarHost(
+                    controller: controller,
+                    editable: true,
+                    onInsertMedia: (item) async => insertions.add(item),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          focus.value = .editor;
+          await tester.pump();
+          final plus = find.byIcon(LucideIcons.plus);
+          expect(plus, findsOneWidget);
+          final gap = tester.getCenter(plus) + const Offset(28, 0);
+          await tester.tapAt(gap);
+          await tester.pump();
+          expect(focus.value, EditorFocusTarget.editor);
+          expect(controller.panel.type, ImePanelType.keyboard);
+          await tester.tap(plus);
+          await tester.pumpAndSettle();
+          final height = tester.getSize(panel).height;
+          expect(controller.panel.panel, EditorPanel.insert);
+          await tester.tap(find.byIcon(LucideIcons.images));
+          expect(insertions.removeLast(), InsertItem.gallery);
+          await tester.tap(find.byIcon(LucideIcons.type));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 65));
+          expect(tester.getSize(panel).height, height);
+          await tester.pumpAndSettle();
+          expect(controller.panel.panel, EditorPanel.format);
+          expect(tester.getSize(panel).height, height);
+          await tester.drag(panel, const Offset(0, -400));
+          await tester.pumpAndSettle();
+          expect(
+            find.byIcon(LucideIcons.removeFormatting).hitTestable(),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+          controller.panel.hide();
+          focus.value = .none;
+          await tester.pumpAndSettle();
+        }
+      }
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('large text keeps every block and context command reachable', (
+    tester,
+  ) async {
+    final locale = LocaleSettings.currentLocale;
+    await tester.runAsync(() => LocaleSettings.setLocale(AppLocale.en));
+    addTearDown(() => LocaleSettings.setLocaleSync(locale));
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = MoodiaryEditorController();
+    final state = controller.state as ValueNotifier<EditorState>;
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MuiTestApp(
+          textScaler: const TextScaler.linear(2),
+          home: MScaffold(
+            avoidKeyboard: false,
+            body: EditorToolbarHost(
+              controller: controller,
+              editable: true,
+              onInsertMedia: (_) async {},
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final type in EditorNodeType.values) {
+      state.value = EditorState(
+        selection: .node,
+        node: EditorSelectedNode(
+          type: type,
+          attrs: {'name': 'A long name ' * 8},
+        ),
       );
-      await tester.pumpWidget(
-        ProviderScope(
-          retry: (_, _) => null,
-          child: TranslationProvider(
-            child: MuiTestApp(
-              theme: theme,
-              home: MScaffold(
-                avoidKeyboard: false,
-                body: EditorToolbarHost(
-                  controller: controller,
-                  editable: true,
-                  onInsertMedia: (_) async {},
-                  child: const SizedBox.expand(),
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.plus), findsNothing);
+      if (type == .horizontalRule || type == .image) {
+        final button = find.byIcon(
+          type == .image ? LucideIcons.moveHorizontal : LucideIcons.chevronDown,
+        );
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.byType(FloatingCard), findsOneWidget);
+      }
+      await tester.drag(
+        find.byType(MobileEditorToolbar),
+        const Offset(-360, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.trash2).hitTestable(), findsOneWidget);
+    }
+    for (final (value, icon) in const [
+      (EditorState(list: .bullet), LucideIcons.listIndentIncrease),
+      (EditorState(block: .codeBlock), LucideIcons.arrowDownToLine),
+      (EditorState(inTable: true), LucideIcons.tableProperties),
+    ]) {
+      state.value = value;
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.plus), findsOneWidget);
+      expect(find.byIcon(icon), findsOneWidget);
+    }
+    await tester.ensureVisible(find.byIcon(LucideIcons.tableProperties));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(LucideIcons.tableProperties));
+    await tester.pumpAndSettle();
+    expect(find.byType(TableMenuBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'keyboard and panels share the safe area canvas in ${brightness.name}',
+      (tester) async {
+        KVStore.installForTesting(MemoryKVStorage());
+        addTearDown(KVStore.resetForTesting);
+        tester.view.physicalSize = const Size(1200, 2400);
+        tester.view.devicePixelRatio = 3;
+        tester.view.viewPadding = const FakeViewPadding(bottom: 60);
+        addTearDown(tester.view.reset);
+        final controller = MoodiaryEditorController();
+        final focus =
+            controller.focusTarget as ValueNotifier<EditorFocusTarget>;
+        final theme = buildMuiTheme(
+          brightness: brightness,
+          accent: MuiAccent.grass,
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            retry: (_, _) => null,
+            child: TranslationProvider(
+              child: MuiTestApp(
+                theme: theme,
+                home: MScaffold(
+                  avoidKeyboard: false,
+                  body: EditorToolbarHost(
+                    controller: controller,
+                    editable: true,
+                    onInsertMedia: (_) async {},
+                    child: const SizedBox.expand(),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      ImePanelContainer<EditorPanel> container() =>
-          tester.widget(find.byType(ImePanelContainer<EditorPanel>));
-      expect(container().backgroundColor, theme.colors.background);
-      tester.view.viewInsets = const FakeViewPadding(bottom: 900);
-      focus.value = .editor;
-      await tester.pump();
-      expect(controller.panel.type, ImePanelType.keyboard);
-      expect(container().backgroundColor, theme.colors.background);
+        );
+        ImePanelContainer<EditorPanel> container() =>
+            tester.widget(find.byType(ImePanelContainer<EditorPanel>));
+        expect(container().backgroundColor, theme.colors.blocks.canvas);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+        focus.value = .editor;
+        await tester.pump();
+        expect(controller.panel.type, ImePanelType.keyboard);
+        expect(container().backgroundColor, theme.colors.blocks.canvas);
 
-      tester.binding.handleAppLifecycleStateChanged(.paused);
-      addTearDown(
-        () => tester.binding.handleAppLifecycleStateChanged(.resumed),
-      );
-      tester.view.resetViewInsets();
-      await tester.pumpAndSettle();
-      expect(controller.panel.type, ImePanelType.none);
-      expect(focus.value, EditorFocusTarget.editor);
-      expect(find.byType(MobileEditorToolbar), findsOneWidget);
-      expect(container().backgroundColor, theme.colors.background);
-      expect(
-        tester.getSize(find.byType(ImePanelContainer<EditorPanel>)).height,
-        20,
-      );
-
-      tester.binding.handleAppLifecycleStateChanged(.resumed);
-      for (final panel in [EditorPanel.format, EditorPanel.insert]) {
-        controller.panel.showPanel(panel);
+        tester.binding.handleAppLifecycleStateChanged(.paused);
+        addTearDown(
+          () => tester.binding.handleAppLifecycleStateChanged(.resumed),
+        );
+        tester.view.resetViewInsets();
         await tester.pumpAndSettle();
-        expect(container().backgroundColor, theme.colors.fillSubtle);
-      }
-      controller.panel.showPanel(.block);
-      await tester.pumpAndSettle();
-      expect(container().backgroundColor, theme.colors.background);
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump();
-    });
+        expect(controller.panel.type, ImePanelType.none);
+        expect(focus.value, EditorFocusTarget.editor);
+        expect(find.byType(MobileEditorToolbar), findsOneWidget);
+        expect(container().backgroundColor, theme.colors.blocks.canvas);
+        expect(
+          tester.getSize(find.byType(ImePanelContainer<EditorPanel>)).height,
+          20,
+        );
+
+        tester.binding.handleAppLifecycleStateChanged(.resumed);
+        for (final panel in [EditorPanel.format, EditorPanel.insert]) {
+          controller.panel.showPanel(panel);
+          await tester.pumpAndSettle();
+          expect(container().backgroundColor, theme.colors.blocks.canvas);
+        }
+        controller.panel.showPanel(.block);
+        await tester.pumpAndSettle();
+        expect(container().backgroundColor, theme.colors.blocks.canvas);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+      },
+    );
   }
 
   testWidgets('打字时选中块保留键盘，键盘收起后才换成块面板', (tester) async {
@@ -616,6 +950,28 @@ void main() {
       expect(controller.type, ImePanelType.keyboard);
       expect(target.calls.last, 'suppress:false');
     });
+
+    testWidgets(
+      'closing slides the full panel out and releases it at the safe area',
+      (tester) async {
+        await mount(tester);
+        controller.showPanel('format');
+        await tester.pumpAndSettle();
+        final panel = find.byKey(const ValueKey('format'));
+        final rect = tester.getRect(panel);
+        controller.hide();
+        await tester.pump();
+        expect(tester.getRect(panel), rect);
+        await tester.pump(const Duration(milliseconds: 80));
+        final moving = tester.getRect(panel);
+        expect(moving.size, rect.size);
+        expect(moving.top, greaterThan(rect.top));
+        expect(moving.top, lessThan(rect.bottom));
+        await tester.pumpAndSettle();
+        expect(height(tester), 20);
+        expect(panel, findsNothing);
+      },
+    );
 
     testWidgets('紧凑面板只留安全区高度', (tester) async {
       await keyboardUp(tester);

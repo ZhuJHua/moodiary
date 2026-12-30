@@ -19,6 +19,7 @@ class _MediaNodeState extends State<_MediaNode> {
   late Future<({String path, String mime})?> _source;
   Future<({String path, String mime})?>? _poster;
   late int _generation;
+  bool _enter = false;
   String? _imagePath;
   ImageProvider? _imageProvider;
   ImageStream? _imageStream;
@@ -38,6 +39,7 @@ class _MediaNodeState extends State<_MediaNode> {
 
   void _resolve() {
     _generation = widget.host._generation;
+    _enter = widget.host._newPhotos.remove(_name);
     _detachImage();
     if (widget.view.node.type == 'audio' || widget.view.node.type == 'video') {
       _playback = widget.host._borrowMedia(widget.view);
@@ -174,8 +176,21 @@ class _MediaNodeState extends State<_MediaNode> {
           ? widget.host.estimateNodeHeight(widget.view.node, widget.view.width)
           : null,
       fit: fit,
-      frameBuilder: (context, child, frame, synchronous) =>
-          frame == null ? _missing(LucideIcons.image) : child,
+      frameBuilder: (context, child, frame, synchronous) {
+        if (frame == null) return _missing(LucideIcons.image);
+        if (!_enter || MediaQuery.disableAnimationsOf(context)) return child;
+        return TweenAnimationBuilder<double>(
+          key: ValueKey(_name),
+          tween: Tween(begin: 0, end: 1),
+          duration: context.theme.motion.enter,
+          curve: context.theme.motion.enterCurve,
+          builder: (_, v, child) => Opacity(
+            opacity: v,
+            child: Transform.scale(scale: .96 + .04 * v, child: child),
+          ),
+          child: child,
+        );
+      },
       errorBuilder: (_, _, _) => _missing(LucideIcons.image),
     );
   }

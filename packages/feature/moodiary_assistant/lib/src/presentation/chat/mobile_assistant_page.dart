@@ -195,15 +195,15 @@ class _MobileAssistantPageState extends ConsumerState<MobileAssistantPage> {
     if (_conversation.sending) return;
     _inputFocusNode.unfocus();
     final files = await picker.pickImages(context, maxAssets: 1);
-    if (files.isEmpty || !mounted) return;
+    if (files.isEmpty) return;
     final first = files.first;
-    final saved = await MediaManager.saveImages(
-      decoder: decoder,
-      imageFileList: [first],
-    );
-    final name = saved[first.path];
-    if (name == null || !mounted) return;
-    _conversation.setPendingImage(name);
+    try {
+      if (!mounted) return;
+      final name = await MediaManager.saveImage(first, decoder: decoder);
+      if (name != null && mounted) _conversation.setPendingImage(name);
+    } finally {
+      await AppFiles.deleteFile(first.path);
+    }
   }
 
   void _dismissComposer() {

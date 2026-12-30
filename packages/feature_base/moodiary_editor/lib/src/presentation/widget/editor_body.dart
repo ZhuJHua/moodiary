@@ -41,7 +41,6 @@ class EditorBody extends StatefulWidget {
   final VoidCallback? onClearPosition;
   final VoidCallback? onOpenGraph;
 
-  final Widget? statusBar;
   final bool showBottomToolbar;
   final bool compactHeader;
 
@@ -75,7 +74,6 @@ class EditorBody extends StatefulWidget {
     this.onManagePlaces,
     this.onClearPosition,
     this.onOpenGraph,
-    this.statusBar,
     this.showBottomToolbar = true,
     this.compactHeader = false,
   });
@@ -143,7 +141,6 @@ class _EditorBodyState extends State<EditorBody> {
         onManagePlaces: widget.onManagePlaces,
         onClearPosition: widget.onClearPosition,
         onOpenGraph: widget.onOpenGraph,
-        statusBar: widget.statusBar,
         showBottomToolbar: widget.showBottomToolbar,
         compactHeader: widget.compactHeader,
       ),

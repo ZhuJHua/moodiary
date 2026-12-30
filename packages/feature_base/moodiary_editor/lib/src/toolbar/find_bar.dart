@@ -11,11 +11,13 @@ import 'toolbar_button.dart';
 class EditorFindBar extends StatefulWidget {
   final MoodiaryEditorController controller;
   final bool editable;
+  final Object? tapGroup;
 
   const EditorFindBar({
     super.key,
     required this.controller,
     required this.editable,
+    this.tapGroup,
   });
 
   @override
@@ -129,6 +131,7 @@ class _EditorFindBarState extends State<EditorFindBar> {
               children: [
                 Expanded(
                   child: MField(
+                    groupId: widget.tapGroup,
                     controller: _query,
                     focusNode: _queryFocus,
                     hintText: t.findHint,
@@ -198,6 +201,7 @@ class _EditorFindBarState extends State<EditorFindBar> {
                 children: [
                   Expanded(
                     child: MField(
+                      groupId: widget.tapGroup,
                       controller: _replacement,
                       focusNode: _replaceFocus,
                       hintText: t.replaceHint,

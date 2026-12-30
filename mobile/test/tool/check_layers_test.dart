@@ -89,7 +89,7 @@ export 'package:cupertino_ui/cupertino_ui.dart';
       for (final path in [
         'packages/foundation/mui/lib/src/themes/theme.dart',
         'packages/foundation/mui/test/a.dart',
-        'mobile/lib/app/picker/picker_scope.dart',
+        'mobile/lib/app/picker/mobile_file_picker.dart',
       ]) {
         for (final uri in [
           'package:flutter/material.dart',
@@ -128,9 +128,9 @@ export 'package:cupertino_ui/cupertino_ui.dart';
     expect(
       layers.checkUiBoundary(
         "import '$uri';",
-        'mobile/lib/app/picker/picker_scope.dart',
+        'mobile/lib/app/picker/mobile_file_picker.dart',
       ),
-      isEmpty,
+      isNotEmpty,
     );
   });
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart' show MethodChannel;
@@ -11,9 +12,12 @@ import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
+import 'package:moodiary_editor/src/application/photo_imports.dart'
+    show PhotoInsertion;
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
+import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -21,6 +25,15 @@ import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import 'support/pump.dart';
+
+class _PhotoLibrary extends Fake implements PhotoLibrary {
+  final saveGate = Completer<String?>();
+}
+
+class _Insertion extends Fake implements PhotoInsertion {
+  @override
+  void dispose() {}
+}
 
 class _TrackingRepository implements DiaryRepository {
   _TrackingRepository([Diary? initial]) : diaries = {?initial?.id: ?initial};
@@ -291,6 +304,33 @@ void main() {
       return session;
     }
 
+    test(
+      'pending photos reserve an otherwise clean diary until cancellation',
+      () async {
+        final session = await open();
+        addTearDown(session.dispose);
+        final photos = session.editor.photos;
+        addTearDown(photos.dispose);
+        final library = _PhotoLibrary();
+        photos.add(
+          library,
+          [MobileSystemPhoto(XFile('pending'), isVideo: false)],
+          _Insertion(),
+          (_, _) => library.saveGate.future,
+        );
+        await session.flush();
+        expect(registry.editingSnapshot(), {id});
+        expect(
+          await registry.runRemoteWrite(id, () async => fail('reserved')),
+          RemoteWriteResult.deferredEditing,
+        );
+        library.saveGate.complete(null);
+        await Future<void>.delayed(Duration.zero);
+        expect(registry.editingSnapshot(), {id});
+        photos.remove(photos.visible.single);
+        expect(registry.editingSnapshot(), isEmpty);
+      },
+    );
     test('closing while waiting for a remote write releases only the pending editor', () async {
       final gate = Completer<void>();
       final writing = registry.runRemoteWrite(id, () => gate.future);
@@ -562,9 +602,260 @@ void main() {
     },
   );
 
+  for (final action in [
+    'save',
+    'pop',
+    'back',
+    'swap',
+    'new draft',
+    'failed stop',
+    'failed write',
+    'drain input',
+    'rejected handoff',
+    'link',
+    'undo',
+    'done',
+  ]) {
+    testWidgets(
+      'recording is resolved before saving the outgoing diary on $action',
+      (tester) async {
+        final root = Directory.systemTemp.createTempSync('diary-recording-');
+        addTearDown(() => root.deleteSync(recursive: true));
+        PlatformService.resetForTesting();
+        PlatformService.get().applicationSupportPath = root.path;
+        addTearDown(PlatformService.resetForTesting);
+        const messages = MethodChannel('com.llfbandit.record/messages');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        void stub(MethodChannel channel) {
+          messenger.setMockMethodCallHandler(
+            channel,
+            (_) async => <String, Object?>{},
+          );
+          addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        }
+
+        const audio = MethodChannel('com.ryanheise.just_audio.methods');
+        messenger.setMockMethodCallHandler(audio, (call) async {
+          if (call.method == 'init') {
+            for (final kind in ['methods', 'events', 'data']) {
+              stub(
+                MethodChannel(
+                  'com.ryanheise.just_audio.$kind.${(call.arguments as Map)['id']}',
+                ),
+              );
+            }
+          }
+          return <String, Object?>{};
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(audio, null));
+        final stop = Completer<void>();
+        late String file;
+        var stops = 0;
+        messenger.setMockMethodCallHandler(messages, (call) async {
+          final args = call.arguments as Map;
+          switch (call.method) {
+            case 'create':
+              final events = MethodChannel(
+                'com.llfbandit.record/events/${args['recorderId']}',
+              );
+              messenger.setMockMethodCallHandler(events, (_) async => null);
+              addTearDown(
+                () => messenger.setMockMethodCallHandler(events, null),
+              );
+            case 'hasPermission':
+              return true;
+            case 'start':
+              file = args['path'] as String;
+              File(file)
+                ..createSync(recursive: true)
+                ..writeAsBytesSync([1, 2]);
+            case 'stop':
+              stops++;
+              await stop.future;
+              if (action == 'failed stop') return null;
+              return file;
+          }
+          return null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(messages, null));
+        final initial = _diary('recording', 'Original');
+        final repo = _TrackingRepository(initial);
+        final target = _diary('target', 'Untouched');
+        repo.diaries[target.id] = target;
+        addTearDown(repo.events.close);
+        repo.forwardLinks = [target];
+        final router = await _openDiary(
+          tester,
+          repo,
+          DiaryRoute(diaryId: initial.id, edit: true),
+        );
+        final editor = _body(tester).editorController!;
+        await pumpTransition(tester);
+        await tester.tap(find.byIcon(LucideIcons.plus));
+        await pumpTransition(tester);
+        await tester.tap(find.text(l10n.editor.toolbar.record));
+        await pumpTransition(tester);
+        expect(editor.panel.panel, EditorPanel.record);
+        expect(editor.recording.phase, RecordingPhase.recording);
+        editor.panel.showKeyboard();
+        await editor.focus();
+        await tester.pump();
+        _type(tester, ' updated');
+        await pumpTransition(tester);
+        final chipTime = find.descendant(
+          of: find.byType(MobileRecordingChip),
+          matching: find.textContaining(RegExp(r'^\d+:\d{2}$')),
+        );
+        expect(chipTime, findsOneWidget);
+        switch (action) {
+          case 'done':
+            await tester.tap(chipTime);
+            await pumpTransition(tester);
+            await tester.tap(find.text(l10n.common.done));
+          case 'undo':
+            await tester.tap(chipTime);
+            await pumpTransition(tester);
+            expect(editor.panel.panel, EditorPanel.record);
+            await tester.tap(find.text(l10n.editor.recording.discard));
+            await pumpTransition(tester);
+            expect(editor.panel.panel, EditorPanel.insert);
+            expect(File(file).existsSync(), isTrue);
+            await tester.tap(find.text(l10n.common.undo));
+            await pumpTransition(tester);
+            expect(editor.recording.canResume, isTrue);
+            expect(editor.panel.panel, EditorPanel.record);
+            await tester.tap(find.bySemanticsLabel(l10n.common.save));
+          case 'link':
+            _body(tester).onOpenDiaryLink!(target.id);
+          case 'save':
+            await tester.tap(find.bySemanticsLabel(l10n.common.save));
+          case 'rejected handoff':
+            editor.recording.finish((_) async => false).ignore();
+            router.pop();
+          case 'failed write':
+            repo.failWrites = true;
+            router.pop();
+          case 'drain input':
+            await tester.tap(find.bySemanticsLabel(l10n.common.save));
+            await tester.pump();
+            expect(tester.testTextInput.hasAnyClients, isFalse);
+            expect(find.byIcon(LucideIcons.check).hitTestable(), findsNothing);
+          case 'pop' || 'failed stop':
+            router.pop();
+          case 'new draft':
+            const NewDiaryRoute().replace(
+              tester.element(find.byType(MobileDiaryPage)),
+            );
+          case 'back':
+            await tester.binding.handlePopRoute();
+          case 'swap':
+            DiaryRoute(diaryId: target.id)
+                .replace(tester.element(find.byType(MobileDiaryPage)));
+        }
+        await tester.pump();
+        await tester.pump();
+        if (action == 'save') {
+          await tester.pump(const Duration(seconds: 3));
+        }
+        expect(stops, 1);
+        expect(repo.writes, isEmpty);
+        expect(find.byType(MobileDiaryPage), findsOneWidget);
+        if (action == 'save') repo.writeGate = Completer<void>();
+        final elapsed = TimeFormat.mediaDuration(editor.recording.elapsed);
+        void expectFinishingPanel() {
+          expect(find.text(l10n.editor.recording.finishing), findsOneWidget);
+          expect(find.text(elapsed), findsOneWidget);
+          expect(find.text(l10n.editor.recording.resume), findsOneWidget);
+          expect(find.text(l10n.editor.recording.discard), findsOneWidget);
+          expect(find.text(l10n.common.done), findsOneWidget);
+        }
+
+        if (action == 'done') expectFinishingPanel();
+        stop.complete();
+        if (action == 'failed write') {
+          await _pumpUntil(
+            tester,
+            () => find
+                .widgetWithText(MAppBar, l10n.diary.unsaved)
+                .evaluate()
+                .isNotEmpty,
+          );
+          await pumpTransition(tester);
+          expect(find.byType(MobileDiaryPage), findsOneWidget);
+          expect(repo.writes, isEmpty);
+          repo.failWrites = false;
+          router.pop();
+          await tester.pumpAndSettle();
+        }
+        if (action == 'rejected handoff') {
+          await _pumpUntil(tester, () => editor.recording.stopped);
+          await pumpTransition(tester);
+          expect(find.byType(MobileDiaryPage), findsOneWidget);
+          expect(File(file).existsSync(), isTrue);
+          expect(editor.panel.panel, EditorPanel.record);
+          expect(find.text(l10n.editor.recording.discard), findsOneWidget);
+          await tester.tap(find.text(l10n.common.done));
+          await _pumpUntil(tester, () => !editor.recording.active);
+          expect(stops, 1);
+          await pumpTransition(tester);
+          router.pop();
+          await tester.pumpAndSettle();
+        }
+        if (action == 'save') {
+          await _pumpUntil(
+            tester,
+            () => editor.recording.phase == RecordingPhase.idle,
+          );
+          editor.insertItem!(InsertItem.record);
+          await tester.pump();
+          expect(editor.recording.phase, RecordingPhase.idle);
+          repo.writeGate!.complete();
+        }
+        if (action == 'done') {
+          await _pumpUntil(
+            tester,
+            () => editor.recording.phase == RecordingPhase.idle,
+          );
+          expect(editor.panel.panel, isNull);
+          expect(_body(tester).editable, isTrue);
+          await tester.pump(const Duration(milliseconds: 50));
+          expectFinishingPanel();
+          await tester.tap(find.bySemanticsLabel(l10n.common.save));
+        }
+        await _pumpUntil(tester, () => repo.writes.isNotEmpty);
+        await pumpTransition(tester);
+        final saved = repo.writes.single;
+        expect(saved.id, initial.id);
+        expect(saved.contentText, contains('Original updated'));
+        expect(saved.content, contains(File(file).uri.pathSegments.last));
+        expect(saved.content, contains('"type":"audio"'));
+        expect(saved.content, contains(l10n.editor.recording.name(time: '')));
+        expect(File(file).existsSync(), isTrue);
+        if (action == 'new draft') {
+          expect(_body(tester).editable, isTrue);
+          expect(_body(tester).initialContent, isNot(contains('Original')));
+        } else if (action == 'pop' ||
+            action == 'back' ||
+            action == 'failed stop' ||
+            action == 'failed write' ||
+            action == 'rejected handoff') {
+          await tester.pumpAndSettle();
+          expect(find.byType(MobileDiaryPage), findsNothing);
+        } else if (action == 'swap' || action == 'link') {
+          expect(_body(tester).initialContent, target.content);
+        } else {
+          expect(_body(tester).editable, isFalse);
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets('exit waits for IME edits and a failed write can be retried', (
     tester,
   ) async {
+    MoodiaryKVs.showWordCount.set(false);
+    MoodiaryKVs.showWritingTime.set(false);
     final diary = _diary('existing', 'Original');
     final repo = _TrackingRepository(diary);
     addTearDown(repo.events.close);
@@ -583,6 +874,8 @@ void main() {
     expect(await registry.flushPendingEdits(), isFalse);
     expect(repo.writes, isEmpty);
 
+    await tester.pump();
+    expect(find.widgetWithText(MAppBar, l10n.diary.unsaved), findsOneWidget);
     repo.failWrites = false;
     final gate = repo.writeGate = Completer<void>();
     bool? result;
@@ -695,11 +988,13 @@ void main() {
   for (final edit in [false, true]) {
     testWidgets(
       edit
-          ? 'linked diary outline opens while editing at 360 wide'
+          ? 'linked diary outline opens while editing at 320 wide with large text'
           : 'system back closes the outline before leaving a linked diary',
       (tester) async {
         if (edit) {
-          await tester.binding.setSurfaceSize(const Size(360, 800));
+          await tester.binding.setSurfaceSize(const Size(320, 800));
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           addTearDown(() => tester.binding.setSurfaceSize(null));
         }
         final source = _diary('source', 'Source body');
@@ -854,7 +1149,7 @@ void main() {
   });
 
   testWidgets(
-    'new diary mounts EditorBody, registry guard, and opaque word count on frame 1 without link or tag SQL',
+    'new diary mounts EditorBody, registry guard, and app bar stats on frame 1 without link or tag SQL',
     (tester) async {
       final repo = _TrackingRepository();
       addTearDown(repo.events.close);
@@ -883,12 +1178,13 @@ void main() {
       expect(repo.backlinkCalls, 0);
       expect(tagsByIdReads, 0);
 
-      final countText = find.text(l10n.diary.wordCount(count: 0));
-      expect(countText, findsOneWidget);
-      final opacity = tester.widget<Opacity>(
-        find.ancestor(of: countText, matching: find.byType(Opacity)).first,
+      expect(
+        find.descendant(
+          of: find.byType(MAppBar),
+          matching: find.text('${l10n.diary.wordCount(count: 0)} · 0:00'),
+        ),
+        findsOneWidget,
       );
-      expect(opacity.opacity, 1.0);
 
       await tester.tap(find.bySemanticsLabel(l10n.common.save));
       await tester.pump();
@@ -940,7 +1236,7 @@ void main() {
       final body1 = tester.widget<EditorBody>(find.byType(EditorBody));
       final meta = jsonDecode(body1.metaJson!) as Map<String, dynamic>;
       expect(meta['tags'], ['Trip', 'Keep']);
-      expect(body1.statusBar, isNull);
+      expect(body1.editable, isFalse);
       expect(repo.forwardCalls, 1);
       expect(repo.backlinkCalls, 1);
 
@@ -963,7 +1259,7 @@ void main() {
       await tester.tap(find.byTooltip(l10n.diary.edit));
       await tester.pump();
       expect(
-        find.text(
+        find.textContaining(
           l10n.diary.wordCount(
             count: TiptapContent.countCharacters(diary.contentText),
           ),

@@ -15,6 +15,7 @@ import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../application/photo_imports.dart';
 import '../../data/markdown_media.dart';
 import '../../editor/editor_widget.dart';
 import '../../toolbar/editor_toolbar_host.dart';
@@ -60,7 +61,6 @@ class MoodiaryEditorView extends ConsumerStatefulWidget {
   final VoidCallback? onClearPosition;
   final VoidCallback? onOpenGraph;
 
-  final Widget? statusBar;
   final bool showBottomToolbar;
   final bool compactHeader;
 
@@ -96,7 +96,6 @@ class MoodiaryEditorView extends ConsumerStatefulWidget {
     this.onManagePlaces,
     this.onClearPosition,
     this.onOpenGraph,
-    this.statusBar,
     this.showBottomToolbar = true,
     this.compactHeader = false,
   });
@@ -116,12 +115,18 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
 
   @override
   void dispose() {
+    if (widget.controller == null) {
+      _controller.recording.dispose();
+      _controller.photos.dispose();
+    }
     if (_controller.insertFile == _insertFile) _controller.insertFile = null;
     super.dispose();
   }
 
   Future<bool> _insertFile(InsertItem kind, String path) async {
-    if (!mounted || !widget.editable) return false;
+    if (!mounted || !widget.editable) {
+      return false;
+    }
     final file = XFile(path);
     return switch (kind) {
       .video => _pickVideo(file),
@@ -131,8 +136,63 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
     };
   }
 
+  void _enqueue(List<PhotoAsset> assets, [PhotoInsertion? target]) {
+    final anchor = target ?? _controller.photoInsertion();
+    if (anchor == null) return;
+    final library = ref.read(photoLibraryProvider)!;
+    final decoder = ref.read(heifDecoderProvider);
+    _controller.photos.add(library, assets, anchor, (asset, file) async {
+      final picked = XFile(file.path, mimeType: file.mime, name: file.name);
+      if (!asset.isVideo) {
+        return MediaManager.saveImage(picked, decoder: decoder);
+      }
+      final videos = await MediaManager.saveVideo(videoFileList: [picked]);
+      return videos[file.path];
+    });
+  }
+
+  Future<void> _captureOrVideo(
+    InsertItem item,
+    MobilePhotoCamera camera,
+  ) async {
+    final target = _controller.photoInsertion();
+    if (target == null) return;
+    var queued = false;
+    try {
+      final assets = await _controller.withInputSuspended(() async {
+        if (!mounted) return <PhotoAsset>[];
+        if (item == .video) {
+          return MobilePhotoPickerPage.pick(
+            context,
+            kind: .video,
+            camera: camera,
+          );
+        }
+        return <PhotoAsset>[?await camera.capture(video: false)];
+      });
+      if (mounted && widget.editable && assets.isNotEmpty) {
+        _enqueue(assets, target);
+        queued = true;
+        _controller.panel.showKeyboard();
+        await _controller.focus();
+      }
+    } finally {
+      if (!queued) target.dispose();
+    }
+  }
+
   Future<void> _onInsertMedia(InsertItem item) async {
     try {
+      if (widget.showBottomToolbar && (item == .camera || item == .video)) {
+        await _controller.recording.pause(.capture);
+        if (!mounted || !widget.editable) return;
+        final picker = ref.read(filePickerProvider);
+        if (picker is MobilePhotoCamera &&
+            ref.read(photoLibraryProvider) != null) {
+          await _captureOrVideo(item, picker as MobilePhotoCamera);
+          return;
+        }
+      }
       await _controller.withInputSuspended(() => _insertMedia(item));
     } catch (e, s) {
       logger.e('insert ${item.name} failed', error: e, stackTrace: s);
@@ -307,7 +367,11 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
       context,
       builder: (_) => const RecordSheet(),
     );
-    if (result == null || !valid()) return;
+    if (result == null) return;
+    if (!valid()) {
+      await AppFiles.deleteFile(AppFiles.getRealPath('audio', result.fileName));
+      return;
+    }
     await _controller.exec(.insertAudio, {
       'name': result.fileName,
       'displayName': result.name,
@@ -359,12 +423,17 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
 
   @override
   Widget build(BuildContext context) {
+    final picker = ref.watch(filePickerProvider);
     return EditorToolbarHost(
-      canTakePhoto: ref.watch(filePickerProvider).canTakePhoto,
+      library: widget.showBottomToolbar
+          ? ref.watch(photoLibraryProvider)
+          : null,
+      onInsertPhotos: _enqueue,
+      camera: picker is MobilePhotoCamera ? picker as MobilePhotoCamera : null,
+      canTakePhoto: picker.canTakePhoto,
       controller: _controller,
       editable: widget.editable,
       onInsertMedia: _onInsertMedia,
-      statusBar: widget.statusBar,
       showBottomToolbar: widget.showBottomToolbar,
       child: _buildEditor(),
     );

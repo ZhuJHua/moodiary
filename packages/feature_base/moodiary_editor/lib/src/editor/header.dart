@@ -299,8 +299,8 @@ class _DiaryHeader extends StatelessWidget {
             FontWeight.w400,
           )
         : 0.0;
-    Widget time() => Row(
-      mainAxisSize: MainAxisSize.min,
+    Widget time() => Wrap(
+      crossAxisAlignment: .center,
       children: [
         button(timeText, config.onPickTime),
         if (readOnly)

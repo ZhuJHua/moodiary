@@ -1,9 +1,12 @@
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
-import 'editor_command.dart';
+import '../editor/editor_widget.dart';
 import 'editor_state.dart';
+import 'mobile_panel.dart';
+import 'mobile_toolbar_button.dart';
 import 'panel_parts.dart';
+import 'toolbar_tools.dart';
 
 class MobileFormatPanel extends StatelessWidget {
   final EditorState state;
@@ -13,270 +16,105 @@ class MobileFormatPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final large = MobilePanel.largeText(context);
     final t = context.l10n.editor.toolbar;
-    final typo = context.theme.typography;
-    Widget heading(int level, double size) => MSegment(
-      selected: state.block.headingLevel == level,
-      onTap: () => exec(.setHeading, {'level': level}),
-      semanticLabel: 'H$level',
-      child: MSegmentText(
-        'H$level',
-        style: typo.titleMedium.emphasized.text.copyWith(fontSize: size),
+    final typography = context.theme.typography;
+    Widget heading(int level, MuiTextRole role) {
+      final label = level == 0 ? t.paragraph : 'H$level';
+      return MobileToolbarButton(
+        label: label,
+        textRole: role.emphasized,
+        selected: level == 0
+            ? state.block == .paragraph
+            : state.block.headingLevel == level,
+        onTap: () => level == 0
+            ? exec(.setParagraph)
+            : exec(.setHeading, {'level': level}),
+        child: Padding(
+          padding: const .all(5),
+          child: FittedBox(fit: .scaleDown, child: Text(label)),
+        ),
+      );
+    }
+
+    Widget mark(ToolbarTool tool) => MobileToolbarButton(
+      label: tool.label(context),
+      selected: state.isToolActive(tool),
+      onTap: state.isToolEnabled(tool) ? () => exec(tool.command!) : null,
+      child: Center(
+        child: tool == .highlight
+            ? Column(
+                mainAxisSize: .min,
+                spacing: 2,
+                children: [
+                  Icon(tool.icon),
+                  Container(
+                    width: 20,
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: editorHighlightColor(
+                        context.theme.colors.brightness,
+                      ),
+                      borderRadius: .circular(1.5),
+                    ),
+                  ),
+                ],
+              )
+            : Icon(tool.icon),
       ),
     );
-    Widget mark(
-      EditorMark mark,
-      IconData icon,
-      String label,
-      EditorCommand c,
-    ) => MSegment(
-      selected: state.has(mark),
-      onTap: state.isMarkEnabled(mark) ? () => exec(c) : null,
-      semanticLabel: label,
-      child: Icon(icon, size: 20),
+    Widget block(ToolbarTool tool) => MobilePanelAction(
+      icon: tool.icon,
+      label: tool == .task ? t.taskList : tool.label(context),
+      selected: state.isToolActive(tool),
+      onTap: () => exec(tool.command!),
     );
-    Widget list(
-      EditorList list,
-      IconData icon,
-      String label,
-      EditorCommand c,
-    ) => MSegment(
-      selected: state.list == list,
-      onTap: () => exec(c),
-      semanticLabel: label,
-      child: _IconLabel(icon: icon, label: label, vertical: true),
+    final clear = MobilePanelAction(
+      icon: LucideIcons.removeFormatting,
+      label: t.clearFormat,
+      onTap: state.isToolEnabled(.clearFormat)
+          ? () => exec(.clearFormatting)
+          : null,
     );
-    return PanelScroll(
-      top: 16,
-      gap: 12,
-      children: [
-        MSegmentGroup(
-          height: 48,
-          children: [
-            MSegment(
-              selected: state.block == .paragraph,
-              onTap: () => exec(.setParagraph),
-              semanticLabel: t.paragraph,
-              child: MSegmentText(t.paragraph, style: typo.labelLarge.text),
-            ),
-            heading(1, 19),
-            heading(2, 17),
-            heading(3, 15),
-          ],
-        ),
-        SizedBox(
-          height: 52,
-          child: Row(
-            spacing: 10,
-            children: [
-              Expanded(
-                flex: 4,
-                child: MSegmentGroup(
-                  children: [
-                    mark(.bold, LucideIcons.bold, t.bold, .toggleBold),
-                    mark(.italic, LucideIcons.italic, t.italic, .toggleItalic),
-                    mark(
-                      .underline,
-                      LucideIcons.underline,
-                      t.underline,
-                      .toggleUnderline,
-                    ),
-                    mark(
-                      .strike,
-                      LucideIcons.strikethrough,
-                      t.strike,
-                      .toggleStrike,
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                flex: 2,
-                child: MSegmentGroup(
-                  children: [
-                    mark(
-                      .highlight,
-                      LucideIcons.highlighter,
-                      t.highlight,
-                      .toggleHighlight,
-                    ),
-                    mark(.code, LucideIcons.code, t.inlineCode, .toggleCode),
-                  ],
-                ),
-              ),
-            ],
+    return MobilePanel(
+      rows: [
+        MobilePanel.row(large ? 72 : 54, [
+          heading(0, typography.labelLarge),
+          heading(1, typography.titleLarge),
+          heading(2, typography.titlePage),
+          heading(3, typography.titleMedium),
+        ]),
+        MobilePanel.row(large ? 60 : 52, [
+          mark(.bold),
+          mark(.italic),
+          mark(.underline),
+          mark(.strike),
+          mark(.highlight),
+          mark(.inlineCode),
+        ]),
+        MobilePanel.row(large ? 84 : 62, [
+          block(.bulletList),
+          block(.orderedList),
+          block(.task),
+          if (!large) ...[block(.quote), block(.codeBlock), clear],
+        ]),
+        if (large)
+          MobilePanel.row(84, [block(.quote), block(.codeBlock), clear]),
+        MobilePanel.row(large ? 84 : 50, [
+          MobilePanelAction(
+            icon: LucideIcons.listIndentDecrease,
+            label: t.outdent,
+            horizontal: !large,
+            onTap: state.canOutdent ? () => exec(.outdent) : null,
           ),
-        ),
-        SizedBox(
-          height: 60,
-          child: Row(
-            spacing: 10,
-            children: [
-              Expanded(
-                flex: 3,
-                child: MSegmentGroup(
-                  children: [
-                    list(
-                      .bullet,
-                      LucideIcons.list,
-                      t.bulletList,
-                      .toggleBulletList,
-                    ),
-                    list(
-                      .ordered,
-                      LucideIcons.listOrdered,
-                      t.orderedList,
-                      .toggleOrderedList,
-                    ),
-                    list(
-                      .task,
-                      LucideIcons.listTodo,
-                      t.taskList,
-                      .toggleTaskList,
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                flex: 2,
-                child: MSegmentGroup(
-                  children: [
-                    MSegment(
-                      onTap: state.canOutdent ? () => exec(.outdent) : null,
-                      semanticLabel: t.outdent,
-                      child: _IconLabel(
-                        icon: LucideIcons.listIndentDecrease,
-                        label: t.outdent,
-                        vertical: true,
-                      ),
-                    ),
-                    MSegment(
-                      onTap: state.canIndent ? () => exec(.indent) : null,
-                      semanticLabel: t.indent,
-                      child: _IconLabel(
-                        icon: LucideIcons.listIndentIncrease,
-                        label: t.indent,
-                        vertical: true,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          MobilePanelAction(
+            icon: LucideIcons.listIndentIncrease,
+            label: t.indent,
+            horizontal: !large,
+            onTap: state.canIndent ? () => exec(.indent) : null,
           ),
-        ),
-        SizedBox(
-          height: 52,
-          child: Row(
-            spacing: 10,
-            children: [
-              Expanded(
-                flex: 2,
-                child: MSegmentGroup(
-                  children: [
-                    MSegment(
-                      selected: state.block == .blockquote,
-                      onTap: () => exec(.toggleBlockquote),
-                      semanticLabel: t.quote,
-                      child: _IconLabel(
-                        icon: LucideIcons.textQuote,
-                        label: t.quote,
-                      ),
-                    ),
-                    MSegment(
-                      selected: state.block == .codeBlock,
-                      onTap: () => exec(.toggleCodeBlock),
-                      semanticLabel: t.codeBlock,
-                      child: _IconLabel(
-                        icon: LucideIcons.squareCode,
-                        label: t.codeBlock,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: _PanelButton(
-                  onTap: state.isToolEnabled(.clearFormat)
-                      ? () => exec(.clearFormatting)
-                      : null,
-                  child: _IconLabel(
-                    icon: LucideIcons.removeFormatting,
-                    label: t.clearFormat,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        ]),
       ],
     );
-  }
-}
-
-class _PanelButton extends StatelessWidget {
-  final VoidCallback? onTap;
-  final Widget child;
-
-  const _PanelButton({required this.onTap, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.theme;
-    final colors = theme.colors;
-    final foreground = onTap == null ? theme.disabledForeground : colors.text;
-    final radius = BorderRadius.circular(theme.radii.md);
-    return MInkWell(
-      onTap: onTap,
-      enabled: onTap != null,
-      borderRadius: radius,
-      child: Container(
-        alignment: .center,
-        decoration: MuiShape.decoration(
-          color: colors.fill,
-          borderRadius: radius,
-        ),
-        child: IconTheme.merge(
-          data: IconThemeData(color: foreground),
-          child: child,
-        ),
-      ),
-    );
-  }
-}
-
-class _IconLabel extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool vertical;
-
-  const _IconLabel({
-    required this.icon,
-    required this.label,
-    this.vertical = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final typo = context.theme.typography;
-    final text = MSegmentText(
-      label,
-      style: vertical ? typo.labelSmall.text : typo.labelLarge.text,
-    );
-    return vertical
-        ? Column(
-            mainAxisAlignment: .center,
-            spacing: 3,
-            children: [Icon(icon, size: 20), text],
-          )
-        : Row(
-            mainAxisAlignment: .center,
-            mainAxisSize: .min,
-            spacing: 6,
-            children: [
-              Icon(icon, size: 18),
-              Flexible(child: text),
-            ],
-          );
   }
 }

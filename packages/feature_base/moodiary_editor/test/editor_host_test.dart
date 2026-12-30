@@ -9,6 +9,8 @@ import 'package:moodiary_editor/moodiary_editor.dart';
 import 'package:moodiary_editor/src/toolbar/editor_toolbar_host.dart';
 import 'package:moodiary_editor/src/toolbar/floating_bars.dart';
 import 'package:moodiary_editor/src/toolbar/mobile_editor_toolbar.dart';
+import 'package:moodiary_editor/src/toolbar/mobile_toolbar_button.dart';
+import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -83,6 +85,74 @@ void main() {
         .controller;
     return (controller, editor);
   }
+
+  const photo = PhotoAsset(
+    id: 'asset',
+    isVideo: false,
+    width: 1200,
+    height: 600,
+    createdMs: 0,
+    modifiedMs: 0,
+    durationMs: 0,
+    isFavourite: false,
+  );
+  testWidgets('photo insertion follows edits without moving a newer caret', (
+    tester,
+  ) async {
+    final (controller, editor) = await mountEditor(tester);
+    editor.setSelection(const ft.TextSelection(3));
+    final target = controller.photoInsertion()!;
+    editor.setSelection(const ft.TextSelection(1));
+    editor.exec('insertText', {'text': 'X'});
+    expect(editor.state.doc.childCount, 1);
+    target.insert(photo, 'image-a.jpg');
+    target.insert(photo, 'image-b.jpg');
+    target.dispose();
+    final doc = editor.state.doc;
+    expect(doc.childCount, 4);
+    expect(doc.child(0).textContent, 'Xab');
+    expect(doc.child(1).attrs['src'], 'image-a.jpg');
+    expect(doc.child(2).attrs['src'], 'image-b.jpg');
+    expect(doc.child(3).textContent, 'cd');
+    expect(editor.state.selection.head, 2);
+    await controller.flush();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('two batches at one paragraph caret keep submission order', (
+    tester,
+  ) async {
+    final (controller, editor) = await mountEditor(tester);
+    editor.setSelection(const ft.TextSelection(3));
+    final first = controller.photoInsertion()!;
+    final second = controller.photoInsertion()!;
+    first.insert(photo, 'image-a.jpg');
+    first.dispose();
+    second.insert(photo, 'image-b.jpg');
+    second.dispose();
+    final doc = editor.state.doc;
+    expect(doc.child(0).textContent, 'ab');
+    expect(doc.child(1).attrs['src'], 'image-a.jpg');
+    expect(doc.child(2).attrs['src'], 'image-b.jpg');
+    expect(doc.child(3).textContent, 'cd');
+    await controller.flush();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('deleting the photo anchor falls back to the new caret', (
+    tester,
+  ) async {
+    final (controller, editor) = await mountEditor(tester);
+    editor.setSelection(const ft.TextSelection(3));
+    final target = controller.photoInsertion()!;
+    editor.apply(
+      editor.state.tr.replace(2, 4).setSelection(const ft.TextSelection(1)),
+    );
+    target.insert(photo, 'image-a.jpg');
+    target.dispose();
+    expect(editor.state.doc.child(0).type, 'image');
+    expect(editor.state.doc.child(1).textContent, 'ad');
+    await controller.flush();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   group('selection and storedMarks lifecycle', () {
     testWidgets(
@@ -348,7 +418,9 @@ void main() {
         controller.panel.showPanel(.format);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        final segments = tester.widgetList<MSegment>(find.byType(MSegment));
+        final segments = tester.widgetList<MobileToolbarButton>(
+          find.byType(MobileToolbarButton),
+        );
         for (final tool in [
           ToolbarTool.bold,
           ToolbarTool.italic,
@@ -358,7 +430,7 @@ void main() {
           ToolbarTool.inlineCode,
         ]) {
           final segment = segments.singleWhere(
-            (s) => s.semanticLabel == tool.label(context),
+            (s) => s.surface == .block && s.label == tool.label(context),
           );
           expect(
             segment.onTap != null,

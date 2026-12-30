@@ -3486,6 +3486,7 @@ class Translations$editor$zh {
 	/// zh: '开始使用'
 	String get migrationEnter => '开始使用';
 
+	late final Translations$editor$recording$zh recording = Translations$editor$recording$zh.internal(_root);
 	late final Translations$editor$toolbar$zh toolbar = Translations$editor$toolbar$zh.internal(_root);
 	late final Translations$editor$content$zh content = Translations$editor$content$zh.internal(_root);
 	late final Translations$editor$meta$zh meta = Translations$editor$meta$zh.internal(_root);
@@ -4658,23 +4659,17 @@ class Translations$picker$zh {
 	/// zh: '最近'
 	String get recentAlbum => '最近';
 
+	/// zh: '个人收藏'
+	String get favouritesAlbum => '个人收藏';
+
 	/// zh: '完成'
 	String get done => '完成';
 
-	/// zh: '完成 {count}/{max}'
-	String doneCount({required Object count, required Object max}) => '完成 ${count}/${max}';
-
-	/// zh: '你只允许应用访问部分照片和视频'
-	String get limitedTip => '你只允许应用访问部分照片和视频';
+	/// zh: '可访问 {count} 项'
+	String limitedTip({required Object count}) => '可访问 ${count} 项';
 
 	/// zh: '管理'
 	String get limitedManage => '管理';
-
-	/// zh: '暂无可访问的照片，请点「管理」选择允许访问的照片'
-	String get limitedEmptyImages => '暂无可访问的照片，请点「管理」选择允许访问的照片';
-
-	/// zh: '暂无可访问的视频，请点「管理」选择允许访问的视频'
-	String get limitedEmptyVideos => '暂无可访问的视频，请点「管理」选择允许访问的视频';
 
 	/// zh: '请前往设置中开启相册权限'
 	String get permissionDenied => '请前往设置中开启相册权限';
@@ -4698,6 +4693,84 @@ class Translations$picker$zh {
 	String imagesSkipped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
 		other: '已达到选择上限，跳过了 ${count} 张图片。',
 	);
+
+	/// zh: '相机'
+	String get cameraAlbum => '相机';
+
+	/// zh: '屏幕截图'
+	String get screenshotsAlbum => '屏幕截图';
+
+	/// zh: '自拍'
+	String get selfiesAlbum => '自拍';
+
+	/// zh: '允许访问'
+	String get allow => '允许访问';
+
+	/// zh: '允许访问以查看最近照片'
+	String get accessHint => '允许访问以查看最近照片';
+
+	/// zh: '暂无照片或视频'
+	String get empty => '暂无照片或视频';
+
+	/// zh: '最多选择 {count} 项'
+	String limit({required Object count}) => '最多选择 ${count} 项';
+
+	/// zh: '展开相册'
+	String get expand => '展开相册';
+
+	/// zh: '收起相册'
+	String get collapse => '收起相册';
+
+	/// zh: '预览'
+	String get preview => '预览';
+
+	/// zh: '照片'
+	String get photo => '照片';
+
+	/// zh: '已选，第 {count} 项'
+	String order({required Object count}) => '已选，第 ${count} 项';
+
+	/// zh: '已选 {count} 项'
+	String selected({required Object count}) => '已选 ${count} 项';
+
+	/// zh: '插入'
+	String get insert => '插入';
+
+	/// zh: '移除'
+	String get remove => '移除';
+
+	/// zh: '请联网从 iCloud 下载'
+	String get offline => '请联网从 iCloud 下载';
+
+	/// zh: '存储空间不足'
+	String get noSpace => '存储空间不足';
+
+	/// zh: '文件已不可用'
+	String get notFound => '文件已不可用';
+
+	/// zh: '无法导入媒体'
+	String get failed => '无法导入媒体';
+
+	/// zh: '有 {count} 项未添加'
+	String notAdded({required Object count}) => '有 ${count} 项未添加';
+
+	/// zh: '正在导入…'
+	String get importing => '正在导入…';
+
+	/// zh: '从 iCloud 下载'
+	String get cloud => '从 iCloud 下载';
+
+	/// zh: '没有相册权限'
+	String get noAccess => '没有相册权限';
+
+	/// zh: '用系统相册选取，无需开放相册权限。'
+	String get systemHint => '用系统相册选取，无需开放相册权限。';
+
+	/// zh: '用系统相册选'
+	String get systemPicker => '用系统相册选';
+
+	/// zh: '去设置开启'
+	String get openSettings => '去设置开启';
 }
 
 // Path: reminder
@@ -6438,6 +6511,66 @@ class Translations$ui$zh {
 	String videoPlayerSpeedBoost({required String speed}) => '${speed}× 倍速播放中';
 }
 
+// Path: editor.recording
+class Translations$editor$recording$zh {
+	Translations$editor$recording$zh.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh: '录音中'
+	String get active => '录音中';
+
+	/// zh: '已暂停'
+	String get paused => '已暂停';
+
+	/// zh: '录音被中断'
+	String get interrupted => '录音被中断';
+
+	/// zh: '切到后台，已暂停'
+	String get background => '切到后台，已暂停';
+
+	/// zh: '拍摄时已暂停'
+	String get capture => '拍摄时已暂停';
+
+	/// zh: '录音已停止'
+	String get stopped => '录音已停止';
+
+	/// zh: '正在启动…'
+	String get starting => '正在启动…';
+
+	/// zh: '正在完成…'
+	String get finishing => '正在完成…';
+
+	/// zh: '继续'
+	String get resume => '继续';
+
+	/// zh: '丢弃'
+	String get discard => '丢弃';
+
+	/// zh: '已丢弃录音'
+	String get discarded => '已丢弃录音';
+
+	/// zh: '点一下回去'
+	String get returnHint => '点一下回去';
+
+	/// zh: '录音 {time}'
+	String name({required Object time}) => '录音 ${time}';
+
+	/// zh: '没有麦克风权限'
+	String get denied => '没有麦克风权限';
+
+	/// zh: '开启后就能在这里录音，录好直接放进日记。'
+	String get help => '开启后就能在这里录音，录好直接放进日记。';
+
+	/// zh: '去设置开启'
+	String get settings => '去设置开启';
+
+	/// zh: '录音失败'
+	String get failed => '录音失败';
+}
+
 // Path: editor.toolbar
 class Translations$editor$toolbar$zh {
 	Translations$editor$toolbar$zh.internal(this._root);
@@ -6532,6 +6665,9 @@ class Translations$editor$toolbar$zh {
 
 	/// zh: '录音'
 	String get record => '录音';
+
+	/// zh: '点一下开始'
+	String get recordHint => '点一下开始';
 
 	/// zh: '音频'
 	String get audio => '音频';

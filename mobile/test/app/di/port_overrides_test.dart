@@ -48,6 +48,7 @@ void main() {
     );
     expect(container.read(filePickerProvider), isA<MobileFilePicker>());
     expect(container.read(filePickerProvider).canTakePhoto, true);
+    expect(container.read(photoLibraryProvider), isA<NativePhotoLibrary>());
     expect(container.read(heifDecoderProvider), isA<PlatformHeifDecoder>());
     expect(
       container.read(videoPlayerPortFactoryProvider),

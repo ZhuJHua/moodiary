@@ -87,7 +87,25 @@ MuiColors resolveColorScheme(
     );
   }
 
+  final solidSelection = highContrast || monochrome;
+  Color neutral(int light, int darkStep) => gray.solid[dark ? darkStep : light];
+  Color selection(int offset) => accentPalette.solid[(dark ? 5 : 3) + offset];
+
   return MuiColors(
+    blocks: MuiBlockColors(
+      canvas: gray.solid[2],
+      group: neutral(2, 5),
+      fill: dark ? gray.solid[4] : MColors.white,
+      fillHover: neutral(1, 5),
+      fillPressed: neutral(3, 6),
+      soft: selection(0),
+      onSoft: accentPalette.solid[11],
+      selected: solidSelection ? accentSolid : selection(0),
+      selectedHover: solidSelection ? accentHover : selection(1),
+      selectedPressed: solidSelection ? accentPressed : selection(2),
+      onSelected: solidSelection ? onAccent : accentPalette.solid[11],
+      border: highContrast ? gray.solid[10] : MColors.transparent,
+    ),
     brightness: brightness,
     background: background,
     fillSubtle: gray.solid[1],

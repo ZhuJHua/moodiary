@@ -2,8 +2,8 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
 import 'editor_state.dart';
+import 'mobile_toolbar_button.dart';
 import 'panel_parts.dart';
-import 'toolbar_button.dart';
 
 enum ToolbarPopover { width, divider, table }
 
@@ -35,11 +35,12 @@ ToolbarContext buildToolbarContext(
     String tooltip,
     VoidCallback? onTap, {
     bool pressed = false,
-  }) => ToolbarIconButton(
+  }) => MobileToolIcon(
     key: ValueKey(tooltip),
     icon: icon,
-    tooltip: tooltip,
-    tone: pressed ? .on : .plain,
+    label: tooltip,
+    selected: pressed,
+    minWidth: 36,
     onTap: onTap,
   );
   Widget width() => button(
@@ -79,11 +80,17 @@ ToolbarContext buildToolbarContext(
       ...moveAndDelete,
     ],
     .horizontalRule => [
-      ToolbarLabelButton(
-        icon: LucideIcons.chevronDown,
+      MobileToolbarButton(
         label: t.style,
-        pressed: popover == .divider,
+        surface: .group,
+        textRole: context.theme.typography.labelLarge,
+        selected: popover == .divider,
         onTap: () => onTogglePopover(.divider),
+        child: _ChipContent(
+          icon: LucideIcons.chevronDown,
+          label: t.style,
+          trailing: true,
+        ),
       ),
       ...moveAndDelete,
     ],
@@ -151,4 +158,63 @@ ToolbarContext buildToolbarContext(
     );
   }
   return none;
+}
+
+class ToolbarNameChip extends StatelessWidget {
+  final IconData icon;
+  final String? name;
+  final String placeholder;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const ToolbarNameChip({
+    super.key,
+    required this.icon,
+    required this.name,
+    required this.placeholder,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = name?.trim() ?? '';
+    final label = trimmed.isEmpty ? placeholder : trimmed;
+    return MobileToolbarButton(
+      label: label,
+      tooltip: tooltip,
+      surface: .group,
+      textRole: context.theme.typography.labelLarge,
+      onTap: onTap,
+      child: _ChipContent(icon: icon, label: label),
+    );
+  }
+}
+
+class _ChipContent extends StatelessWidget {
+  const _ChipContent({
+    required this.icon,
+    required this.label,
+    this.trailing = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool trailing;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 40,
+    constraints: const BoxConstraints(maxWidth: 160),
+    padding: const .symmetric(horizontal: 12),
+    child: Row(
+      mainAxisSize: .min,
+      spacing: 6,
+      children: [
+        if (!trailing) Icon(icon, size: 16),
+        Flexible(child: Text(label, maxLines: 1, overflow: .ellipsis)),
+        if (trailing) Icon(icon, size: 16),
+      ],
+    ),
+  );
 }
