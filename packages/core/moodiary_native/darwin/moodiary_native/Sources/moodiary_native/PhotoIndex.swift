@@ -1,0 +1,114 @@
+#if os(iOS)
+import Photos
+
+// PHFetchResult faults in batches. Keep the current queries across page boundaries.
+actor PhotoIndex {
+  private struct Query: Hashable {
+    let album: String?
+    let kind: PhotoKind
+  }
+
+  private var results: [Query: PHFetchResult<PHAsset>] = [:]
+  private let recent = NSCache<NSString, PHAsset>()
+
+  init() { recent.countLimit = 512 }
+
+  func invalidate() {
+    results.removeAll()
+    recent.removeAllObjects()
+  }
+
+  private func fetch(_ query: Query, collection: PHAssetCollection? = nil) throws -> PHFetchResult<PHAsset> {
+    if let cached = results[query] { return cached }
+    let options = PHFetchOptions()
+    let types: [PHAssetMediaType]
+    switch query.kind {
+    case .all: types = [.image, .video]
+    case .image: types = [.image]
+    case .video: types = [.video]
+    }
+    options.predicate = NSPredicate(format: "mediaType IN %@", types.map(\.rawValue))
+    options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+    let result: PHFetchResult<PHAsset>
+    if let id = query.album {
+      guard let group = collection ?? PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject
+      else { throw photoError("notFound") }
+      result = PHAsset.fetchAssets(in: group, options: options)
+    } else {
+      result = PHAsset.fetchAssets(with: options)
+    }
+    if collection != nil { return result }
+    results[query] = result
+    return result
+  }
+
+  func albums(_ kind: PhotoKind) async throws -> [PhotoAlbum] {
+    var albums: [PhotoAlbum] = []
+    let groups = [
+      PHAssetCollection.fetchAssetCollections(with: .smartAlbum, subtype: .any, options: nil),
+      PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil),
+    ]
+    for group in groups {
+      for index in 0..<group.count {
+        await Task.yield()
+        let album = group.object(at: index)
+        let type: PhotoAlbumType
+        switch album.assetCollectionSubtype {
+        case .smartAlbumAllHidden: continue
+        case .smartAlbumVideos where kind != .all: continue
+        case .smartAlbumUserLibrary: type = .recents
+        case .smartAlbumFavorites: type = .favourites
+        case .smartAlbumScreenshots: type = .screenshots
+        case .smartAlbumVideos: type = .videos
+        case .smartAlbumSelfPortraits: type = .selfies
+        default: type = .other
+        }
+        let id = album.localIdentifier
+        let assets = try fetch(Query(album: id, kind: kind), collection: album)
+        guard let newest = assets.firstObject else { continue }
+        let value = PhotoAlbum(id: id, name: album.localizedTitle ?? "", count: Int64(assets.count),
+          newestId: newest.localIdentifier, type: type)
+        albums.insert(value, at: type == .recents ? 0 : albums.count)
+      }
+    }
+    return albums
+  }
+
+  func page(_ album: String?, _ kind: PhotoKind, _ offset: Int64, _ limit: Int64) throws -> [PhotoAsset] {
+    let assets = try fetch(Query(album: album, kind: kind))
+    guard offset < assets.count else { return [] }
+    let start = Int(offset)
+    let range = start..<(start + min(Int(limit), assets.count - start))
+    return assets.objects(at: IndexSet(integersIn: range)).map { asset in
+      recent.setObject(asset, forKey: asset.localIdentifier as NSString)
+      return describe(asset)
+    }
+  }
+
+  func asset(_ id: String) throws -> PHAsset {
+    if let cached = recent.object(forKey: id as NSString) { return cached }
+    guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject,
+      !asset.isHidden else { throw photoError("notFound") }
+    return asset
+  }
+
+  private func describe(_ asset: PHAsset) -> PhotoAsset {
+    func ms(_ date: Date?) -> Int64 { Int64((date?.timeIntervalSince1970 ?? 0) * 1000) }
+    return PhotoAsset(id: asset.localIdentifier, isVideo: asset.mediaType == .video,
+      width: Int64(asset.pixelWidth), height: Int64(asset.pixelHeight), createdMs: ms(asset.creationDate),
+      modifiedMs: ms(asset.modificationDate), durationMs: Int64((asset.duration * 1000).rounded()))
+  }
+
+  func save(_ path: String, _ video: Bool) async throws -> PhotoAsset {
+    let url = URL(fileURLWithPath: path)
+    var id: String?
+    try await PHPhotoLibrary.shared().performChanges {
+      let creation = PHAssetCreationRequest.forAsset()
+      creation.addResource(with: video ? .video : .photo, fileURL: url, options: nil)
+      id = creation.placeholderForCreatedAsset?.localIdentifier
+    }
+    guard let id else { throw photoError("notFound") }
+    return try describe(asset(id))
+  }
+}
+#endif

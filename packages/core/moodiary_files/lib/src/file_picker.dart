@@ -5,13 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'file_extensions.dart';
 
 abstract class IFilePicker {
-  bool get canTakePhoto;
-
   Future<List<XFile>> pickImages(BuildContext context, {int maxAssets = 9});
-
-  Future<XFile?> pickVideo(BuildContext context);
-
-  Future<XFile?> takePhoto();
 
   Future<XFile?> pickAudio();
 
@@ -51,9 +45,6 @@ class NativeFilePicker extends NativeFileDialogs {
 
   final ValueChanged<int> onImagesSkipped;
 
-  @override
-  bool get canTakePhoto => false;
-
   @protected
   Future<List<XFile>> selectImages() =>
       pickFiles(allowedExtensions: FileExtensions.images);
@@ -73,16 +64,4 @@ class NativeFilePicker extends NativeFileDialogs {
     onImagesSkipped(result.length - maxAssets);
     return result.sublist(0, maxAssets);
   }
-
-  @override
-  Future<XFile?> pickVideo(BuildContext context) async {
-    final file = await pickFile(allowedExtensions: FileExtensions.videos);
-    if (file == null || !FileExtensions.isVideo(file.name)) {
-      return null;
-    }
-    return file;
-  }
-
-  @override
-  Future<XFile?> takePhoto() async => null;
 }

@@ -81,6 +81,8 @@ class _MediaPlayback extends ChangeNotifier {
 
   Future<void> resumeAt(Duration position) async {
     if (disposed || video == null) return;
+    await host._configuration.controller?.pauseRecording(.interruption);
+    if (disposed) return;
     _retained = true;
     await video!.seekTo(position);
     if (!disposed) await video!.play();
@@ -260,6 +262,8 @@ extension _HostMedia on MoodiaryEditorHost {
 
   Future<void> _openMediaFullscreen(_MediaPlayback entry) async {
     if (entry.disposed || entry.video == null) return;
+    await _configuration.controller?.pauseRecording(.interruption);
+    if (entry.disposed) return;
     _fullscreenMedia = entry;
     entry.views++;
     try {

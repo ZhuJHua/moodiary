@@ -104,7 +104,16 @@ class _StyleChoice extends StatelessWidget {
                 data: IconThemeData(color: colors.textMuted),
                 child: _RulePreview(variant),
               ),
-              Text(label, style: theme.typography.labelSmall.textMuted),
+              Flexible(
+                child: FittedBox(
+                  alignment: .centerLeft,
+                  fit: .scaleDown,
+                  child: Text(
+                    label,
+                    style: theme.typography.labelSmall.textMuted,
+                  ),
+                ),
+              ),
             ],
           ),
         ),

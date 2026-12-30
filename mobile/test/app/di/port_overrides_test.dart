@@ -12,6 +12,7 @@ import 'package:moodiary_migration/moodiary_migration.dart';
 import 'package:moodiary_mobile/app/di/app_startup.dart';
 import 'package:moodiary_mobile/app/di/overrides.dart';
 import 'package:moodiary_mobile/app/media/video_ambient_port_impl.dart';
+import 'package:moodiary_mobile/app/picker/device_photo_camera.dart';
 import 'package:moodiary_mobile/app/picker/mobile_file_picker.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
@@ -21,6 +22,7 @@ import 'package:moodiary_sync/moodiary_sync.dart';
 class _LocalArchive extends Fake implements LocalArchive {}
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('mobile composition root binds all required ports', () {
     final root = Directory.systemTemp.createTempSync('mobile-ports-');
     addTearDown(() => root.delete(recursive: true));
@@ -47,7 +49,8 @@ void main() {
       isA<DeviceNotificationPermission>(),
     );
     expect(container.read(filePickerProvider), isA<MobileFilePicker>());
-    expect(container.read(filePickerProvider).canTakePhoto, true);
+    expect(container.read(photoCameraProvider), isA<DevicePhotoCamera>());
+    expect(container.read(photoLibraryProvider), isA<NativePhotoLibrary>());
     expect(container.read(heifDecoderProvider), isA<PlatformHeifDecoder>());
     expect(
       container.read(videoPlayerPortFactoryProvider),

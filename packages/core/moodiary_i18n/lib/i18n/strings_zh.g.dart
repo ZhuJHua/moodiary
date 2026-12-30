@@ -353,9 +353,6 @@ class Translations$app$zh {
 	/// zh: '去配置'
 	String get qweatherSetup => '去配置';
 
-	/// zh: '在此填入您自有的第三方服务凭证，启用 AI 助手、天气与地图等能力。所有凭证仅保存在本机。'
-	String get servicesIntro => '在此填入您自有的第三方服务凭证，启用 AI 助手、天气与地图等能力。所有凭证仅保存在本机。';
-
 	/// zh: 'AI 助手'
 	String get servicesAssistant => 'AI 助手';
 
@@ -698,9 +695,6 @@ class Translations$app$zh {
 	/// zh: '配置已复制'
 	String get mcpConfigCopied => '配置已复制';
 
-	/// zh: '复制哪个地址的配置'
-	String get mcpConfigPickTitle => '复制哪个地址的配置';
-
 	/// zh: '设置'
 	String get mcpGroupSettings => '设置';
 
@@ -958,12 +952,6 @@ class Translations$assistant$zh {
 
 	/// zh: '隐藏助手'
 	String get hideAssistant => '隐藏助手';
-
-	/// zh: '隐藏智能助手？'
-	String get hideAssistantTitle => '隐藏智能助手？';
-
-	/// zh: '可在 设置 › 智能助手 中重新开启'
-	String get hideAssistantMessage => '可在 设置 › 智能助手 中重新开启';
 
 	/// zh: '已隐藏智能助手'
 	String get assistantHidden => '已隐藏智能助手';
@@ -2961,9 +2949,6 @@ class Translations$diary$zh {
 	/// zh: '重建'
 	String get searchReindex => '重建';
 
-	/// zh: '自动保存'
-	String get autoSaved => '自动保存';
-
 	/// zh: '回到今天'
 	String get calendarBackToToday => '回到今天';
 
@@ -3486,6 +3471,7 @@ class Translations$editor$zh {
 	/// zh: '开始使用'
 	String get migrationEnter => '开始使用';
 
+	late final Translations$editor$recording$zh recording = Translations$editor$recording$zh.internal(_root);
 	late final Translations$editor$toolbar$zh toolbar = Translations$editor$toolbar$zh.internal(_root);
 	late final Translations$editor$content$zh content = Translations$editor$content$zh.internal(_root);
 	late final Translations$editor$meta$zh meta = Translations$editor$meta$zh.internal(_root);
@@ -4658,11 +4644,11 @@ class Translations$picker$zh {
 	/// zh: '最近'
 	String get recentAlbum => '最近';
 
+	/// zh: '个人收藏'
+	String get favouritesAlbum => '个人收藏';
+
 	/// zh: '完成'
 	String get done => '完成';
-
-	/// zh: '完成 {count}/{max}'
-	String doneCount({required Object count, required Object max}) => '完成 ${count}/${max}';
 
 	/// zh: '你只允许应用访问部分照片和视频'
 	String get limitedTip => '你只允许应用访问部分照片和视频';
@@ -4670,14 +4656,11 @@ class Translations$picker$zh {
 	/// zh: '管理'
 	String get limitedManage => '管理';
 
-	/// zh: '暂无可访问的照片，请点「管理」选择允许访问的照片'
-	String get limitedEmptyImages => '暂无可访问的照片，请点「管理」选择允许访问的照片';
-
-	/// zh: '暂无可访问的视频，请点「管理」选择允许访问的视频'
-	String get limitedEmptyVideos => '暂无可访问的视频，请点「管理」选择允许访问的视频';
-
 	/// zh: '请前往设置中开启相册权限'
 	String get permissionDenied => '请前往设置中开启相册权限';
+
+	/// zh: '请前往设置中开启相机权限'
+	String get cameraDenied => '请前往设置中开启相机权限';
 
 	/// zh: '选择'
 	String get a11ySelect => '选择';
@@ -4698,6 +4681,81 @@ class Translations$picker$zh {
 	String imagesSkipped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
 		other: '已达到选择上限，跳过了 ${count} 张图片。',
 	);
+
+	/// zh: '相机'
+	String get cameraAlbum => '相机';
+
+	/// zh: '屏幕截图'
+	String get screenshotsAlbum => '屏幕截图';
+
+	/// zh: '自拍'
+	String get selfiesAlbum => '自拍';
+
+	/// zh: '允许访问'
+	String get allow => '允许访问';
+
+	/// zh: '允许访问以查看最近照片'
+	String get accessHint => '允许访问以查看最近照片';
+
+	/// zh: '暂无照片或视频'
+	String get empty => '暂无照片或视频';
+
+	/// zh: '最多选择 {count} 项'
+	String limit({required Object count}) => '最多选择 ${count} 项';
+
+	/// zh: '展开相册'
+	String get expand => '展开相册';
+
+	/// zh: '收起相册'
+	String get collapse => '收起相册';
+
+	/// zh: '预览'
+	String get preview => '预览';
+
+	/// zh: '照片'
+	String get photo => '照片';
+
+	/// zh: '已选，第 {count} 项'
+	String order({required Object count}) => '已选，第 ${count} 项';
+
+	/// zh: '已选 {count}'
+	String picked({required Object count}) => '已选 ${count}';
+
+	/// zh: '已选 {count} 项'
+	String selected({required Object count}) => '已选 ${count} 项';
+
+	/// zh: '插入'
+	String get insert => '插入';
+
+	/// zh: '移除'
+	String get remove => '移除';
+
+	/// zh: '请联网从 iCloud 下载'
+	String get offline => '请联网从 iCloud 下载';
+
+	/// zh: '存储空间不足'
+	String get noSpace => '存储空间不足';
+
+	/// zh: '文件已不可用'
+	String get notFound => '文件已不可用';
+
+	/// zh: '无法导入媒体'
+	String get failed => '无法导入媒体';
+
+	/// zh: '有 {count} 项未添加'
+	String notAdded({required Object count}) => '有 ${count} 项未添加';
+
+	/// zh: '正在导入…'
+	String get importing => '正在导入…';
+
+	/// zh: '从 iCloud 下载'
+	String get cloud => '从 iCloud 下载';
+
+	/// zh: '没有相册权限'
+	String get noAccess => '没有相册权限';
+
+	/// zh: '去设置开启'
+	String get openSettings => '去设置开启';
 }
 
 // Path: reminder
@@ -4872,9 +4930,6 @@ class Translations$share$zh {
 
 	/// zh: '分享这篇日记'
 	String get sheetTitle => '分享这篇日记';
-
-	/// zh: '导出为图片或文档，范围只有这一篇'
-	String get sheetSubtitle => '导出为图片或文档，范围只有这一篇';
 
 	/// zh: '长图 · 可存相册'
 	String get optionImageSubtitle => '长图 · 可存相册';
@@ -5392,9 +5447,6 @@ class Translations$sync$zh {
 	/// zh: '连接失败：{error}'
 	String connectFailed({required Object error}) => '连接失败：${error}';
 
-	/// zh: '请先完成配置'
-	String get configureFirst => '请先完成配置';
-
 	/// zh: '完成：{message}'
 	String doneToast({required Object message}) => '完成：${message}';
 
@@ -5492,12 +5544,6 @@ class Translations$sync$zh {
 
 	/// zh: '{minutes} 分 {seconds} 秒'
 	String minutesSeconds({required Object minutes, required Object seconds}) => '${minutes} 分 ${seconds} 秒';
-
-	/// zh: '选择日期'
-	String get logPickDate => '选择日期';
-
-	/// zh: '按日期筛选'
-	String get logFilterByDate => '按日期筛选';
 
 	/// zh: '今天'
 	String get logToday => '今天';
@@ -5711,9 +5757,6 @@ class Translations$sync$zh {
 
 	/// zh: '已同步'
 	String get statusSynced => '已同步';
-
-	/// zh: '上次同步 '
-	String get statusLastSync => '上次同步 ';
 
 	/// zh: '尚未同步'
 	String get statusNever => '尚未同步';
@@ -6000,17 +6043,11 @@ class Translations$sync$zh {
 	/// zh: '远端 manifest 已损坏（非 JSON 对象），已中止同步以防丢失远端条目'
 	String get errManifestCorrupt => '远端 manifest 已损坏（非 JSON 对象），已中止同步以防丢失远端条目';
 
-	/// zh: '远端 manifest 格式异常，无法重新加密'
-	String get errManifestReCipher => '远端 manifest 格式异常，无法重新加密';
-
 	/// zh: 'manifest 写入被其它设备并发覆盖，已中止重新加密'
 	String get errManifestRace => 'manifest 写入被其它设备并发覆盖，已中止重新加密';
 
 	/// zh: 'manifest 写入被其它设备并发覆盖，已中止本次推送（本地与远端数据均未被破坏，请重试）'
 	String get errManifestRacePush => 'manifest 写入被其它设备并发覆盖，已中止本次推送（本地与远端数据均未被破坏，请重试）';
-
-	/// zh: '无法确认云端密钥文件的归属（清单读不到或已损坏），已中止本次同步以免覆盖它'
-	String get errKeyfileOwnerUnknown => '无法确认云端密钥文件的归属（清单读不到或已损坏），已中止本次同步以免覆盖它';
 
 	/// zh: '本机没有密钥文件（keys.json）缓存，无法初始化加密远端。请在备份与同步中设置加密密码后重试。'
 	String get errKeyfileNoLocalCache => '本机没有密钥文件（keys.json）缓存，无法初始化加密远端。请在备份与同步中设置加密密码后重试。';
@@ -6065,9 +6102,6 @@ class Translations$sync$zh {
 
 	/// zh: '尚未配置同步后端'
 	String get errNoBackend => '尚未配置同步后端';
-
-	/// zh: '远端 manifest 格式异常'
-	String get errManifestBroken => '远端 manifest 格式异常';
 
 	/// zh: '上传 / 导出中：{backend}'
 	String uploading({required Object backend}) => '上传 / 导出中：${backend}';
@@ -6176,9 +6210,6 @@ class Translations$sync$zh {
 
 	/// zh: 'Bucket「{bucket}」不存在'
 	String errBucketMissing({required Object bucket}) => 'Bucket「${bucket}」不存在';
-
-	/// zh: '自动同步中：{backend}'
-	String syncingAuto({required Object backend}) => '自动同步中：${backend}';
 
 	/// zh: '{seconds} 秒'
 	String elapsedSeconds({required Object seconds}) => '${seconds} 秒';
@@ -6438,6 +6469,63 @@ class Translations$ui$zh {
 	String videoPlayerSpeedBoost({required String speed}) => '${speed}× 倍速播放中';
 }
 
+// Path: editor.recording
+class Translations$editor$recording$zh {
+	Translations$editor$recording$zh.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh: '录音中'
+	String get active => '录音中';
+
+	/// zh: '已暂停'
+	String get paused => '已暂停';
+
+	/// zh: '录音被中断'
+	String get interrupted => '录音被中断';
+
+	/// zh: '切到后台，已暂停'
+	String get background => '切到后台，已暂停';
+
+	/// zh: '拍摄时已暂停'
+	String get capture => '拍摄时已暂停';
+
+	/// zh: '录音已停止'
+	String get stopped => '录音已停止';
+
+	/// zh: '正在启动…'
+	String get starting => '正在启动…';
+
+	/// zh: '正在完成…'
+	String get finishing => '正在完成…';
+
+	/// zh: '继续'
+	String get resume => '继续';
+
+	/// zh: '丢弃'
+	String get discard => '丢弃';
+
+	/// zh: '已丢弃录音'
+	String get discarded => '已丢弃录音';
+
+	/// zh: '点一下回去'
+	String get returnHint => '点一下回去';
+
+	/// zh: '录音 {time}'
+	String name({required Object time}) => '录音 ${time}';
+
+	/// zh: '没有麦克风权限'
+	String get denied => '没有麦克风权限';
+
+	/// zh: '开启后就能在这里录音，录好直接放进日记。'
+	String get help => '开启后就能在这里录音，录好直接放进日记。';
+
+	/// zh: '录音失败'
+	String get failed => '录音失败';
+}
+
 // Path: editor.toolbar
 class Translations$editor$toolbar$zh {
 	Translations$editor$toolbar$zh.internal(this._root);
@@ -6532,6 +6620,9 @@ class Translations$editor$toolbar$zh {
 
 	/// zh: '录音'
 	String get record => '录音';
+
+	/// zh: '点一下开始'
+	String get recordHint => '点一下开始';
 
 	/// zh: '音频'
 	String get audio => '音频';

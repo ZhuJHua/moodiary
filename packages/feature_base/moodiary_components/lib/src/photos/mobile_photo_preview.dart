@@ -1,0 +1,212 @@
+part of 'mobile_photo_picker.dart';
+
+class _Preview extends StatefulWidget {
+  const _Preview({
+    required this.source,
+    this.index = 0,
+    required this.side,
+    this.onPage,
+    this.picks,
+  });
+
+  /// Whether the preview closed by picking the single photo.
+  Future<bool> show(BuildContext context) async =>
+      await Navigator.of(context, rootNavigator: true).push<bool>(
+        MPageRoute(
+          fullscreenDialog: true,
+          allowSnapshotting: false,
+          builder: (_) => this,
+        ),
+      ) ??
+      false;
+
+  final MobilePhotoSource source;
+  final int index;
+  final double side;
+  final ValueChanged<int>? onPage;
+
+  /// Pages through these instead of the open album.
+  final List<PhotoAsset>? picks;
+  @override
+  State<_Preview> createState() => _PreviewState();
+}
+
+class _PreviewState extends State<_Preview> {
+  late final pages = PageController(initialPage: widget.index);
+  late int index = widget.index;
+  MobilePhotoSource get source => widget.source;
+  late List<PhotoAsset> assets = widget.picks ?? source.assets;
+  bool zoomed = false;
+  double drag = 0;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.picks == null) source.addListener(_update);
+  }
+
+  // Pages only arrive at the end, so the open index stays valid.
+  void _update() {
+    if (source.assets.length > assets.length) {
+      setState(() => assets = source.assets);
+    }
+  }
+
+  @override
+  void dispose() {
+    source.removeListener(_update);
+    pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selection = source.selection;
+    final a = assets[index];
+    final t = context.l10n.picker;
+    final c = context.theme.colors;
+    return ColoredBox(
+      color: c.fillSubtle,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                mainAxisAlignment: .spaceBetween,
+                children: [
+                  _Action(
+                    label: context.l10n.common.close,
+                    icon: LucideIcons.arrowLeft,
+                    tile: c.fill,
+                    onTap: () => Navigator.pop(context),
+                  ),
+                  Flexible(
+                    child: ListenableBuilder(
+                      listenable: selection,
+                      builder: (context, _) {
+                        final order = selection.order(a.id);
+                        final picked = order > 0;
+                        return _Action(
+                          label: picked
+                              ? '${t.a11yUnselect} · ${t.order(count: order)}'
+                              : t.a11ySelect,
+                          text: picked ? t.picked(count: order) : null,
+                          tile: picked ? c.accent : c.fill,
+                          onTap: () {
+                            if (!selection.pick(a)) {
+                              selection.showLimit(context);
+                              return;
+                            }
+                            if (selection.limit == 1) {
+                              Navigator.pop(context, true);
+                            }
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: GestureDetector(
+                onVerticalDragStart: (_) => drag = 0,
+                onVerticalDragUpdate: (d) => drag += d.delta.dy,
+                onVerticalDragEnd: (d) {
+                  if (!zoomed &&
+                      (drag > 72 || (d.primaryVelocity ?? 0) > 650)) {
+                    Navigator.pop(context);
+                  }
+                },
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PhotoViewGallery.builder(
+                      backgroundDecoration: BoxDecoration(color: c.fillSubtle),
+                      itemCount: assets.length,
+                      pageController: pages,
+                      scaleStateChangedCallback: (state) =>
+                          zoomed = state != PhotoViewScaleState.initial,
+                      onPageChanged: (i) {
+                        setState(() {
+                          index = i;
+                          zoomed = false;
+                        });
+                        widget.onPage?.call(i);
+                        if (widget.picks == null && i + 8 >= assets.length) {
+                          unawaited(source.loadMore());
+                        }
+                      },
+                      builder: (context, i) {
+                        final item = assets[i];
+                        final size = Size(
+                          max(1, item.width).toDouble(),
+                          max(1, item.height).toDouble(),
+                        );
+                        final pixels =
+                            (MediaQuery.sizeOf(context).longestSide *
+                                    MediaQuery.devicePixelRatioOf(context))
+                                .ceil()
+                                .clamp(1024, 2560);
+                        return PhotoViewGalleryPageOptions.customChild(
+                          childSize: size,
+                          minScale: PhotoViewComputedScale.contained,
+                          maxScale: PhotoViewComputedScale.covered * 3,
+                          child: Hero(
+                            tag: (source, item.id),
+                            child: Semantics(
+                              label: _describe(context, item),
+                              image: true,
+                              child: Image(
+                                image: PhotoThumbnail(
+                                  source.library,
+                                  item,
+                                  pixels,
+                                  exact: true,
+                                ),
+                                fit: .contain,
+                                errorBuilder: _missing,
+                                frameBuilder: (context, child, frame, _) =>
+                                    frame != null
+                                    ? child
+                                    : _thumb(
+                                        context,
+                                        source.library,
+                                        item,
+                                        widget.side,
+                                      ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    if (a.isVideo) IgnorePointer(child: _VideoDuration(a)),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                TimeFormat.fullDateTime(
+                  DateTime.fromMillisecondsSinceEpoch(a.createdMs),
+                ),
+                maxLines: 1,
+                overflow: .ellipsis,
+                style: context.theme.typography.bodySmall.withColor(
+                  c.textMuted,
+                ),
+              ),
+            ),
+            if (selection.limit > 1)
+              _Bar(
+                selection: selection,
+                onInsert: () => Navigator.pop(context, true),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

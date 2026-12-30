@@ -49,7 +49,6 @@ void main() {
       container.read(themeBuilderProvider).density,
       const MuiDensity.pointer(),
     );
-    expect(await container.read(filePickerProvider).takePhoto(), isNull);
     expect(container.read(httpClientProvider), isA<RustHttpClient>());
     expect(
       container.read(notificationPermissionProvider),
@@ -60,7 +59,7 @@ void main() {
       isA<NativeReminderNotifications>(),
     );
     expect(container.read(filePickerProvider), isA<NativeFilePicker>());
-    expect(container.read(filePickerProvider).canTakePhoto, false);
+    expect(container.read(photoLibraryProvider), isNull);
     expect(container.read(heifDecoderProvider), isA<PlatformHeifDecoder>());
     expect(
       container.read(videoPlayerPortFactoryProvider),

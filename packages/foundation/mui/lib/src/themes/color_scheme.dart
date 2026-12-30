@@ -87,6 +87,13 @@ MuiColors resolveColorScheme(
     );
   }
 
+  final thumb = dark ? gray.alpha[2] : background;
+  final sunken = gray.solid[2];
+  final solidSelection = highContrast || monochrome;
+  // Opaque: a selected control also sits on other controls, such as a toolbar.
+  Color onThumb(Color fill) =>
+      Color.alphaBlend(fill, Color.alphaBlend(thumb, sunken));
+
   return MuiColors(
     brightness: brightness,
     background: background,
@@ -100,7 +107,17 @@ MuiColors resolveColorScheme(
     onMedia: onMedia,
     selected: gray.alpha[4],
     onSelected: gray.solid[11],
-    thumb: dark ? gray.alpha[2] : background,
+    thumb: thumb,
+    thumbHover: Color.alphaBlend(gray.alpha[1], thumb),
+    thumbPressed: Color.alphaBlend(gray.alpha[3], thumb),
+    sunken: sunken,
+    sunkenSelected: solidSelection
+        ? accentSolid
+        : onThumb(accentPalette.alpha[3]),
+    sunkenSelectedPressed: solidSelection
+        ? accentPressed
+        : onThumb(accentPalette.alpha[4]),
+    onSunkenSelected: solidSelection ? onAccent : accentPalette.solid[11],
     switchThumb: dark && (monochrome || highContrast)
         ? onAccent
         : MColors.white,

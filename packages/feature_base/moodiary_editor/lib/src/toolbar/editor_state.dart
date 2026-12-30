@@ -28,7 +28,7 @@ enum EditorBlock {
 
 enum EditorList { bullet, ordered, task }
 
-enum EditorPanel { insert, format, block }
+enum EditorPanel { insert, format, block, record, photo }
 
 enum EditorSelectionKind { caret, text, node }
 

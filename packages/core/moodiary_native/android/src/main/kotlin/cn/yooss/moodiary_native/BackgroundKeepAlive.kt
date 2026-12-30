@@ -3,7 +3,6 @@ package cn.yooss.moodiary_native
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
@@ -30,12 +29,7 @@ class BackgroundKeepAlive(private val context: Context) : BackgroundKeepAliveApi
     }
 
     override fun openAppSettings() {
-        startIntent(
-            Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:${context.packageName}"),
-            ),
-        )
+        startIntent(appSettingsIntent(context))
     }
 
     override fun setKeepAlive(

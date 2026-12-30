@@ -10,8 +10,9 @@ import 'package:moodiary_editor/src/toolbar/context_items.dart';
 import 'package:moodiary_editor/src/toolbar/editor_state.dart';
 import 'package:moodiary_editor/src/toolbar/editor_toolbar_host.dart';
 import 'package:moodiary_editor/src/toolbar/floating_bars.dart';
+import 'package:moodiary_editor/src/toolbar/insert_item.dart';
 import 'package:moodiary_editor/src/toolbar/mobile_editor_toolbar.dart';
-import 'package:moodiary_editor/src/toolbar/toolbar_button.dart';
+import 'package:moodiary_editor/src/toolbar/mobile_toolbar_button.dart';
 import 'package:moodiary_editor/src/toolbar/toolbar_tools.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -68,7 +69,7 @@ void main() {
     test('丢弃不认识的 id', () {
       final tools = resolveToolbar(
         ['bold', 'gone', 'image'],
-        {'insert', 'format', 'task', 'link', 'diaryLink'},
+        {'format', 'task', 'link', 'diaryLink'},
       );
       expect(tools, [ToolbarTool.bold, ToolbarTool.image]);
     });
@@ -85,7 +86,6 @@ void main() {
     test('自选的非默认项保留，未移除的默认项按邻居补回', () {
       final tools = resolveToolbar(['insert', 'bold', 'format'], {'task'});
       expect(tools, [
-        ToolbarTool.insert,
         ToolbarTool.bold,
         ToolbarTool.format,
         ToolbarTool.image,
@@ -95,8 +95,10 @@ void main() {
     });
   });
 
-  testWidgets('选区工具在 360dp 宽的屏上一屏放下', (tester) async {
-    tester.view.physicalSize = const Size(360, 640);
+  testWidgets('selection tools scroll without displacing the keyboard toggle', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -110,7 +112,7 @@ void main() {
                 child: MobileEditorToolbar(
                   contextKind: .text,
                   tools: ToolbarTool.selection,
-                  toneOf: (_) => .plain,
+                  selectedOf: (_) => false,
                   enabledOf: (_) => true,
                   onTool: (_) {},
                   keyboardShown: true,
@@ -124,9 +126,16 @@ void main() {
     );
     Finder button(IconData icon) => find.ancestor(
       of: find.byIcon(icon),
-      matching: find.byType(ToolbarIconButton),
+      matching: find.byType(MobileToolIcon),
     );
     final toggle = tester.getTopLeft(button(LucideIcons.chevronDown)).dx;
+    expect(find.byIcon(LucideIcons.plus), findsNothing);
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(-120, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(button(LucideIcons.chevronDown)).dx, toggle);
     for (final tool in ToolbarTool.selection) {
       expect(
         tester.getTopRight(button(tool.icon)).dx,
@@ -165,7 +174,7 @@ void main() {
                       contextKind: toolbar.kind,
                       contextItems: toolbar.items,
                       tools: const [],
-                      toneOf: (_) => .plain,
+                      selectedOf: (_) => false,
                       enabledOf: (_) => true,
                       onTool: (_) {},
                       keyboardShown: true,
@@ -179,7 +188,10 @@ void main() {
         ),
       ),
     );
-    final chip = find.byType(ToolbarNameChip);
+    final chip = find.byWidgetPredicate(
+      (w) =>
+          w is MobileToolbarButton && w.tooltip == l10n.editor.toolbar.rename,
+    );
     Finder chipText(String text) =>
         find.descendant(of: chip, matching: find.text(text));
 
@@ -206,78 +218,188 @@ void main() {
     expect(tester.getSize(chip).width, lessThanOrEqualTo(160));
   });
 
-  for (final brightness in Brightness.values) {
-    testWidgets('后台收键盘保留焦点时安全区随工具栏，只有展开面板使用面板色：${brightness.name}', (
-      tester,
-    ) async {
-      KVStore.installForTesting(MemoryKVStorage());
-      addTearDown(KVStore.resetForTesting);
-      tester.view.physicalSize = const Size(1200, 2400);
-      tester.view.devicePixelRatio = 3;
-      tester.view.viewPadding = const FakeViewPadding(bottom: 60);
-      addTearDown(tester.view.reset);
-      final controller = MoodiaryEditorController();
-      final focus = controller.focusTarget as ValueNotifier<EditorFocusTarget>;
-      final theme = buildMuiTheme(
-        brightness: brightness,
-        accent: MuiAccent.grass,
+  testWidgets('panels scroll and keep the same space during a switch', (
+    tester,
+  ) async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    final controller = MoodiaryEditorController();
+    final focus = controller.focusTarget as ValueNotifier<EditorFocusTarget>;
+    final panel = find.byType(ImePanelContainer<EditorPanel>);
+    final insertions = <InsertItem>[];
+    ToolbarPrefs.save([.bold, .format]);
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MuiTestApp(
+          textScaler: const TextScaler.linear(2),
+          home: MScaffold(
+            avoidKeyboard: false,
+            body: EditorToolbarHost(
+              controller: controller,
+              editable: true,
+              onInsertMedia: (item) async => insertions.add(item),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    focus.value = .editor;
+    await tester.pump();
+    final plus = find.byIcon(LucideIcons.plus);
+    expect(plus, findsOneWidget);
+    await tester.tap(plus);
+    await tester.pumpAndSettle();
+    final height = tester.getSize(panel).height;
+    expect(controller.panel.panel, EditorPanel.insert);
+    await tester.tap(find.byIcon(LucideIcons.images));
+    expect(insertions.removeLast(), InsertItem.gallery);
+    await tester.tap(find.byIcon(LucideIcons.type));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 65));
+    expect(tester.getSize(panel).height, height);
+    await tester.pumpAndSettle();
+    expect(controller.panel.panel, EditorPanel.format);
+    expect(tester.getSize(panel).height, height);
+    await tester.drag(panel, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(
+      find.byIcon(LucideIcons.removeFormatting).hitTestable(),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('large text keeps every block and context command reachable', (
+    tester,
+  ) async {
+    final locale = LocaleSettings.currentLocale;
+    await tester.runAsync(() => LocaleSettings.setLocale(AppLocale.en));
+    addTearDown(() => LocaleSettings.setLocaleSync(locale));
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = MoodiaryEditorController();
+    final state = controller.state as ValueNotifier<EditorState>;
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MuiTestApp(
+          textScaler: const TextScaler.linear(2),
+          home: MScaffold(
+            avoidKeyboard: false,
+            body: EditorToolbarHost(
+              controller: controller,
+              editable: true,
+              onInsertMedia: (_) async {},
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final type in EditorNodeType.values) {
+      state.value = EditorState(
+        selection: .node,
+        node: EditorSelectedNode(
+          type: type,
+          attrs: {'name': 'A long name ' * 8},
+        ),
       );
-      await tester.pumpWidget(
-        ProviderScope(
-          retry: (_, _) => null,
-          child: TranslationProvider(
-            child: MuiTestApp(
-              theme: theme,
-              home: MScaffold(
-                avoidKeyboard: false,
-                body: EditorToolbarHost(
-                  controller: controller,
-                  editable: true,
-                  onInsertMedia: (_) async {},
-                  child: const SizedBox.expand(),
-                ),
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.plus), findsNothing);
+      if (type == .horizontalRule || type == .image) {
+        final button = find.byIcon(
+          type == .image ? LucideIcons.moveHorizontal : LucideIcons.chevronDown,
+        );
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.byType(FloatingCard), findsOneWidget);
+      }
+      await tester.drag(
+        find.byType(MobileEditorToolbar),
+        const Offset(-360, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.trash2).hitTestable(), findsOneWidget);
+    }
+    for (final (value, icon) in const [
+      (EditorState(list: .bullet), LucideIcons.listIndentIncrease),
+      (EditorState(block: .codeBlock), LucideIcons.arrowDownToLine),
+      (EditorState(inTable: true), LucideIcons.tableProperties),
+    ]) {
+      state.value = value;
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.plus), findsOneWidget);
+      expect(find.byIcon(icon), findsOneWidget);
+    }
+    await tester.ensureVisible(find.byIcon(LucideIcons.tableProperties));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(LucideIcons.tableProperties));
+    await tester.pumpAndSettle();
+    expect(find.byType(TableMenuBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('keyboard and panels share the safe area canvas', (tester) async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 3;
+    tester.view.viewPadding = const FakeViewPadding(bottom: 60);
+    addTearDown(tester.view.reset);
+    final controller = MoodiaryEditorController();
+    final focus = controller.focusTarget as ValueNotifier<EditorFocusTarget>;
+    final theme = buildMuiTheme(brightness: .light, accent: MuiAccent.grass);
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        child: TranslationProvider(
+          child: MuiTestApp(
+            theme: theme,
+            home: MScaffold(
+              avoidKeyboard: false,
+              body: EditorToolbarHost(
+                controller: controller,
+                editable: true,
+                onInsertMedia: (_) async {},
+                child: const SizedBox.expand(),
               ),
             ),
           ),
         ),
-      );
-      ImePanelContainer<EditorPanel> container() =>
-          tester.widget(find.byType(ImePanelContainer<EditorPanel>));
-      expect(container().backgroundColor, theme.colors.background);
-      tester.view.viewInsets = const FakeViewPadding(bottom: 900);
-      focus.value = .editor;
-      await tester.pump();
-      expect(controller.panel.type, ImePanelType.keyboard);
-      expect(container().backgroundColor, theme.colors.background);
+      ),
+    );
+    final container = find.byType(ImePanelContainer<EditorPanel>);
+    expect(
+      tester.widget<ImePanelContainer<EditorPanel>>(container).backgroundColor,
+      theme.colors.sunken,
+    );
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    focus.value = .editor;
+    await tester.pump();
+    expect(controller.panel.type, ImePanelType.keyboard);
 
-      tester.binding.handleAppLifecycleStateChanged(.paused);
-      addTearDown(
-        () => tester.binding.handleAppLifecycleStateChanged(.resumed),
-      );
-      tester.view.resetViewInsets();
-      await tester.pumpAndSettle();
-      expect(controller.panel.type, ImePanelType.none);
-      expect(focus.value, EditorFocusTarget.editor);
-      expect(find.byType(MobileEditorToolbar), findsOneWidget);
-      expect(container().backgroundColor, theme.colors.background);
-      expect(
-        tester.getSize(find.byType(ImePanelContainer<EditorPanel>)).height,
-        20,
-      );
-
-      tester.binding.handleAppLifecycleStateChanged(.resumed);
-      for (final panel in [EditorPanel.format, EditorPanel.insert]) {
-        controller.panel.showPanel(panel);
-        await tester.pumpAndSettle();
-        expect(container().backgroundColor, theme.colors.fillSubtle);
-      }
-      controller.panel.showPanel(.block);
-      await tester.pumpAndSettle();
-      expect(container().backgroundColor, theme.colors.background);
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump();
-    });
-  }
+    tester.binding.handleAppLifecycleStateChanged(.paused);
+    addTearDown(() => tester.binding.handleAppLifecycleStateChanged(.resumed));
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(controller.panel.type, ImePanelType.none);
+    expect(focus.value, EditorFocusTarget.editor);
+    expect(find.byType(MobileEditorToolbar), findsOneWidget);
+    expect(tester.getSize(container).height, 20);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
 
   testWidgets('打字时选中块保留键盘，键盘收起后才换成块面板', (tester) async {
     KVStore.installForTesting(MemoryKVStorage());

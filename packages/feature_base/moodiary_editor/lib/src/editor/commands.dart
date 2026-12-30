@@ -215,7 +215,7 @@ extension _HostCommands on MoodiaryEditorHost {
           Map<String, dynamic>.from(a),
         );
     }
-    if (!noFocus.contains(command)) await focus();
+    if (!noFocus.contains(command) && a['focus'] != false) await focus();
   }
 
   void _insertContainer(String type) {

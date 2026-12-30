@@ -43,18 +43,16 @@ final class KeyboardHeight: KeyboardHeightStreamHandler {
     guard
       let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?
         .cgRectValue,
-      let window = keyWindow
+      let window = keyWindow()
     else { return 0 }
     let frame = window.convert(end, from: window.screen.coordinateSpace)
     let bounds = window.bounds
     guard frame.maxY >= bounds.maxY - 1, frame.minY < bounds.maxY else { return 0 }
     return Double(bounds.maxY - frame.minY)
   }
+}
 
-  private static var keyWindow: UIWindow? {
-    UIApplication.shared.connectedScenes
-      .compactMap { ($0 as? UIWindowScene)?.keyWindow }
-      .first
-  }
+func keyWindow() -> UIWindow? {
+  UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
 }
 #endif

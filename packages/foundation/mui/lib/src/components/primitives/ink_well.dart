@@ -64,6 +64,9 @@ class MInkWell extends StatefulWidget {
   final Widget child;
 
   final GestureTapCallback? onTap;
+
+  /// Follows the press feedback, so a scroll that wins the gesture reports none.
+  final ValueChanged<bool>? onPressedChanged;
   final ValueChanged<Offset>? onSecondaryTapAt;
   final FocusNode? focusNode;
   final bool autofocus;
@@ -94,6 +97,7 @@ class MInkWell extends StatefulWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.onPressedChanged,
     this.onSecondaryTapAt,
     this.focusNode,
     this.autofocus = false,
@@ -131,6 +135,7 @@ class MInkWell extends StatefulWidget {
     this.enabled = true,
     this.semanticButton = true,
   }) : _fade = true,
+       onPressedChanged = null,
        onSecondaryTapAt = null,
        focusNode = null,
        autofocus = false,
@@ -264,6 +269,7 @@ class _MInkWellState extends State<MInkWell>
     final was = _isPressedAnywhere;
     _selfPressed = value;
     _syncFeedback();
+    widget.onPressedChanged?.call(value);
     if (was != _isPressedAnywhere) {
       _parent?.onDescendantPressedChanged(_isPressedAnywhere);
     }

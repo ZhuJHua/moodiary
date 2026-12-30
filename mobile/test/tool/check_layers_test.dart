@@ -83,31 +83,27 @@ export 'package:cupertino_ui/cupertino_ui.dart';
     },
   );
 
-  test(
-    'mui and the picker have no Material access, the editor has Cupertino',
-    () {
-      for (final path in [
-        'packages/foundation/mui/lib/src/themes/theme.dart',
-        'packages/foundation/mui/test/a.dart',
-        'mobile/lib/app/picker/picker_scope.dart',
+  test('mui has no Material access, the editor has Cupertino', () {
+    for (final path in [
+      'packages/foundation/mui/lib/src/themes/theme.dart',
+      'packages/foundation/mui/test/a.dart',
+    ]) {
+      for (final uri in [
+        'package:flutter/material.dart',
+        'package:material_ui/material_ui.dart',
+        'package:cupertino_ui/cupertino_ui.dart',
       ]) {
-        for (final uri in [
-          'package:flutter/material.dart',
-          'package:material_ui/material_ui.dart',
-          'package:cupertino_ui/cupertino_ui.dart',
-        ]) {
-          expect(layers.checkUiBoundary("import '$uri';", path), isNotEmpty);
-        }
+        expect(layers.checkUiBoundary("import '$uri';", path), isNotEmpty);
       }
-      expect(
-        layers.checkUiBoundary(
-          "import 'package:cupertino_ui/cupertino_ui.dart';",
-          'packages/foundation/flutter_tiptap/test/a.dart',
-        ),
-        isEmpty,
-      );
-    },
-  );
+    }
+    expect(
+      layers.checkUiBoundary(
+        "import 'package:cupertino_ui/cupertino_ui.dart';",
+        'packages/foundation/flutter_tiptap/test/a.dart',
+      ),
+      isEmpty,
+    );
+  });
 
   test('SDK localization imports may expose widgets and Cupertino strings', () {
     const uri = 'package:flutter_localizations/flutter_localizations.dart';
@@ -122,13 +118,6 @@ export 'package:cupertino_ui/cupertino_ui.dart';
       layers.checkUiBoundary(
         "import '$uri' show GlobalWidgetsLocalizations, GlobalCupertinoLocalizations;",
         path,
-      ),
-      isEmpty,
-    );
-    expect(
-      layers.checkUiBoundary(
-        "import '$uri';",
-        'mobile/lib/app/picker/picker_scope.dart',
       ),
       isEmpty,
     );

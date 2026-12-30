@@ -129,6 +129,12 @@ class MuiColors with MuiValue {
     required this.selected,
     required this.onSelected,
     required this.thumb,
+    required this.thumbHover,
+    required this.thumbPressed,
+    required this.sunken,
+    required this.sunkenSelected,
+    required this.sunkenSelectedPressed,
+    required this.onSunkenSelected,
     required this.switchThumb,
     required this.text,
     required this.textMuted,
@@ -180,6 +186,17 @@ class MuiColors with MuiValue {
   final Color selected;
   final Color onSelected;
   final Color thumb;
+  final Color thumbHover;
+  final Color thumbPressed;
+
+  /// Gray ground that carries [thumb] controls, such as a panel of tiles.
+  final Color sunken;
+
+  /// Selected [thumb] control on [sunken].
+  final Color sunkenSelected;
+  final Color sunkenSelectedPressed;
+  final Color onSunkenSelected;
+
   final Color switchThumb;
   final Color text;
   final Color textMuted;
@@ -242,6 +259,12 @@ class MuiColors with MuiValue {
     Color? selected,
     Color? onSelected,
     Color? thumb,
+    Color? thumbHover,
+    Color? thumbPressed,
+    Color? sunken,
+    Color? sunkenSelected,
+    Color? sunkenSelectedPressed,
+    Color? onSunkenSelected,
     Color? switchThumb,
     Color? text,
     Color? textMuted,
@@ -292,6 +315,12 @@ class MuiColors with MuiValue {
     selected: selected ?? this.selected,
     onSelected: onSelected ?? this.onSelected,
     thumb: thumb ?? this.thumb,
+    thumbHover: thumbHover ?? this.thumbHover,
+    thumbPressed: thumbPressed ?? this.thumbPressed,
+    sunken: sunken ?? this.sunken,
+    sunkenSelected: sunkenSelected ?? this.sunkenSelected,
+    sunkenSelectedPressed: sunkenSelectedPressed ?? this.sunkenSelectedPressed,
+    onSunkenSelected: onSunkenSelected ?? this.onSunkenSelected,
     switchThumb: switchThumb ?? this.switchThumb,
     text: text ?? this.text,
     textMuted: textMuted ?? this.textMuted,
@@ -344,6 +373,16 @@ class MuiColors with MuiValue {
     selected: Color.lerp(a.selected, b.selected, t)!,
     onSelected: Color.lerp(a.onSelected, b.onSelected, t)!,
     thumb: Color.lerp(a.thumb, b.thumb, t)!,
+    thumbHover: Color.lerp(a.thumbHover, b.thumbHover, t)!,
+    thumbPressed: Color.lerp(a.thumbPressed, b.thumbPressed, t)!,
+    sunken: Color.lerp(a.sunken, b.sunken, t)!,
+    sunkenSelected: Color.lerp(a.sunkenSelected, b.sunkenSelected, t)!,
+    sunkenSelectedPressed: Color.lerp(
+      a.sunkenSelectedPressed,
+      b.sunkenSelectedPressed,
+      t,
+    )!,
+    onSunkenSelected: Color.lerp(a.onSunkenSelected, b.onSunkenSelected, t)!,
     switchThumb: Color.lerp(a.switchThumb, b.switchThumb, t)!,
     text: Color.lerp(a.text, b.text, t)!,
     textMuted: Color.lerp(a.textMuted, b.textMuted, t)!,
@@ -401,6 +440,12 @@ class MuiColors with MuiValue {
     selected,
     onSelected,
     thumb,
+    thumbHover,
+    thumbPressed,
+    sunken,
+    sunkenSelected,
+    sunkenSelectedPressed,
+    onSunkenSelected,
     switchThumb,
     text,
     textMuted,

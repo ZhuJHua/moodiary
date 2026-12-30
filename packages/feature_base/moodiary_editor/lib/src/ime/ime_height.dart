@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui';
 
 import 'package:moodiary_storage/moodiary_storage.dart';
 
@@ -14,6 +15,10 @@ double maxImePanelHeight(double screenHeight) => max(0, screenHeight / 2 - 48);
 
 double resolveImePanelHeight(double? imeHeight, double screenHeight) =>
     min(resolveImeHeight(imeHeight), maxImePanelHeight(screenHeight));
+
+// Portrait only: landscape has no room to spare above the panel.
+double raisedImePanelHeight(double height, Size screen) =>
+    screen.height > screen.width ? max(height, screen.height * .55) : height;
 
 abstract final class ImeHeightCache {
   static MoodiaryKVs<double> _key(bool landscape) => landscape

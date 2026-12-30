@@ -43,8 +43,6 @@
   "noModelConnected": "还没有连接模型",
   "connectModel": "连接模型",
   "hideAssistant": "隐藏助手",
-  "hideAssistantTitle": "隐藏智能助手？",
-  "hideAssistantMessage": "可在 设置 › 智能助手 中重新开启",
   "assistantHidden": "已隐藏智能助手",
   "historyEmpty": "还没有对话",
   "historyToday": "今天",

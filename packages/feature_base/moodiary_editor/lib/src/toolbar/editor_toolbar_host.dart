@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:mui/mui.dart';
+import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_files/moodiary_files.dart';
 import 'package:path/path.dart' as p;
 
 import '../editor/editor_widget.dart';
@@ -13,29 +14,27 @@ import 'find_bar.dart';
 import 'floating_bars.dart';
 import 'insert_item.dart';
 import 'link_sheet.dart';
-import 'mobile_editor_toolbar.dart';
-import 'mobile_format_panel.dart';
-import 'mobile_insert_panel.dart';
-import 'toolbar_button.dart';
-import 'toolbar_tools.dart';
+import 'mobile_editor_frame.dart';
 
 class EditorToolbarHost extends StatefulWidget {
   final MoodiaryEditorController controller;
   final bool editable;
-  final bool canTakePhoto;
   final Future<void> Function(InsertItem item) onInsertMedia;
+  final PhotoLibrary? library;
+  final ValueChanged<List<PhotoAsset>>? onInsertPhotos;
+  final PhotoCamera? camera;
   final Widget child;
-  final Widget? statusBar;
   final bool showBottomToolbar;
 
   const EditorToolbarHost({
     super.key,
     required this.controller,
     required this.editable,
-    this.canTakePhoto = true,
+    this.library,
+    this.onInsertPhotos,
+    this.camera,
     required this.onInsertMedia,
     required this.child,
-    this.statusBar,
     this.showBottomToolbar = true,
   });
 
@@ -44,9 +43,8 @@ class EditorToolbarHost extends StatefulWidget {
 }
 
 class _EditorToolbarHostState extends State<EditorToolbarHost> {
-  late List<ToolbarTool> _tools = ToolbarPrefs.load();
+  final _mobile = GlobalKey<MobileEditorFrameState>();
   ToolbarPopover? _popover;
-
   MoodiaryEditorController get _c => widget.controller;
   ImePanelController<EditorPanel> get _panel => _c.panel;
   EditorState get _state => _c.state.value;
@@ -55,34 +53,18 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
   @override
   void initState() {
     super.initState();
-    _c.dismissTransient = _dismissTransient;
-    _c.insertItem = _onInsert;
-    _c.state.addListener(_onState);
-    _c.focusTarget.addListener(_onState);
-  }
-
-  @override
-  void didUpdateWidget(covariant EditorToolbarHost oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.dismissTransient = null;
-      oldWidget.controller.insertItem = null;
-      widget.controller.dismissTransient = _dismissTransient;
-      widget.controller.insertItem = _onInsert;
-      oldWidget.controller.state.removeListener(_onState);
-      oldWidget.controller.focusTarget.removeListener(_onState);
-      widget.controller.state.addListener(_onState);
-      widget.controller.focusTarget.addListener(_onState);
-    }
-    if (!oldWidget.editable && widget.editable) _tools = ToolbarPrefs.load();
+    _c
+      ..state.addListener(_syncPopover)
+      ..dismissTransient = _dismissTransient
+      ..insertItem = _onInsert;
   }
 
   @override
   void dispose() {
-    _c.dismissTransient = null;
-    _c.insertItem = null;
-    _c.state.removeListener(_onState);
-    _c.focusTarget.removeListener(_onState);
+    _c
+      ..state.removeListener(_syncPopover)
+      ..dismissTransient = null
+      ..insertItem = null;
     super.dispose();
   }
 
@@ -90,16 +72,8 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
     unawaited(_c.exec(command, args));
   }
 
-  void _onState() {
+  void _syncPopover() {
     final s = _state;
-    final focused = _c.focusTarget.value == .editor;
-    // A block selected while typing keeps the keyboard, so the next key still
-    // acts on it.
-    if (s.selection == .node) {
-      if (_panel.type == .none) _panel.showPanel(.block);
-    } else if (_panel.panel == .block) {
-      focused ? _panel.showKeyboard() : _panel.hide();
-    }
     final popover = switch (_popover) {
       .width when s.nodeType == .image || s.nodeType == .video => _popover,
       .divider when s.nodeType == .horizontalRule => _popover,
@@ -109,28 +83,11 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
     if (popover != _popover) setState(() => _popover = popover);
   }
 
-  void _togglePanel(EditorPanel panel) {
-    if (_panel.panel == panel) {
-      _panel.showKeyboard();
-    } else {
-      _panel.showPanel(panel);
-    }
-  }
-
   void _togglePopover(ToolbarPopover popover) =>
       setState(() => _popover = _popover == popover ? null : popover);
 
-  Future<void> _onKeyboardToggle() async {
-    if (_panel.type == .keyboard) {
-      _panel.hide();
-      return;
-    }
-    if (_state.selection == .node) await _c.exec(.caretAfterNode);
-    _panel.showKeyboard();
-    if (_c.focusTarget.value != .editor) await _c.focus();
-  }
-
   bool _dismissTransient() {
+    if (_mobile.currentState?.dismissAlbum() ?? false) return true;
     if (_popover == null) return false;
     setState(() => _popover = null);
     return true;
@@ -143,7 +100,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
     try {
       return await _c.withInputSuspended(open);
     } finally {
-      if (unfocused && mounted) _onState();
+      if (unfocused && mounted) _mobile.currentState?.syncPanel();
     }
   }
 
@@ -213,45 +170,6 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
     _panel.showKeyboard();
   }
 
-  void _onTool(ToolbarTool tool) {
-    if (tool.command case final command?) return _exec(command);
-    if (tool.media case final item?) {
-      unawaited(widget.onInsertMedia(item));
-      return;
-    }
-    switch (tool) {
-      case .insert:
-        _togglePanel(.insert);
-      case .format:
-        _togglePanel(.format);
-      case .link:
-        unawaited(_editLink());
-      default:
-        break;
-    }
-  }
-
-  static const _markTools = {
-    ToolbarTool.bold,
-    ToolbarTool.italic,
-    ToolbarTool.underline,
-    ToolbarTool.strike,
-    ToolbarTool.highlight,
-    ToolbarTool.inlineCode,
-  };
-
-  ToolbarButtonTone _toneOf(ToolbarTool tool) {
-    final on = switch (tool) {
-      .insert => _panel.panel == .insert,
-      .format => _panel.panel == .format,
-      _ => false,
-    };
-    if (on) return .on;
-    return _state.isToolActive(tool) ? .active : .plain;
-  }
-
-  bool _enabledOf(ToolbarTool tool) => _state.isToolEnabled(tool);
-
   Widget? _floating() {
     final s = _state;
     final link = s.link;
@@ -282,45 +200,62 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
           onPick: (v) => unawaited(_pickDividerStyle(v)),
         );
       case .table:
-        return Center(
-          child: TableMenuBar(
-            onToggleHeader: () => _exec(.tableToggleHeaderRow),
-            onDelete: () => _exec(.tableDelete),
-          ),
+        final menu = TableMenuBar(
+          onToggleHeader: () => _exec(.tableToggleHeaderRow),
+          onDelete: () => _exec(.tableDelete),
         );
+        return widget.showBottomToolbar
+            ? FittedBox(fit: .scaleDown, child: menu)
+            : Center(child: menu);
       case null:
         return null;
     }
   }
 
-  Widget _buildPanel(BuildContext context, EditorPanel panel) {
-    final colors = context.theme.colors;
-    final s = _state;
-    Widget sheet(Widget child) =>
-        ColoredBox(color: colors.fillSubtle, child: child);
-    return switch (panel) {
-      .block => const SizedBox.shrink(),
-      .insert => sheet(
-        MobileInsertPanel(
-          inTable: s.inTable,
-          canTakePhoto: widget.canTakePhoto,
-          onInsert: _onInsert,
-        ),
+  Widget _document(BuildContext context, Widget? child) {
+    final floating = _editable ? _floating() : null;
+    final document = Stack(
+      children: [
+        Positioned.fill(child: child!),
+        if (floating != null)
+          if (widget.showBottomToolbar)
+            Positioned.fill(
+              child: Align(
+                alignment: .bottomCenter,
+                child: SingleChildScrollView(
+                  primary: false,
+                  padding: const .all(8),
+                  child: floating,
+                ),
+              ),
+            )
+          else
+            Positioned(left: 10, right: 10, bottom: 8, child: floating),
+      ],
+    );
+    if (!widget.showBottomToolbar) return document;
+    return MobileEditorFrame(
+      key: _mobile,
+      controller: _c,
+      editable: widget.editable,
+      library: widget.library,
+      camera: widget.camera,
+      onInsert: _onInsert,
+      onInsertPhotos: widget.onInsertPhotos,
+      toolbar: buildToolbarContext(
+        context,
+        state: _state,
+        exec: _exec,
+        popover: _popover,
+        onTogglePopover: _togglePopover,
+        onRenameMedia: () => unawaited(_renameMedia()),
       ),
-      .format => sheet(
-        ValueListenableBuilder(
-          valueListenable: _c.state,
-          builder: (_, state, _) =>
-              MobileFormatPanel(state: state, exec: _exec),
-        ),
-      ),
-    };
+      document: document,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
-    final changes = Listenable.merge([_c.state, _c.focusTarget, _panel]);
     return Column(
       children: [
         ValueListenableBuilder(
@@ -328,85 +263,21 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
           builder: (_, open, _) => open
               ? ValueListenableBuilder(
                   valueListenable: _c.state,
-                  builder: (_, _, _) =>
-                      EditorFindBar(controller: _c, editable: _editable),
+                  builder: (_, _, _) => EditorFindBar(
+                    controller: _c,
+                    editable: _editable,
+                    tapGroup: widget.showBottomToolbar ? _c : null,
+                  ),
                 )
               : const SizedBox.shrink(),
         ),
         Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(child: widget.child),
-              Positioned(
-                left: 10,
-                right: 10,
-                bottom: 8,
-                child: ListenableBuilder(
-                  listenable: changes,
-                  builder: (_, _) => _editable
-                      ? _floating() ?? const SizedBox.shrink()
-                      : const SizedBox.shrink(),
-                ),
-              ),
-            ],
+          child: ListenableBuilder(
+            listenable: Listenable.merge([_c.state, _c.focusTarget, _panel]),
+            builder: _document,
+            child: widget.child,
           ),
         ),
-        if (widget.showBottomToolbar)
-          ListenableBuilder(
-            listenable: changes,
-            builder: (context, _) {
-              if (!_editable) return const SizedBox.shrink();
-              final inCode = _state.inCodeBlock;
-              final toolbarContext = buildToolbarContext(
-                context,
-                state: _state,
-                exec: _exec,
-                popover: _popover,
-                onTogglePopover: _togglePopover,
-                onRenameMedia: () => unawaited(_renameMedia()),
-              );
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.statusBar case final status?)
-                    Container(
-                      height: 28,
-                      padding: const .symmetric(horizontal: 16),
-                      color: colors.background,
-                      child: status,
-                    ),
-                  MobileEditorToolbar(
-                    contextKind: toolbarContext.kind,
-                    contextItems: toolbarContext.items,
-                    tools: switch (toolbarContext.kind) {
-                      .text => ToolbarTool.selection,
-                      .block => const [],
-                      _ => [
-                        for (final tool in _tools)
-                          if ((widget.canTakePhoto || tool != .camera) &&
-                              !(inCode && _markTools.contains(tool)))
-                            tool,
-                      ],
-                    },
-                    toneOf: _toneOf,
-                    enabledOf: _enabledOf,
-                    onTool: _onTool,
-                    keyboardShown: _panel.type == .keyboard,
-                    onKeyboardToggle: () => unawaited(_onKeyboardToggle()),
-                  ),
-                  ImePanelContainer<EditorPanel>(
-                    controller: _panel,
-                    target: _c.imeTarget,
-                    compact: (panel) => panel == .block,
-                    panelBuilder: _buildPanel,
-                    backgroundColor: _c.panelOpen
-                        ? colors.fillSubtle
-                        : colors.background,
-                  ),
-                ],
-              );
-            },
-          ),
       ],
     );
   }

@@ -6,7 +6,7 @@ import 'editor_command.dart';
 import 'insert_item.dart';
 
 enum ToolbarTool {
-  insert(LucideIcons.plus, shownByDefault: true),
+  insert(LucideIcons.plus),
   format(LucideIcons.type, shownByDefault: true),
   task(
     LucideIcons.listTodo,
@@ -133,7 +133,11 @@ List<ToolbarTool> resolveToolbar(List<String>? saved, Set<String> hidden) {
   final byName = ToolbarTool.values.asNameMap();
   final merged = mergeOrder(
     [for (final t in ToolbarTool.defaults) t.name],
-    saved.where(byName.containsKey).toList(),
+    [
+      for (final name in saved)
+        // The toolbar always shows insert, outside this list.
+        if (name != ToolbarTool.insert.name && byName.containsKey(name)) name,
+    ],
     skip: hidden,
   );
   return [for (final name in merged) byName[name]!];

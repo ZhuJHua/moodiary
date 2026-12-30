@@ -58,7 +58,13 @@ class PopoverHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(child: Text(title, style: role.withColor(colors.text))),
-        Text(value, style: role.withColor(colors.textMuted).tabular),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: .end,
+            style: role.withColor(colors.textMuted).tabular,
+          ),
+        ),
       ],
     );
   }
@@ -323,22 +329,34 @@ class TableMenuBar extends StatelessWidget {
               MuiRadius.of(context) ??
               context.theme.containerBorderRadius(.group);
           final buttonRadius = MuiRadius.inside(outer, cardPadding);
+          final theme = context.theme;
+          final text = theme.colors.text;
+          Widget action(IconData icon, String label, VoidCallback onTap) =>
+              MInkWell(
+                onTap: onTap,
+                borderRadius: buttonRadius,
+                child: Container(
+                  height: 36,
+                  padding: const .only(left: 10, right: 12),
+                  child: Row(
+                    mainAxisSize: .min,
+                    spacing: 6,
+                    children: [
+                      Icon(icon, size: 16, color: text),
+                      Text(
+                        label,
+                        style: theme.typography.labelLarge.withColor(text),
+                      ),
+                    ],
+                  ),
+                ),
+              );
           return Row(
             mainAxisSize: .min,
             spacing: 4,
             children: [
-              ToolbarLabelButton(
-                icon: LucideIcons.panelTop,
-                label: t.tableHeaderRow,
-                borderRadius: buttonRadius,
-                onTap: onToggleHeader,
-              ),
-              ToolbarLabelButton(
-                icon: LucideIcons.trash2,
-                label: t.tableDelete,
-                borderRadius: buttonRadius,
-                onTap: onDelete,
-              ),
+              action(LucideIcons.panelTop, t.tableHeaderRow, onToggleHeader),
+              action(LucideIcons.trash2, t.tableDelete, onDelete),
             ],
           );
         },

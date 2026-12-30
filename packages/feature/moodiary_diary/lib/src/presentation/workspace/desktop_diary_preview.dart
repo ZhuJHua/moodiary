@@ -41,6 +41,12 @@ class _PreviewState extends ConsumerState<DesktopDiaryPreview> {
   }
 
   @override
+  void dispose() {
+    editor.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final d = widget.diary, typo = context.theme.typography;
     final category = ref

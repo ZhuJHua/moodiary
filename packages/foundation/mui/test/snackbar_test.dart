@@ -51,9 +51,11 @@ void main() {
       'action replaces active action while queued messages display in order',
       (tester) async {
         final ctx = await pumpHosted(tester);
+        var dismissed = 0;
         final stale = MSnackbar.show(
           ctx,
           message: 'Old action',
+          onDismissed: () => dismissed++,
           action: undoAction,
         );
         MSnackbar.show(ctx, message: 'First', duration: null);
@@ -67,6 +69,7 @@ void main() {
         stale();
         await tester.pump();
         expect(find.text('Replacement'), findsOneWidget);
+        expect(dismissed, 1);
 
         await tester.pumpAndSettle();
         expect(find.text('First'), findsOneWidget);

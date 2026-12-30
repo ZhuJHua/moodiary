@@ -1,10 +1,7 @@
 import 'dart:ui' show CheckedState;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_editor/src/presentation/mobile_editor_toolbar_setting_page.dart';
-import 'package:moodiary_editor/src/toolbar/mobile_insert_panel.dart';
-import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -17,45 +14,14 @@ void main() {
     addTearDown(KVStore.resetForTesting);
   });
 
-  testWidgets('the insert panel only offers supported capture actions', (
-    tester,
-  ) async {
-    for (final supported in [true, false]) {
-      await tester.pumpWidget(
-        TranslationProvider(
-          child: MuiTestApp(
-            home: MobileInsertPanel(
-              inTable: false,
-              canTakePhoto: supported,
-              onInsert: (_) {},
-            ),
-          ),
-        ),
-      );
-      expect(
-        find.byIcon(LucideIcons.camera),
-        supported ? findsOneWidget : findsNothing,
-      );
-      expect(find.byIcon(LucideIcons.images), findsOneWidget);
-    }
-  });
-
   testWidgets('tool row exposes checked semantics only in removal mode', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
     try {
       await tester.pumpWidget(
-        ProviderScope(
-          retry: (_, _) => null,
-          overrides: [
-            filePickerProvider.overrideWithValue(
-              NativeFilePicker(onImagesSkipped: (_) {}),
-            ),
-          ],
-          child: TranslationProvider(
-            child: const MuiTestApp(home: MobileEditorToolbarSettingPage()),
-          ),
+        TranslationProvider(
+          child: const MuiTestApp(home: MobileEditorToolbarSettingPage()),
         ),
       );
       await tester.pumpAndSettle();

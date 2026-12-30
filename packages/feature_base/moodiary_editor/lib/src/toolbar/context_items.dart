@@ -1,9 +1,9 @@
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
+import 'editor_command.dart';
 import 'editor_state.dart';
-import 'panel_parts.dart';
-import 'toolbar_button.dart';
+import 'mobile_toolbar_button.dart';
 
 enum ToolbarPopover { width, divider, table }
 
@@ -35,11 +35,12 @@ ToolbarContext buildToolbarContext(
     String tooltip,
     VoidCallback? onTap, {
     bool pressed = false,
-  }) => ToolbarIconButton(
+  }) => MobileToolIcon(
     key: ValueKey(tooltip),
     icon: icon,
-    tooltip: tooltip,
-    tone: pressed ? .on : .plain,
+    label: tooltip,
+    selected: pressed,
+    minWidth: 36,
     onTap: onTap,
   );
   Widget width() => button(
@@ -53,13 +54,27 @@ ToolbarContext buildToolbarContext(
     button(LucideIcons.arrowDown, t.moveDown, () => exec(.moveBlockDown)),
     button(LucideIcons.trash2, t.delete, () => exec(.deleteBlock)),
   ];
-  Widget nameChip(IconData icon, String placeholder) => ToolbarNameChip(
-    icon: icon,
-    name: s.node?.attrs['name'] as String?,
-    placeholder: placeholder,
-    tooltip: t.rename,
-    onTap: onRenameMedia,
+  Widget chip(List<Widget> children) => Container(
+    height: 40,
+    constraints: const BoxConstraints(maxWidth: 160),
+    padding: const .symmetric(horizontal: 12),
+    child: Row(mainAxisSize: .min, spacing: 6, children: children),
   );
+  Widget text(String label) =>
+      Flexible(child: Text(label, maxLines: 1, overflow: .ellipsis));
+  Widget nameChip(IconData icon, String placeholder) {
+    final name = (s.node?.attrs['name'] as String?)?.trim() ?? '';
+    final label = name.isEmpty ? placeholder : name;
+    return MobileToolbarButton(
+      label: label,
+      tooltip: t.rename,
+      surface: .group,
+      textRole: context.theme.typography.labelLarge,
+      onTap: onRenameMedia,
+      child: chip([Icon(icon, size: 16), text(label)]),
+    );
+  }
+
   const none = (kind: ToolbarContextKind.none, items: <Widget>[]);
   if (s.textSelected && !s.inCodeBlock) {
     return (kind: .text, items: const []);
@@ -79,11 +94,16 @@ ToolbarContext buildToolbarContext(
       ...moveAndDelete,
     ],
     .horizontalRule => [
-      ToolbarLabelButton(
-        icon: LucideIcons.chevronDown,
+      MobileToolbarButton(
         label: t.style,
-        pressed: popover == .divider,
+        surface: .group,
+        textRole: context.theme.typography.labelLarge,
+        selected: popover == .divider,
         onTap: () => onTogglePopover(.divider),
+        child: chip([
+          text(t.style),
+          const Icon(LucideIcons.chevronDown, size: 16),
+        ]),
       ),
       ...moveAndDelete,
     ],

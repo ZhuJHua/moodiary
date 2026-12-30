@@ -62,6 +62,19 @@ void main() {
             for (final level in [0.0, 0.5, 1.0]) {
               final c = resolveColorScheme(b, accent, contrastLevel: level);
               final hc = level >= 0.5 || accent == .gray;
+              final tile = Color.alphaBlend(c.thumb, c.sunken);
+              expect(_ratio(c, c.text, tile), greaterThanOrEqualTo(7));
+              expect(
+                _ratio(c, c.onSunkenSelected, c.sunkenSelected),
+                greaterThanOrEqualTo(hc ? 7 : 4.5),
+              );
+              for (final (surface, ratio) in [(tile, 1.15), (c.sunken, 1.04)]) {
+                expect(
+                  _ratio(c, c.sunkenSelected, surface),
+                  greaterThanOrEqualTo(ratio),
+                  reason: '$b $accent $level',
+                );
+              }
               for (final bg in [
                 c.background,
                 c.fillSubtle,

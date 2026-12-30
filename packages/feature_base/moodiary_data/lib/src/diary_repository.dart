@@ -534,11 +534,7 @@ class DiaryRepository {
     for (final name in diary.videoName) {
       if (used.videos.contains(name)) continue;
       try {
-        await AppFiles.deleteFile(AppFiles.getRealPath('video', name));
-        final thumbName = AppFiles.thumbnailNameOf(name);
-        if (thumbName != null) {
-          await AppFiles.deleteFile(AppFiles.getRealPath('video', thumbName));
-        }
+        await AppFiles.deleteVideo(name);
       } catch (_) {}
     }
     for (final name in diary.fileName) {

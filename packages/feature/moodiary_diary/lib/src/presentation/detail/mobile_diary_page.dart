@@ -45,7 +45,7 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
   late DiaryMetadataController _metadata;
   InputSuspension? _routeSuspension;
   final _hops = HopHistory();
-  bool _hopping = false;
+  bool _navigating = false;
   bool _selfReplace = false;
   int _routeRevision = 0;
   Diary? _hopTarget;
@@ -92,6 +92,7 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
 
   @override
   void didPushNext() {
+    if (_editorController.panel.panel == .photo) return;
     _routeSuspension ??= _editorController.suspendInput();
   }
 
@@ -136,7 +137,7 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
 
   Future<void> _applyExternalSwap(String id, int revision) async {
     if (!_session.active || revision != _routeRevision) return;
-    await _editorController.flush();
+    await _session.flush(leaving: true);
     if (!_session.active || revision != _routeRevision) return;
     setState(() {
       _hops.reset(id);
@@ -172,6 +173,7 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
   @override
   void dispose() {
     moodiaryRouteObserver.unsubscribe(this);
+    _editorController.dispose();
     _stats.dispose();
     _metadata.dispose();
     _session.dispose();
@@ -189,19 +191,52 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     }
     final diary = _hopTarget ?? editAsync.value;
     final panel = _editorController.panel;
+    final editing = diary != null && _session.editing;
+    // Seed before the app bar subscribes, since it builds before the body.
+    if (editing) _stats.seedCount(diary.contentText);
+    final history = _hops.length > 1;
+    // Shrinks the buttons so eight of them still leave room for the save warning.
+    final width =
+        MediaQuery.sizeOf(context).width -
+        MediaQuery.paddingOf(context).horizontal;
+    final buttonWidth = editing
+        ? ((width - 64) / (history ? 8 : 6)).clamp(32.0, 44.0)
+        : history
+        ? ((width - 8) / 7).clamp(32.0, 48.0)
+        : 48.0;
+    Widget button({
+      required String tooltip,
+      required Icon icon,
+      required VoidCallback? onPressed,
+    }) => SizedBox(
+      width: buttonWidth,
+      child: MIconButton(tooltip: tooltip, icon: icon, onPressed: onPressed),
+    );
     return ListenableBuilder(
-      listenable: panel,
+      listenable: Listenable.merge([
+        panel,
+        _editorController.recording,
+        _editorController.photos,
+      ]),
       builder: (context, child) => PopScope(
-        canPop: _hops.atRoot && !_editorController.panelOpen,
+        canPop:
+            !_navigating &&
+            !_editorController.hasPendingMedia &&
+            _hops.atRoot &&
+            !_editorController.panelOpen,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          if (_editorController.panelOpen) {
+          if (panel.panel == .photo) {
+            _editorController.dismissTransient?.call();
+          } else if (_editorController.panelOpen) {
             panel.hide();
+          } else if (_hops.atRoot) {
+            _pop();
           } else {
             _goHistory(-1);
           }
         },
-        child: child!,
+        child: AbsorbPointer(absorbing: _navigating, child: child),
       ),
       child: ValueListenableBuilder<List<({int level, String text})>>(
         valueListenable: _stats.headings,
@@ -215,21 +250,27 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
           key: _scaffoldKey,
           avoidKeyboard: false,
           appBar: MAppBar(
-            leadingWidth: _hops.length > 1 ? 144 : null,
-            leading: _hops.length > 1
+            title: editing ? _editingStats() : null,
+            titleSpacing: editing ? 0 : null,
+            leadingWidth: history
+                ? 3 * buttonWidth
+                : editing
+                ? buttonWidth
+                : null,
+            leading: history
                 ? Row(
                     children: [
-                      MIconButton(
+                      button(
                         tooltip: context.l10n.diary.home,
                         icon: const Icon(LucideIcons.house),
-                        onPressed: () => Navigator.of(context).pop(),
+                        onPressed: _pop,
                       ),
-                      MIconButton(
+                      button(
                         tooltip: context.l10n.diary.goBack,
                         icon: const Icon(LucideIcons.arrowLeft),
                         onPressed: _hops.atRoot ? null : () => _goHistory(-1),
                       ),
-                      MIconButton(
+                      button(
                         tooltip: context.l10n.diary.goForward,
                         icon: const Icon(LucideIcons.arrowRight),
                         onPressed: _hops.peek(1) == null
@@ -240,20 +281,20 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
                   )
                 : null,
             actions: [
-              if (diary != null && _session.editing) ...[
+              if (editing) ...[
                 ValueListenableBuilder(
                   valueListenable: _editorController.state,
                   builder: (context, state, _) => Row(
                     mainAxisSize: .min,
                     children: [
-                      MIconButton(
+                      button(
                         tooltip: context.l10n.editor.toolbar.undo,
                         icon: const Icon(LucideIcons.undo2),
                         onPressed: state.canUndo
                             ? () => _editorController.exec(.undo)
                             : null,
                       ),
-                      MIconButton(
+                      button(
                         tooltip: context.l10n.editor.toolbar.redo,
                         icon: const Icon(LucideIcons.redo2),
                         onPressed: state.canRedo
@@ -263,26 +304,29 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
                     ],
                   ),
                 ),
-                MIconButton(
+                button(
                   tooltip: context.l10n.editor.toolbar.find,
                   icon: const Icon(LucideIcons.search),
                   onPressed: _editorController.openSearch,
                 ),
-                Padding(
-                  padding: const .only(left: 4, right: 8),
-                  child: MCircleButton(
-                    tooltip: context.l10n.common.save,
-                    tone: .plain,
-                    iconSize: 20,
-                    icon: const Icon(LucideIcons.check),
-                    onPressed: _saveAndExit,
+                SizedBox.square(
+                  dimension: buttonWidth,
+                  child: Center(
+                    child: MCircleButton(
+                      tooltip: context.l10n.common.save,
+                      tone: .tonal,
+                      size: (buttonWidth - 4).clamp(28, 40),
+                      iconSize: 20,
+                      icon: const Icon(LucideIcons.check),
+                      onPressed: _saveAndExit,
+                    ),
                   ),
                 ),
               ],
               if (diary != null &&
                   !_session.editing &&
                   DiaryType.fromValue(diary.type).isEditable)
-                MIconButton(
+                button(
                   tooltip: context.l10n.diary.edit,
                   icon: const Icon(LucideIcons.squarePen),
                   onPressed: _enterEdit,
@@ -292,7 +336,7 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
                   valueListenable: MoodiaryKVs.assistantEnabled.getNotifier(),
                   builder: (context, enabled, child) =>
                       enabled ? child! : const SizedBox.shrink(),
-                  child: MIconButton(
+                  child: button(
                     tooltip: context.l10n.diary.askAssistant,
                     icon: const Icon(LucideIcons.botMessageSquare),
                     onPressed: () =>
@@ -301,7 +345,7 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
                   ),
                 ),
                 Builder(
-                  builder: (buttonContext) => MIconButton(
+                  builder: (buttonContext) => button(
                     tooltip: context.l10n.diary.share,
                     icon: const Icon(LucideIcons.share),
                     onPressed: () => ref.read(diaryShareHandlerProvider)(
@@ -312,7 +356,7 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
                 ),
               ],
               if (headings.isNotEmpty)
-                MIconButton(
+                button(
                   tooltip: context.l10n.diary.outline,
                   icon: const Icon(LucideIcons.tableOfContents),
                   onPressed: () {
@@ -337,97 +381,62 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     );
   }
 
-  static String _fmtDuration(int totalSec) {
-    final h = totalSec ~/ 3600;
-    final m = (totalSec % 3600) ~/ 60;
-    final s = totalSec % 60;
-    return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
-  }
+  Future<void> _pop() => _navigate(() async {
+    if (_editorController.hasPendingMedia && !await _flushBeforeHop()) return;
+    if (mounted) Navigator.of(context).pop();
+  });
 
-  Widget _statusBar() {
-    final typo = context.theme.typography;
-    final showWords = MoodiaryKVs.showWordCount.get() ?? true;
-    final showTime = MoodiaryKVs.showWritingTime.get() ?? true;
-    final stats = <Widget>[
-      if (showWords)
-        ValueListenableBuilder<int?>(
-          valueListenable: _stats.characterCount,
-          builder: (context, count, _) => Opacity(
-            opacity: count == null ? 0 : 1,
-            child: _pillSeg(
-              LucideIcons.text,
-              context.l10n.diary.wordCount(count: count ?? 0),
-              typo.bodySmall.textMuted,
+  Widget _editingStats() {
+    final style = context.theme.typography.bodySmall;
+    final failed = _session.saveStatus == .failed;
+    return MobileRecordingChip(
+      editor: _editorController,
+      showStatsWhileRecording: failed,
+      stats: failed
+          ? Semantics(
+              liveRegion: true,
+              child: FittedBox(
+                fit: .scaleDown,
+                child: Text(
+                  context.l10n.diary.unsaved,
+                  style: style.dangerText,
+                ),
+              ),
+            )
+          : Consumer(
+              builder: (context, ref, _) {
+                final words = ref.watch(
+                  kvValueProvider(MoodiaryKVs.showWordCount),
+                );
+                final time = ref.watch(
+                  kvValueProvider(MoodiaryKVs.showWritingTime),
+                );
+                return ListenableBuilder(
+                  listenable: Listenable.merge([
+                    if (words) _stats.characterCount,
+                    if (time) _session.elapsed,
+                  ]),
+                  builder: (context, _) {
+                    final count = _stats.characterCount.value;
+                    final stats = [
+                      if (words && count != null)
+                        context.l10n.diary.wordCount(count: count),
+                      if (time)
+                        TimeFormat.mediaDuration(
+                          Duration(seconds: _session.elapsed.value),
+                        ),
+                    ];
+                    return Text(
+                      stats.join(' · '),
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: style.textMuted.tabular,
+                    );
+                  },
+                );
+              },
             ),
-          ),
-        ),
-      if (showTime)
-        ValueListenableBuilder<int>(
-          valueListenable: _session.elapsed,
-          builder: (_, sec, _) => _pillSeg(
-            LucideIcons.timer,
-            _fmtDuration(sec),
-            typo.bodySmall.textMuted,
-          ),
-        ),
-    ];
-    return Row(
-      children: [
-        for (final (i, seg) in stats.indexed) ...[
-          if (i > 0) Text(' · ', style: typo.bodySmall.textMuted),
-          seg,
-        ],
-        const Spacer(),
-        _saveSeg(),
-      ],
     );
-  }
-
-  Widget _pillSeg(IconData icon, String text, TextStyle style) {
-    return Row(
-      mainAxisSize: .min,
-      children: [
-        Icon(icon, size: 14, color: style.color),
-        const SizedBox(width: 4),
-        Text(
-          text,
-          style: style.copyWith(fontFeatures: const [.tabularFigures()]),
-        ),
-      ],
-    );
-  }
-
-  Widget _saveSeg() {
-    final typo = context.theme.typography;
-    switch (_session.saveStatus) {
-      case .saving:
-        return Row(
-          mainAxisSize: .min,
-          children: [
-            const MSpinner(size: MSpinner.xs),
-            const SizedBox(width: 4),
-            Text(context.l10n.diary.saving, style: typo.bodySmall.textMuted),
-          ],
-        );
-      case .saved:
-        return _pillSeg(
-          LucideIcons.circleCheck,
-          context.l10n.diary.saved,
-          typo.bodySmall.textMuted,
-        );
-      case .failed:
-        return _pillSeg(
-          LucideIcons.circleAlert,
-          context.l10n.diary.unsaved,
-          typo.bodySmall.dangerText,
-        );
-      case .idle:
-        return _pillSeg(
-          LucideIcons.cloudCheck,
-          context.l10n.diary.autoSaved,
-          typo.bodySmall.textMuted,
-        );
-    }
   }
 
   Future<void> _enterEdit({bool focus = true}) async {
@@ -438,7 +447,17 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     if (showKeyboard) _editorController.focusWhenReady();
   }
 
-  Future<void> _saveAndExit() async {
+  Future<void> _navigate(Future<void> Function() action) async {
+    if (_navigating) return;
+    setState(() => _navigating = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _navigating = false);
+    }
+  }
+
+  Future<void> _saveAndExit() => _navigate(() async {
     final session = _session;
     final result = await session.saveAndExit();
     if (!session.active || result == .cancelled) return;
@@ -448,7 +467,7 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     }
     if (result == .saved) toast.success(message: l10n.diary.saved);
     _editorController.panel.hide();
-  }
+  });
 
   Widget _buildBody(Diary diary) => DiaryEditorView(
     diary: diary,
@@ -456,28 +475,21 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     metadata: _metadata,
     onOpenDiary: _openLinkedDiary,
     dateText: TimeFormat.anchorDate(diary.time),
-    statusBar: _session.editing ? _statusBar() : null,
   );
 
-  Future<void> _openLinkedDiary(String id) async {
-    if (_hopping) return;
+  Future<void> _openLinkedDiary(String id) => _navigate(() async {
     if (id == _session.id) return;
-    _hopping = true;
     final revision = _routeRevision;
-    try {
-      final target = await ref
-          .read(diaryRepositoryProvider)
-          .getDiaryByBusinessId(id);
-      if (!mounted || revision != _routeRevision) return;
-      if (target == null) {
-        toast.error(message: context.l10n.diary.linkNotFound);
-        return;
-      }
-      await _hopTo(target);
-    } finally {
-      _hopping = false;
+    final target = await ref
+        .read(diaryRepositoryProvider)
+        .getDiaryByBusinessId(id);
+    if (!mounted || revision != _routeRevision) return;
+    if (target == null) {
+      toast.error(message: context.l10n.diary.linkNotFound);
+      return;
     }
-  }
+    await _hopTo(target);
+  });
 
   Future<void> _hopTo(Diary target) async {
     if (!await _flushBeforeHop()) return;
@@ -492,40 +504,37 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     await _showEntry(target, scrollY: 0);
   }
 
-  Future<void> _goHistory(int delta) async {
-    if (_hopping) return;
-    _hopping = true;
+  Future<void> _goHistory(int delta) => _navigate(() async {
     final revision = _routeRevision;
-    try {
-      if (!await _flushBeforeHop()) return;
-      _hops.current?.scrollY = _editorController.getScrollY();
-      if (!mounted) return;
-      while (true) {
-        final entry = _hops.peek(delta);
-        if (entry == null) return;
-        final target = await ref
-            .read(diaryRepositoryProvider)
-            .getDiaryByBusinessId(entry.diaryId);
-        if (!mounted || revision != _routeRevision) return;
-        if (target == null) {
-          _hops.dropNext(delta);
-          continue;
-        }
-        _hops.move(delta);
-        await _showEntry(target, scrollY: entry.scrollY);
-        return;
+    if (!await _flushBeforeHop()) return;
+    _hops.current?.scrollY = _editorController.getScrollY();
+    if (!mounted) return;
+    while (true) {
+      final entry = _hops.peek(delta);
+      if (entry == null) return;
+      final target = await ref
+          .read(diaryRepositoryProvider)
+          .getDiaryByBusinessId(entry.diaryId);
+      if (!mounted || revision != _routeRevision) return;
+      if (target == null) {
+        _hops.dropNext(delta);
+        continue;
       }
-    } finally {
-      _hopping = false;
+      _hops.move(delta);
+      await _showEntry(target, scrollY: entry.scrollY);
+      return;
     }
-  }
+  });
 
   Future<bool> _flushBeforeHop() async {
     final session = _session;
     final revision = _routeRevision;
-    final ok = await session.flush();
+    _editorController.panel.hide();
+    final ok = await session.flush(leaving: true);
     if (!session.active || revision != _routeRevision) return false;
-    if (!ok) toast.error(message: l10n.diary.saveFailed);
+    if (!ok && !_editorController.recording.active) {
+      toast.error(message: l10n.diary.saveFailed);
+    }
     return ok;
   }
 

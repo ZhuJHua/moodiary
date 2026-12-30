@@ -1,27 +1,22 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
-import '../toolbar/edge_fade_scroll.dart';
+import '../toolbar/mobile_editor_toolbar.dart';
 import '../toolbar/toolbar_tools.dart';
 
-class MobileEditorToolbarSettingPage extends ConsumerStatefulWidget {
+class MobileEditorToolbarSettingPage extends StatefulWidget {
   const MobileEditorToolbarSettingPage({super.key});
 
   @override
-  ConsumerState<MobileEditorToolbarSettingPage> createState() =>
+  State<MobileEditorToolbarSettingPage> createState() =>
       _MobileEditorToolbarSettingPageState();
 }
 
 enum _Menu { reset }
 
 class _MobileEditorToolbarSettingPageState
-    extends ConsumerState<MobileEditorToolbarSettingPage> {
-  late final _canTakePhoto = ref.read(filePickerProvider).canTakePhoto;
-  bool _supported(ToolbarTool tool) => _canTakePhoto || tool != .camera;
-  List<ToolbarTool> _load() => ToolbarPrefs.load().where(_supported).toList();
-  late List<ToolbarTool> _shown = _load();
+    extends State<MobileEditorToolbarSettingPage> {
+  late List<ToolbarTool> _shown = ToolbarPrefs.load();
 
   Set<ToolbarTool>? _removing;
 
@@ -32,7 +27,7 @@ class _MobileEditorToolbarSettingPageState
 
   void _reset() {
     ToolbarPrefs.reset();
-    setState(() => _shown = _load());
+    setState(() => _shown = ToolbarPrefs.load());
   }
 
   void _reorder(int from, int to) {
@@ -61,7 +56,7 @@ class _MobileEditorToolbarSettingPageState
     final removing = _removing;
     final available = [
       for (final tool in ToolbarTool.values)
-        if (_supported(tool) && !_shown.contains(tool)) tool,
+        if (tool != .insert && !_shown.contains(tool)) tool,
     ];
     return PopScope(
       canPop: removing == null,
@@ -192,39 +187,16 @@ class _Preview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colors;
-    Widget icon(IconData data, {bool dim = false}) => SizedBox.square(
-      dimension: 40,
-      child: AnimatedOpacity(
-        opacity: dim ? 0.3 : 1,
-        duration: const Duration(milliseconds: 150),
-        child: Icon(data, size: 20, color: colors.text),
-      ),
-    );
-    return Padding(
-      padding: const .symmetric(horizontal: 10, vertical: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: EdgeFadeScroll(
-              child: Row(
-                spacing: 2,
-                children: [
-                  for (final tool in tools)
-                    icon(tool.icon, dim: dimmed.contains(tool)),
-                ],
-              ),
-            ),
-          ),
-          if (tools.isNotEmpty)
-            Container(
-              width: 1,
-              height: 22,
-              margin: const .symmetric(horizontal: 4),
-              color: colors.divider,
-            ),
-          icon(LucideIcons.chevronDown),
-        ],
+    return ColoredBox(
+      color: context.theme.colors.sunken,
+      child: MobileEditorToolbar(
+        preview: true,
+        tools: tools,
+        selectedOf: (_) => false,
+        enabledOf: (tool) => !dimmed.contains(tool),
+        onTool: (_) {},
+        keyboardShown: true,
+        onKeyboardToggle: () {},
       ),
     );
   }

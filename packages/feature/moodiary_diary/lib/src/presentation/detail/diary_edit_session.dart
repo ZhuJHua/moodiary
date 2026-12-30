@@ -31,6 +31,8 @@ class DiaryEditSession extends ChangeNotifier with WidgetsBindingObserver {
       _registry.markEdited();
       _hold();
     };
+    editor.photos.addListener(_mediaChanged);
+    editor.recording.addListener(_mediaChanged);
     _unregisterMedia = _registry.registerMediaReload(_reloadMedia);
     _unregisterFlush = _registry.registerFlush(flush);
     if (diaryId != null) _open(diaryId);
@@ -136,7 +138,7 @@ class DiaryEditSession extends ChangeNotifier with WidgetsBindingObserver {
         diary.content == _shownContent) {
       return;
     }
-    if (dirty || _pendingInput) {
+    if (dirty || _pendingInput || _mediaPending) {
       throw StateError('Diary changed during media update');
     }
     await showDocument(diary, scrollY: editor.getScrollY());
@@ -187,7 +189,21 @@ class DiaryEditSession extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// Sync skips a held diary, so hold it only around input and unsaved edits.
+  bool _mediaPending = false;
+  void _mediaChanged() {
+    final pending = editor.hasPendingMedia;
+    if (pending == _mediaPending) return;
+    _mediaPending = pending;
+    if (pending) {
+      _registry.markEdited();
+      _hold();
+    } else {
+      _releaseIfIdle();
+    }
+  }
+
+  // Sync skips a held diary, so hold it only around input, pending media and
+  // unsaved edits.
   void _hold() {
     if (!active || !editing) return;
     if (_reserved == null) {
@@ -201,7 +217,9 @@ class DiaryEditSession extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _releaseIfIdle() {
-    if (editing && !dirty && !_pendingInput) _releaseEditing();
+    if (editing && !dirty && !_pendingInput && !_mediaPending) {
+      _releaseEditing();
+    }
   }
 
   void leaveEdit() {
@@ -241,8 +259,15 @@ class DiaryEditSession extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<bool> flush() async {
+  Future<bool> _finishMedia() async {
+    _debounce?.cancel();
+    if (editor.photos.active) await editor.finishPhotos();
+    return editor.finishRecording();
+  }
+
+  Future<bool> flush({bool leaving = false}) async {
     if (!active) return true;
+    if (leaving && !await _finishMedia()) return false;
     await editor.flush();
     if (dirty) await _save();
     _releaseIfIdle();
@@ -274,6 +299,7 @@ class DiaryEditSession extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<DiaryExitResult> saveAndExit() async {
     final current = editingCheck();
+    if (!await _finishMedia()) return .cancelled;
     await editor.flush();
     if (!current()) return .cancelled;
     final changed = dirty;
@@ -317,6 +343,8 @@ class DiaryEditSession extends ChangeNotifier with WidgetsBindingObserver {
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     editor.onDocumentEdited = null;
+    editor.photos.removeListener(_mediaChanged);
+    editor.recording.removeListener(_mediaChanged);
     _unregisterMedia();
     _unregisterFlush();
     _guard.close();

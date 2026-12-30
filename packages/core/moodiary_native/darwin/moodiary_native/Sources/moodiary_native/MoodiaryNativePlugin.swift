@@ -7,9 +7,15 @@ import AppKit
 import UserNotifications
 
 public class MoodiaryNativePlugin: NSObject, FlutterPlugin {
+  #if os(iOS)
+  private let photos: PhotoLibrary
+  #endif
   private let reminders: ReminderNotifications
 
   private init(messenger: FlutterBinaryMessenger) {
+    #if os(iOS)
+    photos = PhotoLibrary(messenger: messenger)
+    #endif
     reminders = ReminderNotifications(messenger: messenger)
   }
 
@@ -28,6 +34,7 @@ public class MoodiaryNativePlugin: NSObject, FlutterPlugin {
     ImageTransferApiSetup.setUp(binaryMessenger: messenger, api: ImageTransfer())
     FileStagingApiSetup.setUp(binaryMessenger: messenger, api: FileStaging())
     #if os(iOS)
+    PhotoLibraryApiSetup.setUp(binaryMessenger: messenger, api: plugin.photos)
     registrar.addApplicationDelegate(plugin)
     registrar.addSceneDelegate(plugin)
     KeyboardHeightStreamHandler.register(with: messenger, streamHandler: KeyboardHeight())
@@ -39,6 +46,7 @@ public class MoodiaryNativePlugin: NSObject, FlutterPlugin {
 
   #if os(iOS)
   public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+    photos.detach()
     reminders.detach()
   }
   #endif
