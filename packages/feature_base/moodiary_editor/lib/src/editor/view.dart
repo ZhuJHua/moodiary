@@ -338,7 +338,11 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
               Positioned.fill(
                 child: _LinkPreviewLayer(hovered: _hoveredLink, load: load),
               ),
-            _LinkSuggestions(host: host, docked: !widget.compactHeader),
+            _LinkSuggestions(
+              host: host,
+              docked: !widget.compactHeader,
+              panel: widget.controller?.panel,
+            ),
           ],
         ),
       ),

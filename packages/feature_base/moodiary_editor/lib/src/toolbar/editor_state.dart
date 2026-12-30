@@ -48,6 +48,8 @@ typedef EditorLinkInfo = ({String href, String text});
 
 typedef EditorDiaryLink = ({String id, String label});
 
+typedef DiaryLinkPreview = ({String text, String date, String? category});
+
 @freezed
 abstract class EditorState with _$EditorState {
   const factory EditorState({

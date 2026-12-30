@@ -18,6 +18,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../application/photo_imports.dart';
 import '../../data/markdown_media.dart';
 import '../../editor/editor_widget.dart';
+import '../../toolbar/editor_state.dart';
 import '../../toolbar/editor_toolbar_host.dart';
 import '../../toolbar/insert_item.dart';
 import 'record_sheet.dart';

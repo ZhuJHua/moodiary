@@ -3,6 +3,7 @@ part of 'editor_widget.dart';
 const double _suggestionWidth = 320;
 const double _suggestionMaxHeight = 280;
 const double _dockedMaxHeight = 194;
+const double _dockedMaxWidth = 520;
 const double _dockedInset = 8;
 const double _anchorGap = 6;
 
@@ -52,34 +53,53 @@ class _AnchoredLayout extends SingleChildLayoutDelegate {
 }
 
 class _LinkSuggestions extends StatelessWidget {
-  const _LinkSuggestions({required this.host, required this.docked});
+  const _LinkSuggestions({
+    required this.host,
+    required this.docked,
+    this.panel,
+  });
   final MoodiaryEditorHost host;
+  final ImePanelController<EditorPanel>? panel;
 
   /// Above the mobile toolbar instead of at the caret.
   final bool docked;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([host.editor.suggestion, host.focusTarget]),
+    listenable: Listenable.merge([
+      host.editor.suggestion,
+      host.focusTarget,
+      panel,
+    ]),
     builder: (context, _) {
       final suggestion = host.editor.suggestion.value;
       if (suggestion == null ||
           host.readOnly ||
-          host.focusTarget.value != .editor) {
+          host.focusTarget.value != .editor ||
+          panel?.type == .custom) {
         return const SizedBox.shrink();
       }
-      final panel = _SuggestionPanel(
+      final list = _SuggestionPanel(
         suggestion: suggestion,
         docked: docked,
         onHighlight: host.editor.highlightReferenceSuggestion,
-        onPick: host.editor.insertReference,
+        onPick: (item) {
+          if (docked) MHaptics.selection(context);
+          host.editor.insertReference(item);
+        },
       );
       if (docked) {
         return Positioned(
-          left: 10,
-          right: 10,
+          left: _dockedInset,
+          right: _dockedInset,
           bottom: _dockedInset,
-          child: panel,
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _dockedMaxWidth),
+              child: list,
+            ),
+          ),
         );
       }
       final trigger = suggestion.triggerRect, caret = suggestion.caretRect;
@@ -100,7 +120,7 @@ class _LinkSuggestions extends StatelessWidget {
               caret.bottom,
             ),
           ),
-          child: panel,
+          child: list,
         ),
       );
     },
@@ -163,69 +183,65 @@ class _SuggestionPanelState extends State<_SuggestionPanel> {
     final suggestion = widget.suggestion, docked = widget.docked;
     final query = suggestion.itemsQuery;
     final double inset = docked ? 6 : 4;
-    return ExcludeFocus(
-      child: MSurface.floating(
-        radius: docked ? 20 : 12,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: docked ? _dockedMaxHeight : _suggestionMaxHeight,
-          ),
-          child: SingleChildScrollView(
-            controller: _scroll,
-            primary: false,
-            padding: EdgeInsets.symmetric(
-              horizontal: inset,
-              vertical: inset - _SuggestionRow.gap,
-            ),
-            child: Column(
-              mainAxisSize: .min,
-              crossAxisAlignment: .stretch,
-              children: [
-                if (suggestion.items.isEmpty)
-                  Padding(
-                    padding: const .symmetric(horizontal: 14, vertical: 9),
-                    child: Text(
-                      suggestion.loading
-                          ? l10n.searching
-                          : query == ''
-                          ? l10n.noOthers
-                          : l10n.noMatch,
-                      style: theme.typography.bodyMedium.textMuted,
-                    ),
-                  )
-                else if (query == '')
-                  Padding(
-                    padding: .fromLTRB(14, docked ? 8 : 6, 12, docked ? 4 : 3),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        l10n.recent,
-                        style: theme.typography.labelSmall.textMuted,
-                      ),
-                    ),
+    final list = ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: docked ? _dockedMaxHeight : _suggestionMaxHeight,
+      ),
+      child: SingleChildScrollView(
+        controller: _scroll,
+        primary: false,
+        padding: EdgeInsets.symmetric(
+          horizontal: inset,
+          vertical: inset - _SuggestionRow.gap,
+        ),
+        child: Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: .stretch,
+          children: [
+            if (suggestion.items.isEmpty)
+              Padding(
+                padding: const .symmetric(horizontal: 14, vertical: 9),
+                child: Text(
+                  suggestion.loading
+                      ? l10n.searching
+                      : query == ''
+                      ? l10n.noOthers
+                      : l10n.noMatch,
+                  style: theme.typography.bodyMedium.textMuted,
+                ),
+              )
+            else if (query == '')
+              Padding(
+                padding: .fromLTRB(14, docked ? 8 : 6, 12, docked ? 4 : 3),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    l10n.recent,
+                    style: theme.typography.labelSmall.textMuted,
                   ),
-                for (final (index, item) in suggestion.items.indexed)
-                  if (item is _LinkItem)
-                    MouseRegion(
-                      onHover: (_) => widget.onHighlight(index),
-                      child: _SuggestionRow(
-                        key: index == suggestion.selectedIndex
-                            ? _current
-                            : null,
-                        candidate: item.candidate,
-                        query: query ?? '',
-                        docked: docked,
-                        inset: inset,
-                        current: !docked && index == suggestion.selectedIndex,
-                        onTap: () => widget.onPick(item),
-                      ),
-                    ),
-              ],
-            ),
-          ),
+                ),
+              ),
+            for (final (index, item) in suggestion.items.indexed)
+              if (item is _LinkItem)
+                MouseRegion(
+                  onHover: (_) => widget.onHighlight(index),
+                  child: _SuggestionRow(
+                    key: index == suggestion.selectedIndex ? _current : null,
+                    candidate: item.candidate,
+                    query: query ?? '',
+                    docked: docked,
+                    inset: inset,
+                    current: !docked && index == suggestion.selectedIndex,
+                    onTap: () => widget.onPick(item),
+                  ),
+                ),
+          ],
         ),
       ),
     );
+    return docked
+        ? FloatingCard(padding: .zero, child: list)
+        : ExcludeFocus(child: MSurface.floating(radius: 12, child: list));
   }
 }
 

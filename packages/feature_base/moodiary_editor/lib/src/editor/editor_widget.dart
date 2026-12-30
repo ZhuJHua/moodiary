@@ -28,6 +28,7 @@ import '../ime/ime_panel.dart';
 import '../media.dart';
 import '../toolbar/editor_command.dart';
 import '../toolbar/editor_state.dart';
+import '../toolbar/floating_bars.dart';
 import '../toolbar/insert_item.dart';
 import '../toolbar/link_sheet.dart';
 
@@ -56,8 +57,6 @@ typedef DiaryLinkCandidate = ({
   String? date,
   String? excerpt,
 });
-
-typedef DiaryLinkPreview = ({String text, String date, String? category});
 
 void _log(String msg, {Object? error, StackTrace? stack, int level = 0}) {
   developer.log(

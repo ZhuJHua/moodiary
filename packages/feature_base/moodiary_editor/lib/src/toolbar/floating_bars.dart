@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
-import '../editor/editor_widget.dart' show DiaryLinkPreview;
 import 'editor_state.dart';
 import 'toolbar_button.dart';
 
