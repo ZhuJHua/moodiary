@@ -25,48 +25,29 @@ class _RecordSheetState extends State<RecordSheet> {
     super.dispose();
   }
 
-  bool get _current => ModalRoute.isCurrentOf(context) == true;
-
-  Future<void> _cancel() async {
-    if (_record.phase == .finishing) return;
-    await _record.cancel();
-    if (mounted && _current) Navigator.of(context).pop();
-  }
-
   Future<void> _toggle() async {
     try {
-      switch (_record.phase) {
-        case .recording:
-          await _record.pause(.user);
-        case .paused:
-          await _record.resume();
-        case .idle || .denied:
-          await _record.start();
-        default:
-          return;
-      }
+      await switch (_record.phase) {
+        .recording => _record.pause(.user),
+        .paused => _record.resume(),
+        _ => _record.start(),
+      };
     } catch (_) {
-      if (mounted && _current) {
-        toast.error(message: context.l10n.editor.recording.failed);
-      }
+      toast.error(message: l10n.editor.recording.failed);
     }
   }
 
   Future<void> _stopAndSave() async {
     try {
       await _record.finish((file) async {
-        if (!mounted || !_current) return false;
         final name = _nameController.text.trim();
         Navigator.of(context).pop<RecordSaveResult>((
           fileName: file.fileName,
           name: name.isEmpty ? null : name,
         ));
-        return true;
       });
     } catch (_) {
-      if (mounted && _current) {
-        toast.error(message: context.l10n.editor.recording.failed);
-      }
+      toast.error(message: l10n.editor.recording.failed);
     }
   }
 
@@ -145,7 +126,7 @@ class _RecordSheetState extends State<RecordSheet> {
               MButton(
                 variant: .plain,
                 label: l10n.common.cancel,
-                onPressed: finishing ? null : _cancel,
+                onPressed: finishing ? null : () => Navigator.of(context).pop(),
               ),
               MIconButton(
                 tone: .filled,

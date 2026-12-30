@@ -10,8 +10,8 @@ String recordingStatus(Translations l10n, RecordingController controller) {
     .starting => labels.starting,
     .recording => labels.active,
     .denied => labels.denied,
-    // The outgoing panel stays mounted while the keyboard covers it.
-    .idle when controller.pendingDiscard != null => labels.paused,
+    // The outgoing panel is still fading.
+    .idle when controller.discarded => labels.paused,
     .idle || .finishing => labels.finishing,
     .paused => switch (controller.reason) {
       .background => labels.background,

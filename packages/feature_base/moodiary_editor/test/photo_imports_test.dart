@@ -69,61 +69,45 @@ void main() {
     queue.dispose();
     library.dir.deleteSync(recursive: true);
   });
-  testWidgets(
-    'exports two, waits for retry and commits in order one at a time',
-    (tester) async {
-      final first = Completer<String>();
-      final saves = <String>[];
-      queue.add(library, [_asset('a'), _asset('b'), _asset('c')], target, (
-        a,
-        file,
-      ) async {
-        saves.add(a.id);
-        return a.id == 'a' ? first.future : a.id;
-      });
-      expect(library.jobs.keys, ['a', 'b']);
-      library.finish('b');
-      await tester.pump();
-      expect(library.jobs.keys, ['a', 'b', 'c']);
-      expect(queue.visible, isEmpty);
-      library.finish('c');
-      library.jobs['a']!.completeError(const PhotoException(.offline));
-      await tester.pump();
-      expect(queue.visible.single.error, PhotoError.offline);
-      expect(saves, isEmpty);
-      queue.retry(queue.visible.single);
-      library.finish('a');
-      await tester.pump(const Duration(milliseconds: 301));
-      expect(saves, ['a']);
-      expect(queue.visible.length, 3);
-      first.complete('a');
-      await tester.pump();
-      expect(target.added, ['a', 'b', 'c']);
-      expect(target.closed, isTrue);
-      expect(queue.active, isFalse);
-    },
-  );
-  testWidgets(
-    'cancel frees a slot, leaving drops cloud and drains local work',
-    (tester) async {
-      queue.add(
-        library,
-        [_asset('cancel'), _asset('remote'), _asset('local')],
-        target,
-        save,
-      );
-      await tester.pump(const Duration(milliseconds: 310));
-      queue.remove(queue.visible.first);
-      await tester.pump();
-      final exit = queue.finish();
-      library.progress['remote']!(.1);
-      await tester.pump();
-      expect(library.cancelled, ['cancel', 'remote']);
-      library.finish('local');
-      await tester.pump();
-      expect(await exit, 1);
-      expect(target.added, ['local']);
-      expect(queue.active, isFalse);
-    },
-  );
+  testWidgets('imports in order, and a failure holds its place until retry', (
+    tester,
+  ) async {
+    queue.add(library, [_asset('a'), _asset('b')], target, save);
+    expect(library.jobs.keys, ['a']);
+    expect(queue.visible, isEmpty);
+    library.jobs['a']!.completeError(const PhotoException(.offline));
+    await tester.pump();
+    expect(queue.visible.first.error, PhotoError.offline);
+    expect(library.jobs.keys, ['a']);
+    queue.retry(queue.visible.first);
+    library.finish('a');
+    await tester.pump();
+    library.finish('b');
+    await tester.pump();
+    expect(target.added, ['a', 'b']);
+    expect(target.closed, isTrue);
+    expect(queue.active, isFalse);
+  });
+  testWidgets('leaving drops a remote photo and finishes local ones', (
+    tester,
+  ) async {
+    queue.add(
+      library,
+      [_asset('cancel'), _asset('remote'), _asset('local')],
+      target,
+      save,
+    );
+    await tester.pump(const Duration(milliseconds: 310));
+    queue.remove(queue.visible.first);
+    await tester.pump();
+    final exit = queue.finish();
+    library.progress['remote']!(.1);
+    await tester.pump();
+    expect(library.cancelled, ['cancel', 'remote']);
+    library.finish('local');
+    await tester.pump();
+    expect(await exit, 1);
+    expect(target.added, ['local']);
+    expect(queue.active, isFalse);
+  });
 }

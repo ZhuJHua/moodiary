@@ -95,8 +95,6 @@ abstract interface class PhotoLibrary {
     int limit = 80,
   });
 
-  /// The subset of [ids] still in the library.
-  Future<Set<String>> existing(List<String> ids);
   PhotoOperation<PhotoPixels> thumbnail(
     String id,
     int size, {
@@ -119,10 +117,7 @@ extension PhotoLibraryAccess on PhotoLibrary {
   };
 }
 
-/// Shots are saved to the library, so both calls need access to it.
 abstract interface class PhotoCamera {
+  /// Saves the shot to the library, so it needs access to it.
   Future<PhotoAsset?> capture({required bool video});
-
-  /// Returns the shot Android delivered after it reclaimed the activity.
-  Future<PhotoAsset?> recover();
 }

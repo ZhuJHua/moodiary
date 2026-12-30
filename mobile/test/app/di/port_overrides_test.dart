@@ -22,6 +22,7 @@ import 'package:moodiary_sync/moodiary_sync.dart';
 class _LocalArchive extends Fake implements LocalArchive {}
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('mobile composition root binds all required ports', () {
     final root = Directory.systemTemp.createTempSync('mobile-ports-');
     addTearDown(() => root.delete(recursive: true));

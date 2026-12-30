@@ -10,30 +10,15 @@ func photoError(_ code: String, _ error: Error? = nil) -> PigeonError {
 
 func mapPhotoError(_ error: Error) -> PigeonError {
   if let known = error as? PigeonError { return known }
-  let ns = error as NSError
-  let code: String
-  switch ns.domain {
-  case PHPhotosErrorDomain:
-    switch PHPhotosError.Code(rawValue: ns.code) {
-    case .userCancelled: code = "cancelled"
-    case .networkError, .networkAccessRequired, .libraryVolumeOffline: code = "offline"
-    case .notEnoughSpace: code = "noSpace"
-    case .accessRestricted, .accessUserDenied: code = "noAccess"
-    case .identifierNotFound, .missingResource: code = "notFound"
-    default: code = "unknown"
-    }
-  case NSURLErrorDomain: code = ns.code == NSURLErrorCancelled ? "cancelled" : "offline"
-  case NSPOSIXErrorDomain where ns.code == ENOSPC: code = "noSpace"
-  case NSCocoaErrorDomain:
-    switch ns.code {
-    case NSFileWriteOutOfSpaceError: code = "noSpace"
-    case NSFileReadNoSuchFileError, NSFileNoSuchFileError: code = "notFound"
-    case NSFileReadNoPermissionError, NSFileWriteNoPermissionError: code = "noAccess"
-    default: code = "unknown"
-    }
-  default: code = "unknown"
+  if (error as? CocoaError)?.code == .fileWriteOutOfSpace { return photoError("noSpace", error) }
+  if error is URLError { return photoError("offline", error) }
+  switch (error as? PHPhotosError)?.code {
+  case .userCancelled: return photoError("cancelled", error)
+  case .networkError, .networkAccessRequired: return photoError("offline", error)
+  case .notEnoughSpace: return photoError("noSpace", error)
+  case .identifierNotFound, .missingResource: return photoError("notFound", error)
+  default: return photoError("unknown", error)
   }
-  return photoError(code, error)
 }
 
 // A cancel may arrive while the worker is still resolving the asset.
@@ -164,13 +149,7 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
     return try await index.page(album, kind, offset, limit)
   }
 
-  func existing(ids: [String]) async throws -> [String] {
-    try requireAccess()
-    return await index.existing(ids)
-  }
-
   @MainActor func save(path: String, isVideo: Bool) async throws -> LibraryAsset {
-    if access() == .notDetermined { _ = try await request() }
     try requireAccess()
     do { return try await index.save(path, isVideo) }
     catch { throw mapPhotoError(error) }
@@ -194,14 +173,12 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
     defer { requests[token] = nil }
     let asset = try await index.asset(id)
     do {
-      let file = try await request.export(asset) { [weak self] fraction in
+      return try await request.export(asset) { [weak self] fraction in
         Task { @MainActor in
           guard let self, self.requests[token] != nil else { return }
           try? await self.events.progress(token: token, fraction: fraction)
         }
       }
-      try? await events.progress(token: token, fraction: 1)
-      return file
     } catch { throw mapPhotoError(error) }
   }
 }

@@ -70,7 +70,6 @@ class _StyleChoice extends StatelessWidget {
     final theme = context.theme;
     final colors = theme.colors;
     final label = _variantLabel(context, variant);
-    final caption = Text(label, style: theme.typography.labelSmall.textMuted);
     final outer = MuiRadius.of(context) ?? theme.containerBorderRadius(.group);
     final radius = BorderRadius.circular(
       min(MuiRadius.forHeight(64), outer.topLeft.x),
@@ -105,16 +104,16 @@ class _StyleChoice extends StatelessWidget {
                 data: IconThemeData(color: colors.textMuted),
                 child: _RulePreview(variant),
               ),
-              if (context.theme.density.mode != .pointer)
-                Flexible(
-                  child: FittedBox(
-                    alignment: .centerLeft,
-                    fit: .scaleDown,
-                    child: caption,
+              Flexible(
+                child: FittedBox(
+                  alignment: .centerLeft,
+                  fit: .scaleDown,
+                  child: Text(
+                    label,
+                    style: theme.typography.labelSmall.textMuted,
                   ),
-                )
-              else
-                caption,
+                ),
+              ),
             ],
           ),
         ),

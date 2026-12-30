@@ -139,7 +139,7 @@ class _LimitedNotice extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                t.limitedTip(count: source.visibleCount),
+                t.limitedTip,
                 style: context.theme.typography.bodySmall.withColor(
                   context.theme.colors.text,
                 ),

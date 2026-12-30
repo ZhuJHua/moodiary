@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:moodiary_files/moodiary_files.dart';
-import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:record/record.dart';
 
@@ -27,126 +25,95 @@ class RecordingController extends ChangeNotifier {
   StreamSubscription<RecordState>? _states;
   StreamSubscription<Amplitude>? _levels;
   String? _path;
-  late String _name;
-  late DateTime _startedAt;
-  bool _stopped = false;
+  late RecordingFile _file;
   bool _disposed = false;
-  @visibleForTesting
-  Future<void> get settled => _tail;
-  bool _pausing = false;
-  bool _resuming = false;
-  Future<void> _tail = Future.value();
-  Future<void>? _finish;
-  Object? _discard;
-  Object? get pendingDiscard => _discard;
 
   RecordingPhase _phase = .idle;
   RecordingPhase get phase => _phase;
   RecordingPause? _reason;
   RecordingPause? get reason => _reason;
   bool get active => _phase != .idle && _phase != .denied;
+
+  /// The system ended the take, so it can be kept but not resumed.
+  bool get stopped => _stopped && _phase == .paused;
+  bool _stopped = false;
   bool get canResume => _phase == .paused && !_stopped;
-  bool get stopped => _phase == .paused && _stopped;
+
+  /// The take is discarded but its file waits for [undoDiscard].
+  bool get discarded => _discarded;
+  bool _discarded = false;
+
   final _watch = Stopwatch();
   Duration get elapsed => _watch.elapsed;
-  Timer? _timer;
   final _seconds = ValueNotifier(0);
   ValueListenable<int> get seconds => _seconds;
   final _samples = ValueNotifier(0);
   ValueListenable<int> get samples => _samples;
   static const sampleInterval = Duration(milliseconds: 40);
   static const _capacity = 256;
-  late final _buffer = List<double>.filled(_capacity, 0);
+  final _buffer = List<double>.filled(_capacity, 0);
   int get sampleCount => min(_capacity, _samples.value);
   double sample(int age) => _buffer[(_samples.value - 1 - age) % _capacity];
 
-  // Native operations cannot overlap, including cancellation during a start.
+  // One operation at a time, so each sees the phase the last one left.
+  Future<void> _tail = Future.value();
   Future<void> _enqueue(Future<void> Function() operation) {
     final next = _tail.then((_) => operation());
-    _tail = next.catchError((Object error, StackTrace stack) {
-      logger.e('Recording failed', error: error, stackTrace: stack);
-    });
+    _tail = next.catchError((_) {});
     return next;
   }
 
-  void _tick() {
-    if (_disposed) return;
-    _seconds.value = elapsed.inSeconds;
-    if (_watch.isRunning) {
-      _timer = Timer(
-        Duration(milliseconds: 1000 - elapsed.inMilliseconds % 1000),
-        _tick,
-      );
-    }
-  }
-
   void _set(RecordingPhase phase, [RecordingPause? reason]) {
-    _timer?.cancel();
-    if (phase == .recording) {
-      _watch.start();
-    } else {
-      _watch.stop();
-    }
+    if (_disposed) return;
+    phase == .recording ? _watch.start() : _watch.stop();
     _phase = phase;
     _reason = reason;
-    if (!_disposed) {
-      _tick();
-      notifyListeners();
-    }
+    notifyListeners();
   }
 
   Future<void> start({
     bool request = true,
     Future<void> Function()? beforeStart,
-  }) {
-    if (_disposed || active || _finish != null) return Future.value();
-    _discard = null;
+  }) async {
+    if (active) return;
     _watch.reset();
+    _seconds.value = 0;
     _samples.value = 0;
+    _discarded = false;
     _set(.starting);
-    return _enqueue(() async {
+    await _enqueue(() async {
       try {
-        if (_recorder != null || _path != null) await _release();
-        if (_disposed || _phase != .starting) return;
+        await _release();
         final recorder = _recorder = _createRecorder();
-        final granted = await recorder.hasPermission(request: request);
-        if (_disposed || _phase != .starting) return;
-        if (!granted) {
+        if (!await recorder.hasPermission(request: request)) {
           await _release();
-          if (_phase == .starting) _set(.denied);
+          _set(.denied);
           return;
         }
         await beforeStart?.call();
-        if (_disposed || _phase != .starting) return;
-        _name = 'audio-${uuidV7()}.m4a';
-        final path = _path = _filePath(_name);
-        MediaHolds.add(.audio, _name);
-        _states = recorder.onStateChanged().listen(
-          _stateChanged,
-          onError: (Object _) => _stateChanged(.pause),
-        );
-        _startedAt = DateTime.now();
+        _file = (fileName: 'audio-${uuidV7()}.m4a', startedAt: DateTime.now());
+        MediaHolds.add(.audio, _file.fileName);
+        final path = _path = _filePath(_file.fileName);
+        _states = recorder.onStateChanged().listen(_stateChanged);
         await recorder.start(
           const RecordConfig(
             androidConfig: AndroidRecordConfig(useLegacy: true),
           ),
           path: path,
         );
-        if (_disposed || _phase == .finishing) return;
-        _levels = recorder
-            .onAmplitudeChanged(sampleInterval)
-            .listen(_sample, onError: (Object _) {});
-        if (_phase == .starting) _set(.recording);
+        _levels = recorder.onAmplitudeChanged(sampleInterval).listen(_sample);
+        _set(.recording);
       } catch (_) {
         await _release();
-        if (_phase != .finishing) _set(.idle);
+        _set(.idle);
         rethrow;
       }
     });
   }
 
   void _sample(Amplitude amp) {
-    if (_disposed || _phase != .recording) return;
+    if (_phase != .recording) return;
+    _seconds.value = elapsed.inSeconds;
     // Both native recorders report peak dBFS, with -160 for silence.
     final db = amp.current;
     // Compresses room noise below -33 dBFS.
@@ -163,181 +130,90 @@ class RecordingController extends ChangeNotifier {
   }
 
   void _stateChanged(RecordState state) {
-    if (_disposed || _path == null || state == .record) return;
+    if (_phase != .recording && _phase != .paused) return;
     if (state == .stop) _stopped = true;
-    if (_phase == .finishing) return;
-    if (_phase == .recording ||
-        _phase == .starting ||
-        _resuming ||
-        (_phase == .paused && _stopped)) {
-      _resuming = false;
+    if (state == .stop || state == .pause && _phase == .recording) {
       _set(.paused, .interruption);
     }
   }
 
-  Future<void> pause(RecordingPause reason) {
-    if (_disposed || !active || _phase == .finishing) return Future.value();
-    return _enqueue(() => _pause(reason));
-  }
-
-  Future<void> _pause(RecordingPause reason) async {
-    if (_disposed || _phase != .recording) return;
-    _pausing = true;
+  Future<void> pause(RecordingPause reason) => _enqueue(() async {
+    if (_phase != .recording) return;
     _set(.paused, reason);
-    try {
-      await _recorder!.pause();
-    } catch (_) {
-      if (!_disposed && _phase == .paused && !_stopped) _set(.recording);
-      rethrow;
-    } finally {
-      _pausing = false;
-    }
-  }
+    await _recorder!.pause();
+  });
 
-  Future<void> resume({Future<void> Function()? beforeResume}) {
-    if (_disposed || !canResume || _pausing || _resuming || _discard != null) {
-      return Future.value();
-    }
-    _resuming = true;
-    return _enqueue(() async {
-      try {
+  Future<void> resume({Future<void> Function()? beforeResume}) =>
+      _enqueue(() async {
+        if (!canResume) return;
         await beforeResume?.call();
-        if (!_disposed && canResume && _resuming) {
-          await _recorder!.resume();
-          if (!_disposed && canResume && _resuming) _set(.recording);
-        }
-      } finally {
-        _resuming = false;
-      }
-    });
+        await _recorder!.resume();
+        _set(.recording);
+      });
+
+  /// Hides the take until [undoDiscard] or [commitDiscard].
+  Future<void> discard() async {
+    await pause(.user);
+    if (_phase != .paused) return;
+    _discarded = true;
+    _set(.idle);
   }
 
-  Future<Object?> discard() async {
-    if (_disposed ||
-        _discard != null ||
-        !(_phase == .recording || _phase == .paused)) {
-      return null;
-    }
-    final token = _discard = Object();
-    try {
-      await pause(.user);
-      if (_disposed || _phase != .paused || _discard != token) return null;
-      _set(.idle);
-      return token;
-    } catch (_) {
-      _discard = null;
-      rethrow;
-    }
-  }
-
-  bool undoDiscard(Object token) {
-    if (_disposed || _discard != token || _phase != .idle) return false;
-    _discard = null;
+  void undoDiscard() {
+    if (!_discarded) return;
+    _discarded = false;
     _set(.paused, _stopped ? .interruption : .user);
-    return true;
   }
 
-  Future<void> commitDiscard(Object token) {
-    if (_discard != token) return Future.value();
-    return cancel();
-  }
+  Future<void> commitDiscard() => _enqueue(() async {
+    if (!_discarded) return;
+    _discarded = false;
+    await _release();
+    _set(.idle);
+  });
 
-  Future<void> cancel() => _end(null);
-
-  /// A failed handoff keeps the stopped take for retry or explicit discard.
-  Future<void> finish(Future<bool> Function(RecordingFile) accept) =>
-      _end(accept);
-
-  Future<void> _end(Future<bool> Function(RecordingFile)? accept) {
-    if (_finish case final pending?) return pending;
-    if (_disposed) return Future.value();
-    if (_phase == .idle || _phase == .denied) {
-      if (_discard == null && _phase == .idle) return Future.value();
-      _discard = null;
-      final release = _enqueue(() => _release());
-      _set(.idle);
-      return release;
-    }
-    final save = accept != null && _discard == null;
-    _discard = null;
-    final finish = _finish = _enqueue(() async {
-      var retry = false;
+  /// Hands the take to [accept]. If that throws, the take stays paused.
+  Future<void> finish(Future<void> Function(RecordingFile) accept) {
+    if (!active) return commitDiscard();
+    return _enqueue(() async {
+      if (_phase != .recording && _phase != .paused) return;
+      _set(.finishing);
       try {
-        final path = _path;
-        if (!save || path == null) return;
-        if (!_stopped) {
-          try {
-            await _recorder!.stop();
-          } catch (error, stack) {
-            logger.e('Recording stop failed', error: error, stackTrace: stack);
-          }
-          // Native cancel can delete a usable take even after stop failed.
-          _stopped = true;
-        }
-        await _closeRecorder();
-        final file = File(path);
-        retry = true;
-        if (!await file.exists() || await file.length() == 0) {
-          retry = false;
-          throw StateError('Empty recording');
-        }
-        if (_disposed) return;
-        final accepted = await accept((fileName: _name, startedAt: _startedAt));
-        if (!accepted) throw StateError('Recording was not accepted');
-        retry = false;
+        if (!_stopped) await _recorder!.stop();
+        _stopped = true;
+        await accept(_file);
         _path = null;
-      } finally {
-        if (!retry) await _release();
-        _finish = null;
-        _set(retry ? .paused : .idle, retry ? .user : null);
+      } catch (_) {
+        _set(.paused, .user);
+        rethrow;
       }
+      await _release();
+      _set(.idle);
     });
-    _set(.finishing);
-    return finish;
   }
 
-  Future<void> _clean(Future<void> Function() action) async {
-    try {
-      await action();
-    } catch (error, stack) {
-      logger.e('Recording cleanup failed', error: error, stackTrace: stack);
-    }
-  }
-
-  Future<void> _closeRecorder() async {
-    final recorder = _recorder;
-    _recorder = null;
-    final states = _states;
-    final levels = _levels;
+  // Deletes the file too, unless finish has handed it over.
+  Future<void> _release() async {
+    await _states?.cancel();
+    await _levels?.cancel();
+    await _recorder?.dispose();
     _states = null;
     _levels = null;
-    if (states != null) await _clean(states.cancel);
-    if (levels != null) await _clean(levels.cancel);
-    if (recorder != null) {
-      if (!_stopped && _path != null) await _clean(recorder.cancel);
-      await _clean(recorder.dispose);
-    }
-  }
-
-  Future<void> _release({bool keep = false}) async {
-    await _closeRecorder();
+    _recorder = null;
+    _stopped = false;
     final path = _path;
     _path = null;
-    _stopped = false;
-    if (!keep && path != null) {
-      await _clean(() => AppFiles.deleteFile(path));
-    }
+    if (path != null) await AppFiles.deleteFile(path);
   }
 
   @override
   void dispose() {
-    if (_disposed) return;
     _disposed = true;
-    _timer?.cancel();
+    _phase = .idle;
     _watch.stop();
+    _enqueue(_release).ignore();
     _seconds.dispose();
     _samples.dispose();
-    _enqueue(() => _release(keep: stopped && _discard == null)).ignore();
     super.dispose();
   }
 }

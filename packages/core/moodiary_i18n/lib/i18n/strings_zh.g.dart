@@ -4650,8 +4650,8 @@ class Translations$picker$zh {
 	/// zh: '完成'
 	String get done => '完成';
 
-	/// zh: '可访问 {count} 项'
-	String limitedTip({required Object count}) => '可访问 ${count} 项';
+	/// zh: '你只允许应用访问部分照片和视频'
+	String get limitedTip => '你只允许应用访问部分照片和视频';
 
 	/// zh: '管理'
 	String get limitedManage => '管理';

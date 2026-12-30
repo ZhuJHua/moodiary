@@ -530,7 +530,6 @@ interface PhotoLibraryApi {
   fun observe()
   suspend fun albums(kind: LibraryKind): List<LibraryAlbum>
   suspend fun page(album: String?, kind: LibraryKind, offset: Long, limit: Long): List<LibraryAsset>
-  suspend fun existing(ids: List<String>): List<String>
   suspend fun thumbnail(id: String, size: Long, exact: Boolean, token: Long): LibraryPixels
   suspend fun exportFile(id: String, token: Long): LibraryFile
   fun cancel(token: Long)
@@ -658,25 +657,6 @@ interface PhotoLibraryApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.page(albumArg, kindArg, offsetArg, limitArg))
-              } catch (exception: Throwable) {
-                PhotoLibraryPigeonUtils.wrapError(exception)
-              }
-              reply.reply(wrapped)
-            }
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.existing$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val idsArg = args[0] as List<String>
-            CoroutineScope(Dispatchers.Main).launch {
-              val wrapped: List<Any?> = try {
-                listOf(api.existing(idsArg))
               } catch (exception: Throwable) {
                 PhotoLibraryPigeonUtils.wrapError(exception)
               }

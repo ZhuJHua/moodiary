@@ -55,19 +55,16 @@ class PopoverHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final role = context.theme.typography.labelLarge;
-    final heading = Text(title, style: role.withColor(colors.text));
-    final detail = Text(value, style: role.withColor(colors.textMuted).tabular);
-    if (context.theme.density.mode != .pointer) {
-      return Wrap(
-        alignment: .spaceBetween,
-        spacing: 8,
-        children: [heading, detail],
-      );
-    }
     return Row(
       children: [
-        Expanded(child: heading),
-        detail,
+        Expanded(child: Text(title, style: role.withColor(colors.text))),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: .end,
+            style: role.withColor(colors.textMuted).tabular,
+          ),
+        ),
       ],
     );
   }

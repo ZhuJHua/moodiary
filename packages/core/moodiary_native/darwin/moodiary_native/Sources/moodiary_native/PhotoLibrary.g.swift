@@ -497,7 +497,6 @@ protocol PhotoLibraryApi {
   func observe() throws
   func albums(kind: LibraryKind) async throws -> [LibraryAlbum]
   func page(album: String?, kind: LibraryKind, offset: Int64, limit: Int64) async throws -> [LibraryAsset]
-  func existing(ids: [String]) async throws -> [String]
   func thumbnail(id: String, size: Int64, exact: Bool, token: Int64) async throws -> LibraryPixels
   func exportFile(id: String, token: Int64) async throws -> LibraryFile
   func cancel(token: Int64) throws
@@ -615,23 +614,6 @@ class PhotoLibraryApiSetup {
       }
     } else {
       pageChannel.setMessageHandler(nil)
-    }
-    let existingChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.existing\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
-    if let api = api {
-      existingChannel.setMessageHandler { message, reply in
-        let args = message as! [Any?]
-        let idsArg = args[0] as! [String]
-        Task { @MainActor in
-          do {
-            let result = try await api.existing(ids: idsArg)
-            reply(wrapResult(result))
-          } catch {
-            reply(wrapError(error))
-          }
-        }
-      }
-    } else {
-      existingChannel.setMessageHandler(nil)
     }
     let thumbnailChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.thumbnail\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {

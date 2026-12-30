@@ -86,27 +86,16 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
 
   bool get _picking => _photos?.active ?? false;
   bool _fromInsert = false;
-  bool _recovered = false;
 
   void _panelChanged() {
     final panel = _panel.panel;
     if (panel == .photo) return;
     if (_photoPortal.isShowing && _leaving == null) {
-      if (_photos case final source?) {
-        _leaveAlbum(source);
-        if (panel == .insert) source.closeAlbum();
-      } else {
-        _photoPortal.hide();
-      }
+      _leaveAlbum(_photos!);
+      if (panel == .insert) _photos!.closeAlbum();
     }
     if (panel == .insert && widget.library != null) {
-      if (_picking) return;
-      final source = _source();
-      unawaited(source.start());
-      if (!_recovered) {
-        _recovered = true;
-        unawaited(_recover(source));
-      }
+      if (!_picking) unawaited(_source().start());
     } else if (_picking) {
       _photos!.leave();
     }
@@ -114,39 +103,18 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
 
   MobilePhotoSource _source() => _photos ??= MobilePhotoSource(widget.library!);
 
-  Future<void> _recover(MobilePhotoSource source) async {
-    try {
-      final shot = await widget.camera?.recover();
-      if (shot != null && mounted && _picking && _photos == source) {
-        source.selection.add([shot]);
-        await source.refresh();
-      }
-    } catch (_) {
-      if (mounted) toast.error(message: context.l10n.picker.captureFailed);
-    }
-  }
-
   Future<void> _takePhoto() async {
-    final source = _photos!;
-    final selection = source.selection;
+    final selection = _photos!.selection;
     if (selection.count == selection.limit) {
       selection.showLimit(context);
       return;
     }
     try {
       await _c.recording.pause(.capture);
-      if (!mounted || _panel.panel != .photo || _photos != source) return;
       final shot = await widget.camera!.capture(video: false);
-      if (!mounted ||
-          _panel.panel != .photo ||
-          _photos != source ||
-          shot == null) {
-        return;
-      }
-      selection.add([shot]);
-      await source.refresh();
+      if (shot != null && mounted && _picking) selection.pick(shot);
     } catch (_) {
-      if (mounted) toast.error(message: context.l10n.picker.captureFailed);
+      toast.error(message: l10n.picker.captureFailed);
     }
   }
 
@@ -182,43 +150,16 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
     super.initState();
     _exit = AnimationController(vsync: this);
     WidgetsBinding.instance.addObserver(this);
-    _attach(_c);
-  }
-
-  void _attach(MoodiaryEditorController editor) {
-    editor
+    _c
       ..panel.addListener(_panelChanged)
       ..recording.addListener(_recordChanged)
       ..state.addListener(syncPanel)
       ..focusTarget.addListener(syncPanel);
   }
 
-  void _detach(MoodiaryEditorController editor) {
-    _dismissUndo?.call();
-    editor
-      ..panel.removeListener(_panelChanged)
-      ..recording.removeListener(_recordChanged)
-      ..state.removeListener(syncPanel)
-      ..focusTarget.removeListener(syncPanel);
-  }
-
   @override
   void didUpdateWidget(covariant MobileEditorFrame oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller ||
-        oldWidget.library != widget.library) {
-      _photos?.dispose();
-      _photos = null;
-      if (_panel.panel == .insert || _panel.panel == .photo) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _panel.hide();
-        });
-      }
-    }
-    if (oldWidget.controller != widget.controller) {
-      _detach(oldWidget.controller);
-      _attach(_c);
-    }
     if (!oldWidget.editable && widget.editable) _tools = ToolbarPrefs.load();
   }
 
@@ -227,7 +168,12 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
     _exit.dispose();
     _leaving?.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    _detach(_c);
+    _dismissUndo?.call();
+    _c
+      ..panel.removeListener(_panelChanged)
+      ..recording.removeListener(_recordChanged)
+      ..state.removeListener(syncPanel)
+      ..focusTarget.removeListener(syncPanel);
     _photos?.dispose();
     super.dispose();
   }
@@ -261,9 +207,8 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
       _panel.hide();
       return;
     }
-    final editor = _c;
-    if (_state.selection == .node) await editor.exec(.caretAfterNode);
-    if (!mounted || _c != editor || !_editable) return;
+    if (_state.selection == .node) await _c.exec(.caretAfterNode);
+    if (!mounted) return;
     _panel.showKeyboard();
     if (_c.focusTarget.value != .editor) await _c.focus();
   }
@@ -279,15 +224,9 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
 
   void _recordChanged() {
     final record = _c.recording;
-    if (record.pendingDiscard == null) {
+    if (!record.discarded) {
       _dismissUndo?.call();
       _dismissUndo = null;
-    }
-    if (record.phase == .idle &&
-        _panel.panel == .record &&
-        record.pendingDiscard == null &&
-        _c.canRecord?.call() == false) {
-      _panel.showPanel(.insert);
     }
     if (_panel.panel != .record &&
         record.phase == .paused &&
@@ -308,86 +247,55 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
     }
   }
 
-  Future<void> _openRecording({bool request = true}) async {
-    if (!_editable || _c.canRecord?.call() == false) return;
-    final editor = _c;
-    _panel.showPanel(.record);
-    if (editor.recording.active) return;
+  Future<bool> _tryRecording(Future<void> Function() action) async {
     try {
-      await editor.recording.start(
-        request: request,
-        beforeStart: editor.pauseMedia,
-      );
+      await action();
+      return true;
     } catch (_) {
-      if (!mounted || _c != editor) return;
-      if (_panel.panel == .record) _panel.showPanel(.insert);
-      toast.error(message: context.l10n.editor.recording.failed);
+      toast.error(message: l10n.editor.recording.failed);
+      return false;
     }
   }
 
-  Future<void> _toggleRecording() async {
-    final record = _c.recording;
-    try {
-      if (record.canResume) {
-        await record.resume(beforeResume: _c.pauseMedia);
-      } else {
-        await record.pause(.user);
-      }
-    } catch (_) {
-      if (mounted) toast.error(message: context.l10n.editor.recording.failed);
+  Future<void> _openRecording({bool request = true}) async {
+    if (!_editable) return;
+    _panel.showPanel(.record);
+    final started = await _tryRecording(
+      () => _c.recording.start(request: request, beforeStart: _c.pauseMedia),
+    );
+    if (!started && mounted && _panel.panel == .record) {
+      _panel.showPanel(.insert);
     }
   }
+
+  Future<void> _toggleRecording() => _tryRecording(
+    () => _c.recording.canResume
+        ? _c.recording.resume(beforeResume: _c.pauseMedia)
+        : _c.recording.pause(.user),
+  );
 
   Future<void> _discardRecording() async {
     final record = _c.recording;
-    try {
-      final token = await record.discard();
-      if (token == null || record.pendingDiscard != token) return;
-      final paper = _paperFeedback.currentContext;
-      if (!mounted ||
-          _c.recording != record ||
-          !_editable ||
-          paper == null ||
-          !paper.mounted) {
-        await record.commitDiscard(token);
-        return;
-      }
-      _panel.showPanel(.insert);
-      _dismissUndo = MSnackbar.show(
-        paper,
-        bottom: 16,
-        message: context.l10n.editor.recording.discarded,
-        action: MSnackbarAction(
-          label: context.l10n.common.undo,
-          onPressed: () {
-            if (mounted && _editable && record.undoDiscard(token)) {
-              _panel.showPanel(.record);
-            }
-          },
-        ),
-        onDismissed: () => record.commitDiscard(token).ignore(),
-      );
-    } catch (_) {
-      if (mounted) toast.error(message: context.l10n.editor.recording.failed);
-    }
+    if (!await _tryRecording(record.discard) || !mounted) return;
+    _panel.showPanel(.insert);
+    _dismissUndo = MSnackbar.show(
+      _paperFeedback.currentContext!,
+      bottom: 16,
+      message: context.l10n.editor.recording.discarded,
+      action: MSnackbarAction(
+        label: context.l10n.common.undo,
+        onPressed: () {
+          record.undoDiscard();
+          _panel.showPanel(.record);
+        },
+      ),
+      onDismissed: record.commitDiscard,
+    );
   }
 
   Future<void> _doneRecording() async {
-    final editor = _c;
-    if (!editor.recording.active || editor.recording.phase == .finishing) {
-      return;
-    }
-    if (!await editor.finishRecording()) return;
-    if (mounted && editor == _c && _editable && _panel.panel == .record) {
+    if (await _c.finishRecording() && mounted && _panel.panel == .record) {
       await _onKeyboardToggle();
-    }
-  }
-
-  Future<void> _openSettings() async {
-    try {
-      await widget.library?.openSettings();
-    } catch (_) {
-      if (mounted) toast.error(message: context.l10n.common.openFailed);
     }
   }
 
@@ -448,7 +356,7 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
           onToggle: _toggleRecording,
           onDone: _doneRecording,
           onDiscard: _discardRecording,
-          onOpenSettings: _openSettings,
+          onOpenSettings: () => widget.library?.openSettings(),
         ),
         .insert => MobileInsertPanel(
           photos: _photos,

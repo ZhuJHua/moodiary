@@ -83,7 +83,6 @@ void main() {
       api: host,
       albumName: (type) => type == .recents ? 'recents' : '',
     );
-    addTearDown(library.dispose);
   });
 
   test('pages and albums map to the port', () async {
@@ -97,29 +96,23 @@ void main() {
     expect(albums.map((a) => a.name), ['recents', 'DCIM']);
   });
 
-  test(
-    'cancelling one export stops only its progress and cancels once',
-    () async {
-      final events = <double>[];
-      final a = library.export('a', onProgress: events.add);
-      final b = library.export('b');
-      final token = host.exports.keys.first;
-      library.progress(token, .2);
-      library.progress(host.exports.keys.last, .9);
-      final failure = expectLater(a.result, _fails(PhotoError.cancelled));
-      await a.cancel();
-      await a.cancel();
-      library.progress(token, .7);
-      await failure;
-      host.exports.values.last.complete(
-        LibraryFile(path: '/cache/b.heic', name: 'b.heic', mime: 'image/heic'),
-      );
-      expect((await b.result).mime, 'image/heic');
-      await b.cancel();
-      expect(events, [.2]);
-      expect(host.cancelled, [token]);
-    },
-  );
+  test('progress and cancel reach only their own export', () async {
+    final events = <double>[];
+    final a = library.export('a', onProgress: events.add);
+    final b = library.export('b');
+    final token = host.exports.keys.first;
+    library.progress(token, .2);
+    library.progress(host.exports.keys.last, .9);
+    final failure = expectLater(a.result, _fails(PhotoError.cancelled));
+    await a.cancel();
+    await failure;
+    host.exports.values.last.complete(
+      LibraryFile(path: '/cache/b.heic', name: 'b.heic', mime: 'image/heic'),
+    );
+    expect((await b.result).mime, 'image/heic');
+    expect(events, [.2]);
+    expect(host.cancelled, [token]);
+  });
 
   test('maps platform failures including unrecognised codes', () async {
     for (final code in PhotoError.values) {

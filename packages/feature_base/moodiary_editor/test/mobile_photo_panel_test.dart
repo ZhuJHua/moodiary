@@ -54,8 +54,6 @@ class _Library extends Fake implements PhotoLibrary {
 
 class _Camera extends Fake implements PhotoCamera {
   @override
-  Future<PhotoAsset?> recover() async => null;
-  @override
   Future<PhotoAsset?> capture({required bool video}) async {
     expect(video, isFalse);
     return (await _Library().page())[4];

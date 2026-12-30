@@ -121,9 +121,7 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   }
 
   Future<bool> _insertFile(InsertItem kind, String path) async {
-    if (!mounted || !widget.editable) {
-      return false;
-    }
+    if (!mounted || !widget.editable) return false;
     final file = XFile(path);
     return switch (kind) {
       .video => _pickVideo(file),
@@ -151,31 +149,28 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   Future<void> _captureOrVideo(InsertItem item, PhotoCamera camera) async {
     final target = _controller.photoInsertion();
     if (target == null) return;
-    var queued = false;
+    var assets = <PhotoAsset>[];
     try {
-      final assets = await _controller.withInputSuspended(() async {
-        if (!mounted) return <PhotoAsset>[];
-        if (item == .video) {
-          return MobilePhotoPickerPage.pick(context, kind: .video);
-        }
-        return <PhotoAsset>[?await camera.capture(video: false)];
-      });
-      if (mounted && widget.editable && assets.isNotEmpty) {
-        _enqueue(assets, target);
-        queued = true;
-        _controller.panel.showKeyboard();
-        await _controller.focus();
-      }
+      await _controller.recording.pause(.capture);
+      assets = await _controller.withInputSuspended(
+        () async => !mounted
+            ? []
+            : item == .video
+            ? await MobilePhotoPickerPage.pick(context, kind: .video)
+            : [?await camera.capture(video: false)],
+      );
     } finally {
-      if (!queued) target.dispose();
+      if (assets.isEmpty) target.dispose();
     }
+    if (assets.isEmpty || !mounted) return;
+    _enqueue(assets, target);
+    _controller.panel.showKeyboard();
+    await _controller.focus();
   }
 
   Future<void> _onInsertMedia(InsertItem item) async {
     try {
-      if (widget.showBottomToolbar && (item == .camera || item == .video)) {
-        await _controller.recording.pause(.capture);
-        if (!mounted || !widget.editable) return;
+      if (item == .camera || item == .video) {
         if (ref.read(photoCameraProvider) case final camera?) {
           await _captureOrVideo(item, camera);
           return;
@@ -351,11 +346,7 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
       context,
       builder: (_) => const RecordSheet(),
     );
-    if (result == null) return;
-    if (!valid()) {
-      await AppFiles.deleteFile(AppFiles.getRealPath('audio', result.fileName));
-      return;
-    }
+    if (result == null || !valid()) return;
     await _controller.exec(.insertAudio, {
       'name': result.fileName,
       'displayName': result.name,

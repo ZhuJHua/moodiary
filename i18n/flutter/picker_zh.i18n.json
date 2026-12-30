@@ -2,7 +2,7 @@
   "recentAlbum": "最近",
   "favouritesAlbum": "个人收藏",
   "done": "完成",
-  "limitedTip": "可访问 {count} 项",
+  "limitedTip": "你只允许应用访问部分照片和视频",
   "limitedManage": "管理",
   "permissionDenied": "请前往设置中开启相册权限",
   "cameraDenied": "请前往设置中开启相机权限",

@@ -5,32 +5,21 @@ import 'package:flutter/foundation.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 
 class MobilePhotoSelection extends ChangeNotifier {
-  MobilePhotoSelection({this.limit = 9, this.kind = PhotoKind.all})
-    : assert(limit > 0);
+  MobilePhotoSelection({this.limit = 9, this.kind = PhotoKind.all});
   final int limit;
   final PhotoKind kind;
   final _selected = <String, PhotoAsset>{};
   List<PhotoAsset> get items => List.unmodifiable(_selected.values);
   int get count => _selected.length;
-  int order(String id) {
-    var i = 0;
-    for (final key in _selected.keys) {
-      i++;
-      if (key == id) return i;
-    }
-    return 0;
-  }
+  int order(String id) => _selected.keys.toList().indexOf(id) + 1;
 
-  bool allows(PhotoAsset asset) =>
-      kind == .all || asset.isVideo == (kind == .video);
   void clear() {
     _selected.clear();
     notifyListeners();
   }
 
-  /// Toggles [asset]. Returns false when it is not allowed or over [limit].
+  /// Toggles [asset]. Returns false when that would go over [limit].
   bool pick(PhotoAsset asset) {
-    if (!allows(asset)) return false;
     if (limit == 1) _selected.clear();
     if (_selected.remove(asset.id) == null) {
       if (count >= limit) return false;
@@ -38,25 +27,6 @@ class MobilePhotoSelection extends ChangeNotifier {
     }
     notifyListeners();
     return true;
-  }
-
-  bool add(Iterable<PhotoAsset> assets) {
-    var complete = true;
-    for (final a in assets) {
-      if (!allows(a) || _selected.containsKey(a.id)) continue;
-      if (count == limit) {
-        complete = false;
-        break;
-      }
-      _selected[a.id] = a;
-    }
-    notifyListeners();
-    return complete;
-  }
-
-  void _forget(Set<String> ids) {
-    _selected.removeWhere((id, _) => ids.contains(id));
-    notifyListeners();
   }
 }
 
@@ -68,43 +38,30 @@ class MobilePhotoSource extends ChangeNotifier {
   }) : selection = MobilePhotoSelection(kind: kind, limit: limit);
 
   final PhotoLibrary library;
-  int visibleCount = 0;
   final MobilePhotoSelection selection;
   PhotoAccess? access;
-  bool get active => _active;
   bool get readable => access?.readable ?? false;
   PhotoAlbum? album;
   bool isOpen(PhotoAlbum other) =>
       album == null ? other.isRecents : other.id == album!.id;
   List<PhotoAsset> recent = [];
   List<PhotoAsset> assets = [];
-  final _seen = <String>{};
   bool failed = false;
+  bool hasMore = true;
+  bool _active = false;
+  bool get active => _active;
   bool _open = false;
   bool _loading = false;
   int _generation = 0;
-  int _offset = 0;
-  bool hasMore = false;
   static const _size = 160;
   StreamSubscription<void>? _changes;
-  bool _disposed = false;
 
-  Future<void> start({bool albumOpen = false}) async {
+  Future<void> start({bool albumOpen = false}) {
     _open = albumOpen;
-    _changes ??= library.changes.listen(
-      (_) {
-        unawaited(refresh());
-      },
-      onError: (Object e) {
-        failed = true;
-        notifyListeners();
-      },
-    );
     _active = true;
-    await _refresh(ask: albumOpen);
+    _changes ??= library.changes.listen((_) => unawaited(refresh()));
+    return refresh(ask: albumOpen);
   }
-
-  bool _active = false;
 
   // Keep the outgoing grid and badge order stable while the live source resets.
   MobilePhotoSource snapshot() =>
@@ -113,10 +70,8 @@ class MobilePhotoSource extends ChangeNotifier {
         ..access = access
         ..album = album
         ..hasMore = hasMore
-        .._loading = true
         ..failed = failed
-        ..visibleCount = visibleCount
-        ..selection.add(selection.items);
+        ..selection._selected.addAll(selection._selected);
 
   // Keeps the last photos for the closing panel, until the next [start]
   // replaces them.
@@ -125,155 +80,99 @@ class MobilePhotoSource extends ChangeNotifier {
     _generation++;
     selection.clear();
     closeAlbum();
-    if (assets.length > _size) assets = assets.sublist(0, _size);
-    hasMore = true;
+    assets = assets.take(_size).toList();
   }
 
   Future<void> manage() async {
-    try {
-      switch (access) {
-        case .limited:
-          await library.presentLimitedPicker();
-        case .deniedForever:
-          await library.openSettings();
-        default:
-          await library.request();
-      }
-      await refresh();
-    } catch (_) {
-      if (!_disposed) {
-        failed = true;
-        notifyListeners();
-      }
+    switch (access) {
+      case .limited:
+        await library.presentLimitedPicker();
+      case .deniedForever:
+        await library.openSettings();
+      default:
+        await library.request();
     }
+    await refresh();
   }
 
-  Future<void> refresh() => _refresh();
+  /// Reloads in one step, so the grid and preview stay mounted.
+  Future<void> refresh({bool ask = false}) => _load(() async {
+    final next = ask ? await library.ensureAccess() : await library.access();
+    if (!next.readable) {
+      return () {
+        access = next;
+        recent = assets = [];
+        selection.clear();
+      };
+    }
+    final latest = await library.page(kind: selection.kind, limit: 60);
+    final size = max(_size, assets.length);
+    final page = _open ? await _page(0, size) : assets;
+    return () {
+      access = next;
+      recent = latest;
+      assets = page;
+      if (_open) hasMore = page.length == size;
+    };
+  });
 
-  Future<void> _refresh({bool ask = false}) async {
-    if (_disposed || !_active) return;
+  Future<void> loadMore() async {
+    if (_loading || !hasMore || failed) return;
+    await _load(() async {
+      final page = await _page(assets.length, _size);
+      return () {
+        assets = [...assets, ...page];
+        hasMore = page.length == _size;
+      };
+    });
+  }
+
+  Future<List<PhotoAsset>> _page(int offset, int limit) => library.page(
+    album: album?.id,
+    kind: selection.kind,
+    offset: offset,
+    limit: limit,
+  );
+
+  // Only the latest load applies, with the changes [read] returns.
+  Future<void> _load(Future<VoidCallback> Function() read) async {
+    if (!_active) return;
     final generation = ++_generation;
     _loading = true;
     failed = false;
+    VoidCallback? apply;
     try {
-      final permission = ask
-          ? await library.ensureAccess()
-          : await library.access();
-      if (generation != _generation) return;
-      access = permission;
-      if (!readable) {
-        recent = [];
-        assets = [];
-        selection.clear();
-        hasMore = false;
-        return;
-      }
-      final page = await library.page(kind: selection.kind, limit: 60);
-      if (generation != _generation) return;
-      recent = page;
-      final older = {for (final a in selection.items) a.id}
-        ..removeAll(page.map((a) => a.id));
-      if (older.isNotEmpty) {
-        final kept = await library.existing([...older]);
-        if (generation != _generation) return;
-        selection._forget(older.difference(kept));
-      }
-      if (_open) await _reload(album, preserve: true);
-    } catch (_) {
-      if (generation == _generation) failed = true;
-    } finally {
-      if (generation == _generation) {
-        _loading = false;
-        notifyListeners();
-      }
-    }
+      apply = await read();
+    } catch (_) {}
+    if (generation != _generation) return;
+    _loading = false;
+    failed = apply == null;
+    apply?.call();
+    notifyListeners();
   }
 
-  Future<void> openAlbum([PhotoAlbum? value]) async {
-    if (_disposed) return;
+  Future<void> openAlbum([PhotoAlbum? value]) {
     _open = true;
     final next = value?.isRecents == true ? null : value;
-    // A refresh reloads the open album in place.
-    if (!readable || (next == null && album == null && assets.isNotEmpty)) {
-      await _refresh(ask: !readable);
-      return;
-    }
-    await _reload(next, preserve: false);
-  }
-
-  Future<void> _reload(PhotoAlbum? value, {required bool preserve}) async {
-    album = value;
-    _generation++;
-    _loading = true;
-    failed = false;
-    _offset = 0;
-    hasMore = readable;
-    _seen.clear();
-    if (!preserve) {
+    if (next?.id != album?.id) {
+      album = next;
       assets = [];
+      hasMore = true;
       notifyListeners();
     }
-    if (access == .limited) {
-      final generation = _generation;
-      try {
-        final albums = await library.albums(kind: selection.kind);
-        if (generation != _generation) return;
-        visibleCount =
-            albums.where((a) => a.isRecents).firstOrNull?.count ??
-            recent.length;
-      } on PhotoException {
-        if (generation != _generation) return;
-        // A missing count must not hide the allowed photos.
-        visibleCount = recent.length;
-      }
-    }
-    _loading = false;
-    await _load(replacing: true);
+    return refresh(ask: !readable);
   }
 
   void closeAlbum() {
     _open = false;
     if (album != null) assets = [];
     album = null;
-  }
-
-  Future<void> loadMore() => _load(replacing: false);
-
-  Future<void> _load({required bool replacing}) async {
-    if (_disposed || _loading || !hasMore || failed) return;
-    // Replaces the list in one step, so the grid and preview stay mounted.
-    final result = replacing ? <PhotoAsset>[] : assets;
-    final target = replacing ? assets.length : assets.length + 1;
-    final size = replacing ? max(_size, target) : _size;
-    final generation = _generation;
-    _loading = true;
-    try {
-      do {
-        final page = await library.page(
-          album: album?.id,
-          kind: selection.kind,
-          offset: _offset,
-          limit: size,
-        );
-        if (generation != _generation) return;
-        _offset += page.length;
-        result.addAll(page.where((a) => _seen.add(a.id)));
-        hasMore = page.length == size;
-      } while (hasMore && result.length < target);
-      assets = result;
-    } catch (_) {
-      if (generation == _generation) failed = true;
-    } finally {
-      if (generation == _generation) {
-        _loading = false;
-        notifyListeners();
-      }
-    }
+    hasMore = true;
   }
 
   @override
   void dispose() {
-    _disposed = true;
+    _active = false;
     _generation++;
     unawaited(_changes?.cancel());
     selection.dispose();

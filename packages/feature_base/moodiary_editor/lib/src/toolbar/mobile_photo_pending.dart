@@ -16,7 +16,7 @@ class MobilePhotoPending extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: queue,
     builder: (context, _) {
-      final jobs = queue.visible.toList();
+      final jobs = queue.visible;
       if (jobs.isEmpty) return const SizedBox.shrink();
       final theme = context.theme;
       final c = theme.colors;
@@ -33,7 +33,7 @@ class MobilePhotoPending extends StatelessWidget {
             final job = jobs[i];
             final label =
                 job.error?.messageFor(t) ??
-                (job.cloud ? t.picker.cloud : t.picker.importing);
+                (job.progress != null ? t.picker.cloud : t.picker.importing);
             final failed = job.error != null;
             return DecoratedBox(
               decoration: MuiShape.decoration(

@@ -16,7 +16,6 @@ class _Recorder extends Fake implements AudioRecorder {
   final states = StreamController<RecordState>.broadcast(sync: true);
   final levels = StreamController<Amplitude>.broadcast(sync: true);
   bool granted = true;
-  bool stopFails = false;
   final calls = <String>[];
   late File file;
 
@@ -53,14 +52,8 @@ class _Recorder extends Fake implements AudioRecorder {
   @override
   Future<String?> stop() async {
     calls.add('stop');
-    if (stopFails) throw StateError('stop failed');
     states.add(.stop);
     return file.path;
-  }
-
-  @override
-  Future<void> cancel() async {
-    calls.add('cancel');
   }
 
   @override
@@ -88,7 +81,7 @@ void main() {
 
     tearDown(() async {
       record.dispose();
-      await record.settled;
+      await pumpEventQueue();
       root.deleteSync(recursive: true);
     });
 
@@ -126,39 +119,34 @@ void main() {
       },
     );
 
-    test(
-      'discard holds the file, Undo restores paused, stale dismiss is harmless',
-      () async {
-        await record.start();
-        final undo = (await record.discard())!;
-        expect(record.active, isFalse);
-        expect(device.file.existsSync(), isTrue);
-        expect(device.calls.last, 'pause');
-        expect(record.undoDiscard(undo), isTrue);
-        expect(record.canResume, isTrue);
-        await record.resume();
-        final next = (await record.discard())!;
-        await record.commitDiscard(undo);
-        expect(device.file.existsSync(), isTrue);
-        await record.commitDiscard(next);
-        expect(record.undoDiscard(next), isFalse);
-        expect(device.calls, containsAllInOrder(['cancel', 'dispose']));
-        expect(device.file.existsSync(), isFalse);
-      },
-    );
+    test('a discarded take can return until the discard is final', () async {
+      await record.start();
+      await record.discard();
+      expect(record.active, isFalse);
+      expect(device.file.existsSync(), isTrue);
+      record.undoDiscard();
+      await record.commitDiscard();
+      expect(record.canResume, isTrue);
+      await record.discard();
+      await record.commitDiscard();
+      expect(record.discarded, isFalse);
+      expect(device.file.existsSync(), isFalse);
+    });
 
     test(
-      'failed stop hands off a nonempty take and never cancels it',
+      'a take that cannot be handed over stays paused for a retry',
       () async {
-        device.stopFails = true;
         await record.start();
+        await expectLater(
+          record.finish((_) async => throw StateError('closed')),
+          throwsStateError,
+        );
+        expect(record.stopped, isTrue);
         final saved = <RecordingFile>[];
-        await record.finish((f) async {
-          saved.add(f);
-          return true;
-        });
+        await record.finish((file) async => saved.add(file));
         expect(device.file.path, endsWith(saved.single.fileName));
         expect(device.calls, ['permission:true', 'start', 'stop', 'dispose']);
+        expect(record.phase, RecordingPhase.idle);
         expect(device.file.existsSync(), isTrue);
       },
     );

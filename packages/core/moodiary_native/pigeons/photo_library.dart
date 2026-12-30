@@ -79,8 +79,6 @@ abstract class PhotoLibraryApi {
     int limit,
   );
   @async
-  List<String> existing(List<String> ids);
-  @async
   LibraryPixels thumbnail(String id, int size, bool exact, int token);
   @async
   LibraryFile exportFile(String id, int token);

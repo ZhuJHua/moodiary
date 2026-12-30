@@ -1688,7 +1688,7 @@ class _Translations$picker$en extends Translations$picker$zh {
 	@override String get recentAlbum => 'Recent';
 	@override String get favouritesAlbum => 'Favorites';
 	@override String get done => 'Done';
-	@override String limitedTip({required Object count}) => 'Visible items: ${count}';
+	@override String get limitedTip => 'The app can only access selected photos and videos';
 	@override String get limitedManage => 'Manage';
 	@override String get permissionDenied => 'Grant photo library access in Settings';
 	@override String get cameraDenied => 'Grant camera access in Settings';

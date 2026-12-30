@@ -124,9 +124,7 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
     override fun observe() {
         if (lastAccess != null) return
         lastAccess = access()
-        context.contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, observer)
-        context.contentResolver.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, observer)
-        context.contentResolver.registerContentObserver(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, observer)
+        context.contentResolver.registerContentObserver(Uri.parse("content://${MediaStore.AUTHORITY}"), true, observer)
         application.registerActivityLifecycleCallbacks(this)
     }
 
@@ -173,8 +171,6 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
     override suspend fun page(album: String?, kind: LibraryKind, offset: Long, limit: Long) =
         read { query.page(album, kind, offset, limit) }
 
-    override suspend fun existing(ids: List<String>) = read { query.existing(ids) }
-
     override fun cancel(token: Long) { signals[token]?.cancel() }
 
     private suspend fun <T> transfer(token: Long, dispatcher: CoroutineDispatcher = Dispatchers.IO, block: (CancellationSignal) -> T): T {
@@ -198,7 +194,6 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
 
     override suspend fun save(path: String, isVideo: Boolean): LibraryAsset {
         if (sdk < 29 && !granted(WRITE_EXTERNAL_STORAGE)) {
-            pending?.await()
             ask(listOf(WRITE_EXTERNAL_STORAGE))
             if (!granted(WRITE_EXTERNAL_STORAGE)) throw FlutterError("noAccess")
         }

@@ -38,7 +38,6 @@ actor PhotoIndex {
       result = PHAsset.fetchAssets(with: options)
     }
     if collection != nil { return result }
-    if results.count >= 16 { results.removeAll() }
     results[query] = result
     return result
   }
@@ -76,7 +75,7 @@ actor PhotoIndex {
 
   func page(_ album: String?, _ kind: LibraryKind, _ offset: Int64, _ limit: Int64) throws -> [LibraryAsset] {
     let assets = try fetch(Query(album: album, kind: kind))
-    guard offset >= 0, offset < assets.count, limit > 0 else { return [] }
+    guard offset < assets.count else { return [] }
     let start = Int(offset)
     let range = start..<(start + min(Int(limit), assets.count - start))
     return assets.objects(at: IndexSet(integersIn: range)).map { asset in
@@ -90,11 +89,6 @@ actor PhotoIndex {
     guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject,
       !asset.isHidden else { throw photoError("notFound") }
     return asset
-  }
-
-  func existing(_ ids: [String]) -> [String] {
-    let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
-    return assets.objects(at: IndexSet(integersIn: 0..<assets.count)).filter { !$0.isHidden }.map(\.localIdentifier)
   }
 
   private func describe(_ asset: PHAsset) -> LibraryAsset {
@@ -112,7 +106,6 @@ actor PhotoIndex {
       creation.addResource(with: video ? .video : .photo, fileURL: url, options: nil)
       id = creation.placeholderForCreatedAsset?.localIdentifier
     }
-    invalidate()
     guard let id else { throw photoError("notFound") }
     return try describe(asset(id))
   }

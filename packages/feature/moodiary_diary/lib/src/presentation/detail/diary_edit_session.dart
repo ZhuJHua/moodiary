@@ -268,7 +268,6 @@ class DiaryEditSession extends ChangeNotifier with WidgetsBindingObserver {
   Future<bool> flush({bool leaving = false}) async {
     if (!active) return true;
     if (leaving && !await _finishMedia()) return false;
-    if (!active) return true;
     await editor.flush();
     if (dirty) await _save();
     _releaseIfIdle();
@@ -300,9 +299,7 @@ class DiaryEditSession extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<DiaryExitResult> saveAndExit() async {
     final current = editingCheck();
-    if (!current()) return .cancelled;
     if (!await _finishMedia()) return .cancelled;
-    if (!current()) return .cancelled;
     await editor.flush();
     if (!current()) return .cancelled;
     final changed = dirty;

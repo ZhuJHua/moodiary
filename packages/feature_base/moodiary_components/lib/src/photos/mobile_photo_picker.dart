@@ -41,7 +41,6 @@ class MobilePhotoPickerPage extends ConsumerStatefulWidget {
     required PhotoKind kind,
     int limit = 1,
   }) async {
-    if (limit < 1) return const [];
     return await Navigator.of(
           context,
           rootNavigator: true,
@@ -68,32 +67,25 @@ class _PickerPageState extends ConsumerState<MobilePhotoPickerPage> {
   void initState() {
     super.initState();
     unawaited(source.start(albumOpen: true));
-    unawaited(_capture(recover: true));
   }
 
-  Future<void> _capture({bool recover = false}) async {
-    final camera = ref.read(photoCameraProvider)!;
+  Future<void> _capture() async {
     try {
-      final a = recover
-          ? await camera.recover()
-          : await camera.capture(video: widget.kind == .video);
-      if (a == null || !mounted || !source.selection.allows(a)) return;
-      if (!recover && widget.limit == 1) {
-        source.selection.pick(a);
-        _done();
-      } else if (!source.selection.add([a])) {
+      final shot = await ref
+          .read(photoCameraProvider)!
+          .capture(video: widget.kind == .video);
+      if (shot == null || !mounted) return;
+      if (!source.selection.pick(shot)) {
         source.selection.showLimit(context);
+      } else if (widget.limit == 1) {
+        _done();
       }
     } catch (_) {
-      if (mounted) toast.error(message: context.l10n.picker.captureFailed);
+      toast.error(message: l10n.picker.captureFailed);
     }
   }
 
-  void _done() {
-    if (ModalRoute.of(context)?.isCurrent == true) {
-      Navigator.of(context).pop(source.selection.items);
-    }
-  }
+  void _done() => Navigator.of(context).pop(source.selection.items);
 
   @override
   void dispose() {
@@ -209,10 +201,9 @@ class _MobilePhotoStripState extends State<MobilePhotoStrip> {
 }
 
 class _Access extends StatelessWidget {
-  const _Access({required this.source, this.strip = false, this.capture});
+  const _Access({required this.source, this.strip = false});
   final MobilePhotoSource source;
   final bool strip;
-  final VoidCallback? capture;
 
   @override
   Widget build(BuildContext context) {
@@ -231,7 +222,7 @@ class _Access extends StatelessWidget {
     final label = source.failed
         ? context.l10n.common.loadFailed
         : source.access == .limited
-        ? t.limitedTip(count: source.visibleCount)
+        ? t.limitedTip
         : source.readable
         ? t.empty
         : t.accessHint;
@@ -303,17 +294,6 @@ class _Access extends StatelessWidget {
                         _Action(
                           label: action,
                           onTap: source.failed ? source.refresh : source.manage,
-                        ),
-                      if (!source.failed && source.readable && capture != null)
-                        SizedBox.square(
-                          dimension: 88,
-                          child: MClip.circular(
-                            radius: MuiRadius.forHeight(88),
-                            child: _CameraCell(
-                              onTap: capture!,
-                              video: source.selection.kind == .video,
-                            ),
-                          ),
                         ),
                     ],
                   ],
@@ -504,10 +484,12 @@ class MobilePhotoAlbumState extends State<MobilePhotoAlbum> {
   );
 
   Widget _content(BuildContext context, double bottom) {
-    if (source.failed || !source.readable || source.assets.isEmpty) {
-      return source.readable && source.hasMore && !source.failed
-          ? const Center(child: MSpinner())
-          : _Access(source: source, capture: widget.onCapture);
+    if (source.failed || !source.readable) return _Access(source: source);
+    if (source.assets.isEmpty && source.hasMore) {
+      return const Center(child: MSpinner());
+    }
+    if (source.assets.isEmpty && widget.onCapture == null) {
+      return _Access(source: source);
     }
     return _Grid(
       key: ValueKey(source.album?.id),

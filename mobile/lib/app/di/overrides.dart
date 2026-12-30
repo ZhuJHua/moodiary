@@ -45,11 +45,7 @@ List<Override> buildMobilePortOverrides() => [
   filePickerProvider.overrideWith(
     (ref) => MobileFilePicker(ref.watch(photoLibraryProvider)!),
   ),
-  photoLibraryProvider.overrideWith((ref) {
-    final library = _createPhotoLibrary();
-    ref.onDispose(library.dispose);
-    return library;
-  }),
+  photoLibraryProvider.overrideWith((ref) => _createPhotoLibrary()),
   photoCameraProvider.overrideWith(
     (ref) => DevicePhotoCamera(ref.watch(photoLibraryProvider)!),
   ),

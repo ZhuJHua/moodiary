@@ -65,23 +65,6 @@ class _ThumbnailStream extends ImageStreamCompleter {
   int _listeners = 0;
   bool _finished = false;
 
-  // Keeps the grid from filling the image cache the rest of the app shares.
-  static final _frames = <PhotoThumbnail, int>{};
-  static int _bytes = 0;
-  void _retain(int bytes) {
-    _bytes -= _frames.remove(key) ?? 0;
-    _frames[key] = bytes;
-    _bytes += bytes;
-    while (_bytes > 48 * 1024 * 1024 || _frames.length > 512) {
-      final first = _frames.keys.first;
-      _bytes -= _frames.remove(first)!;
-      final cache = PaintingBinding.instance.imageCache;
-      if (!cache.statusForKey(first).pending) {
-        cache.evict(first, includeLive: false);
-      }
-    }
-  }
-
   @override
   void addListener(ImageStreamListener listener) {
     _listeners++;
@@ -134,9 +117,7 @@ class _ThumbnailStream extends ImageStreamCompleter {
       }
       _operation = null;
       _finished = true;
-      final bytes = image.width * image.height * 4;
       setImage(ImageInfo(image: image));
-      if (!key.exact) _retain(bytes);
     } catch (error, stack) {
       if (_operation != operation) return;
       _operation = null;

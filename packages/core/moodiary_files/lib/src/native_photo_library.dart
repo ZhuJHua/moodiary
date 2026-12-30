@@ -28,51 +28,27 @@ PhotoAsset _asset(LibraryAsset value) => PhotoAsset(
 
 class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
   NativePhotoLibrary({PhotoLibraryApi? api, required this._albumName})
-    : _api = api ?? PhotoLibraryApi();
+    : _api = api ?? PhotoLibraryApi() {
+    PhotoLibraryEvents.setUp(this);
+  }
 
   final String Function(PhotoAlbumType) _albumName;
 
   final PhotoLibraryApi _api;
   static int _nextToken = 0;
-  final _pending = <int, ValueChanged<double>?>{};
-  bool _listening = false;
+  final _progress = <int, ValueChanged<double>>{};
   late final _changes = StreamController<void>.broadcast(
-    onListen: () {
-      _listen();
-      unawaited(_call(_api.observe).catchError(_reportError));
-    },
+    onListen: () => unawaited(_api.observe()),
   );
-
-  void _reportError(Object error, StackTrace stack) {
-    if (!_changes.isClosed) _changes.addError(error, stack);
-  }
-
-  void _listen() {
-    if (_listening) return;
-    _listening = true;
-    PhotoLibraryEvents.setUp(this);
-  }
-
-  void dispose() {
-    if (_listening) PhotoLibraryEvents.setUp(null);
-    unawaited(_changes.close());
-    for (final token in _pending.keys) {
-      unawaited(_api.cancel(token));
-    }
-    _pending.clear();
-  }
 
   @override
   Stream<void> get changes => _changes.stream;
 
   @override
-  void changed() {
-    if (!_changes.isClosed) _changes.add(null);
-  }
+  void changed() => _changes.add(null);
 
   @override
-  void progress(int token, double fraction) =>
-      _pending[token]?.call(fraction.clamp(0.0, 1.0));
+  void progress(int token, double fraction) => _progress[token]?.call(fraction);
 
   @override
   Future<PhotoAccess> access() async =>
@@ -112,8 +88,6 @@ class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
     int offset = 0,
     int limit = 80,
   }) async {
-    RangeError.checkNotNegative(offset, 'offset');
-    RangeError.checkValueInInterval(limit, 1, 0x7fffffff, 'limit');
     final result = await _call(
       () =>
           _api.page(album, LibraryKind.values.byName(kind.name), offset, limit),
@@ -121,24 +95,9 @@ class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
     return List.unmodifiable(result.map(_asset));
   }
 
-  @override
-  Future<Set<String>> existing(List<String> ids) async =>
-      (await _call(() => _api.existing(ids))).toSet();
-
-  PhotoOperation<T> _start<T>(
-    Future<T> Function(int) run, [
-    ValueChanged<double>? progress,
-  ]) {
+  PhotoOperation<T> _start<T>(Future<T> Function(int token) run) {
     final token = ++_nextToken;
-    _pending[token] = progress;
-    final result = _call(() => run(token)).whenComplete(() {
-      _pending.remove(token);
-    });
-    return PhotoOperation(result, () async {
-      if (!_pending.containsKey(token)) return;
-      _pending.remove(token);
-      await _call(() => _api.cancel(token));
-    });
+    return PhotoOperation(_call(() => run(token)), () => _api.cancel(token));
   }
 
   @override
@@ -146,30 +105,29 @@ class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
     String id,
     int size, {
     bool exact = false,
-  }) {
-    RangeError.checkValueInInterval(size, 1, 4096, 'size');
-    return _start((token) async {
-      final p = await _api.thumbnail(id, size, exact, token);
-      return (
-        rgba: p.rgba.asUnmodifiableView(),
-        width: p.width,
-        height: p.height,
-        rowBytes: p.rowBytes,
-      );
-    });
-  }
+  }) => _start((token) async {
+    final p = await _api.thumbnail(id, size, exact, token);
+    return (
+      rgba: p.rgba,
+      width: p.width,
+      height: p.height,
+      rowBytes: p.rowBytes,
+    );
+  });
 
   @override
   PhotoOperation<PhotoFile> export(
     String id, {
     ValueChanged<double>? onProgress,
-  }) {
-    _listen();
-    return _start((token) async {
+  }) => _start((token) async {
+    if (onProgress != null) _progress[token] = onProgress;
+    try {
       final file = await _api.exportFile(id, token);
       return (path: file.path, mime: file.mime, name: file.name);
-    }, onProgress);
-  }
+    } finally {
+      _progress.remove(token);
+    }
+  });
 
   @override
   Future<PhotoAsset> save(String path, {required bool isVideo}) async =>

@@ -2,7 +2,7 @@
   "recentAlbum": "Recent",
   "favouritesAlbum": "Favorites",
   "done": "Done",
-  "limitedTip": "Visible items: {count}",
+  "limitedTip": "The app can only access selected photos and videos",
   "limitedManage": "Manage",
   "permissionDenied": "Grant photo library access in Settings",
   "cameraDenied": "Grant camera access in Settings",

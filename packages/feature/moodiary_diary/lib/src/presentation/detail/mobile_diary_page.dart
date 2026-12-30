@@ -44,29 +44,20 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
   late DiaryEditSession _session;
   late DiaryMetadataController _metadata;
   InputSuspension? _routeSuspension;
-  var _hops = HopHistory();
+  final _hops = HopHistory();
   bool _navigating = false;
-  bool _swapping = false;
-  bool get _busy => _navigating || _swapping || _popping;
-  bool _popping = false;
-  bool _draining = false;
-  bool get _hasPendingMedia => _editorController.hasPendingMedia;
   bool _selfReplace = false;
   int _routeRevision = 0;
   Diary? _hopTarget;
 
   final _scaffoldKey = GlobalKey<MScaffoldState>();
-  late final _editorController = MoodiaryEditorController(
-    canRecord: () => !_busy && _session.active && _session.editing,
-  );
+  final _editorController = MoodiaryEditorController();
   final _stats = DiaryEditorStats();
 
   @override
   void initState() {
     super.initState();
 
-    _editorController.photos.addListener(_syncPopGuard);
-    _editorController.recording.addListener(_syncPopGuard);
     if (widget.diaryId case final id?) _hops.reset(id);
     _startSession();
   }
@@ -91,45 +82,6 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
   }
 
   void _changed() => setState(() {});
-
-  // Navigator.pop bypasses PopScope, but honors local route history.
-  LocalHistoryEntry? _popGuard;
-
-  void _removePopGuard() {
-    final guard = _popGuard;
-    _popGuard = null;
-    guard?.remove();
-  }
-
-  void _syncPopGuard() {
-    if (!_hasPendingMedia && !_busy) {
-      _removePopGuard();
-      return;
-    }
-    if (_popGuard != null || !mounted) return;
-    final route = ModalRoute.of(context);
-    if (route == null) return;
-    final entry = LocalHistoryEntry(
-      impliesAppBarDismissal: false,
-      onRemove: () {
-        if (_popGuard == null) return;
-        _popGuard = null;
-        unawaited(_pop());
-      },
-    );
-    _popGuard = entry;
-    route.addLocalHistoryEntry(entry);
-  }
-
-  void _pendingMediaBack() {
-    if (_hops.atRoot) {
-      unawaited(_pop());
-    } else {
-      unawaited(_goHistory(-1));
-    }
-  }
-
-  double _swipe = 0;
 
   @override
   void didChangeDependencies() {
@@ -166,23 +118,12 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     final self = _selfReplace;
     _selfReplace = false;
     final newId = widget.diaryId;
-    _swapping = !self;
+    if (newId == null) return;
     if (self) {
       _onDiaryChanged();
     } else {
       // A flush can update Riverpod state, so run it outside build.
-      unawaited(
-        Future.microtask(() async {
-          try {
-            await _applyExternalSwap(newId, revision);
-          } finally {
-            if (mounted && revision == _routeRevision) {
-              _swapping = false;
-              _syncPopGuard();
-            }
-          }
-        }),
-      );
+      unawaited(Future.microtask(() => _applyExternalSwap(newId, revision)));
     }
   }
 
@@ -194,28 +135,26 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     if (_hopTarget case final target?) _session.noteContent(target.content);
   }
 
-  Future<void> _applyExternalSwap(String? id, int revision) async {
+  Future<void> _applyExternalSwap(String id, int revision) async {
     if (!_session.active || revision != _routeRevision) return;
-    final saved = await _drain(() => _session.flush(leaving: true));
-    if (_editorController.recording.active) return;
-    if (!saved) toast.error(message: l10n.diary.saveFailed);
+    await _session.flush(leaving: true);
     if (!_session.active || revision != _routeRevision) return;
     setState(() {
-      _hops = HopHistory();
-      if (id != null) _hops.reset(id);
+      _hops.reset(id);
       _hopTarget = null;
       _onDiaryChanged();
     });
-    final target = id == null
-        ? await ref.read(_session.provider.future)
-        : await ref.read(diaryRepositoryProvider).getDiaryByBusinessId(id);
+    final target = await ref
+        .read(diaryRepositoryProvider)
+        .getDiaryByBusinessId(id);
     if (!_session.active ||
         widget.diaryId != id ||
         revision != _routeRevision ||
         target == null) {
       return;
     }
-    if (id != null) setState(() => _hopTarget = target);
+    setState(() => _hopTarget = target);
+
     await _session.showDocument(target);
   }
 
@@ -234,7 +173,6 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
   @override
   void dispose() {
     moodiaryRouteObserver.unsubscribe(this);
-    _removePopGuard();
     _editorController.dispose();
     _stats.dispose();
     _metadata.dispose();
@@ -282,50 +220,23 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
       ]),
       builder: (context, child) => PopScope(
         canPop:
-            !_popping &&
-            !_draining &&
-            !_hasPendingMedia &&
+            !_navigating &&
+            !_editorController.hasPendingMedia &&
             _hops.atRoot &&
             !_editorController.panelOpen,
         onPopInvokedWithResult: (didPop, _) {
-          if (didPop || _busy) return;
+          if (didPop) return;
           if (panel.panel == .photo) {
             _editorController.dismissTransient?.call();
-          } else if (_hasPendingMedia) {
-            _pendingMediaBack();
-          } else if (panel.panel == .record &&
-              _editorController.recording.phase == .denied) {
-            panel.showPanel(.insert);
           } else if (_editorController.panelOpen) {
             panel.hide();
+          } else if (_hops.atRoot) {
+            _pop();
           } else {
             _goHistory(-1);
           }
         },
-        child: Stack(
-          fit: .expand,
-          children: [
-            AbsorbPointer(absorbing: _draining, child: child),
-            // iOS disables its own back swipe while canPop is false.
-            if (_hasPendingMedia && context.theme.platform == .iOS)
-              PositionedDirectional(
-                start: 0,
-                top: 0,
-                bottom: 0,
-                width: 20,
-                child: GestureDetector(
-                  behavior: .translucent,
-                  onHorizontalDragStart: (_) => _swipe = 0,
-                  onHorizontalDragUpdate: (d) => _swipe += d.delta.dx,
-                  onHorizontalDragEnd: (d) {
-                    if (_swipe > width / 3 || (d.primaryVelocity ?? 0) > 700) {
-                      _pendingMediaBack();
-                    }
-                  },
-                ),
-              ),
-          ],
-        ),
+        child: AbsorbPointer(absorbing: _navigating, child: child),
       ),
       child: ValueListenableBuilder<List<({int level, String text})>>(
         valueListenable: _stats.headings,
@@ -470,45 +381,10 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     );
   }
 
-  Future<T> _drain<T>(Future<T> Function() action) async {
-    if (!_hasPendingMedia) return action();
-    if (_editorController.panelOpen) _editorController.panel.hide();
-    setState(() => _draining = true);
-    try {
-      unawaited(_editorController.blur());
-      return await action();
-    } finally {
-      if (mounted) setState(() => _draining = false);
-    }
-  }
-
-  Future<void> _pop() async {
-    if (_busy) return;
-    final session = _session;
-    final revision = _routeRevision;
-    _popping = true;
-    try {
-      if (_hasPendingMedia) {
-        final saved = await _drain(() => session.flush(leaving: true));
-        if (_editorController.recording.active) return;
-        if (!saved) {
-          toast.error(message: l10n.diary.saveFailed);
-          return;
-        }
-      }
-      if (!mounted ||
-          !session.active ||
-          revision != _routeRevision ||
-          ModalRoute.isCurrentOf(context) != true) {
-        return;
-      }
-      _removePopGuard();
-      Navigator.of(context).pop();
-    } finally {
-      _popping = false;
-      if (mounted) _syncPopGuard();
-    }
-  }
+  Future<void> _pop() => _navigate(() async {
+    if (_editorController.hasPendingMedia && !await _flushBeforeHop()) return;
+    if (mounted) Navigator.of(context).pop();
+  });
 
   Widget _editingStats() {
     final style = context.theme.typography.bodySmall;
@@ -570,19 +446,18 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
   }
 
   Future<void> _navigate(Future<void> Function() action) async {
-    if (_busy) return;
-    _navigating = true;
+    if (_navigating) return;
+    setState(() => _navigating = true);
     try {
       await action();
     } finally {
-      _navigating = false;
-      if (mounted) _syncPopGuard();
+      if (mounted) setState(() => _navigating = false);
     }
   }
 
   Future<void> _saveAndExit() => _navigate(() async {
     final session = _session;
-    final result = await _drain(session.saveAndExit);
+    final result = await session.saveAndExit();
     if (!session.active || result == .cancelled) return;
     if (result == .failed) {
       toast.error(message: l10n.diary.saveFailed);
@@ -652,7 +527,8 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
   Future<bool> _flushBeforeHop() async {
     final session = _session;
     final revision = _routeRevision;
-    final ok = await _drain(() => session.flush(leaving: true));
+    _editorController.panel.hide();
+    final ok = await session.flush(leaving: true);
     if (!session.active || revision != _routeRevision) return false;
     if (!ok && !_editorController.recording.active) {
       toast.error(message: l10n.diary.saveFailed);

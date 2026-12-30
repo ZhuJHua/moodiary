@@ -12,190 +12,142 @@ abstract interface class PhotoInsertion {
 typedef PhotoSave = Future<String?> Function(PhotoAsset asset, PhotoFile file);
 
 class PendingPhoto {
-  PendingPhoto._(this.asset, this._batch);
+  PendingPhoto._(this.asset, this._library, this._target, this._save);
   final PhotoAsset asset;
-  final _Batch _batch;
-  Timer? _delay;
-  PhotoOperation<PhotoFile>? _operation;
-  PhotoFile? _file;
+  final PhotoLibrary _library;
+  final PhotoInsertion _target;
+  final PhotoSave _save;
   PhotoError? error;
+
+  /// Set only while the original downloads from iCloud.
   double? progress;
-  bool visible = false;
-  bool get cloud => progress != null && progress! < 1;
 }
 
-class _Batch {
-  _Batch(this.library, this.insertion, this.save, this.remaining);
-  final PhotoLibrary library;
-  final PhotoInsertion insertion;
-  final PhotoSave save;
-  int remaining;
-}
-
+/// Imports one photo at a time, in order. A failed one holds its place until it
+/// is retried or removed.
 class PhotoImports extends ChangeNotifier {
   final _jobs = <PendingPhoto>[];
-  Iterable<PendingPhoto> get visible => _jobs.where((job) => job.visible);
   bool get active => _jobs.isNotEmpty;
-  int _running = 0, _omitted = 0;
-  bool _saving = false, _disposed = false;
-  Completer<int>? _leaving;
+
+  // Local photos are usually done before the strip would show.
+  Timer? _delay;
+  bool _shown = false;
+  List<PendingPhoto> get visible => _shown ? _jobs : const [];
+
+  PhotoOperation<PhotoFile>? _export;
+  Future<void>? _work;
+  bool _leaving = false, _disposed = false;
+  int _omitted = 0;
 
   void add(
     PhotoLibrary library,
     List<PhotoAsset> assets,
-    PhotoInsertion insertion,
+    PhotoInsertion target,
     PhotoSave save,
   ) {
-    if (assets.isEmpty || _disposed || _leaving != null) {
-      insertion.dispose();
-      return;
-    }
-    final batch = _Batch(library, insertion, save, assets.length);
-    for (final asset in assets) {
-      final job = PendingPhoto._(asset, batch);
-      _jobs.add(job);
-      job._delay = Timer(const Duration(milliseconds: 300), () {
-        job.visible = true;
-        notifyListeners();
-      });
-    }
-    _pump();
+    _jobs.addAll([
+      for (final a in assets) PendingPhoto._(a, library, target, save),
+    ]);
+    _delay ??= Timer(const Duration(milliseconds: 300), () {
+      _shown = true;
+      _notify();
+    });
+    _start();
   }
 
   void retry(PendingPhoto job) {
-    if (!_jobs.contains(job) || job.error == null) return;
     job.error = null;
-    job.progress = null;
-    _pump();
+    _start();
   }
 
   void remove(PendingPhoto job) {
-    _remove(job);
-    _pump();
+    if (job == _jobs.first) _export?.cancel().ignore();
+    _drop(job);
+    _start();
   }
 
-  void _remove(PendingPhoto job) {
-    if (!_jobs.remove(job)) return;
-    job._delay?.cancel();
-    job._operation?.cancel().ignore();
-    if (job._file case final file?) {
-      File(file.path).delete().ignore();
-    }
-    if (--job._batch.remaining == 0) job._batch.insertion.dispose();
-  }
-
-  Future<int> finish() {
-    if (!active) return SynchronousFuture(0);
-    if (_leaving case final pending?) return pending.future;
-    final leave = _leaving = Completer<int>();
+  /// Finishes the local photos. Returns how many failed or remote ones it left.
+  Future<int> finish() async {
     _omitted = 0;
-    _pump();
-    return leave.future;
-  }
-
-  void _pump() {
-    if (_disposed) return;
-    if (_leaving != null) {
-      for (final job in _jobs.toList()) {
-        if (job.error != null || job.cloud && job._file == null) {
-          _omitted++;
-          _remove(job);
-        }
-      }
-    }
-    for (final job in _jobs.toList()) {
-      if (!_jobs.contains(job)) continue;
-      if (_running >= 2) break;
-      if (job._operation == null && job.error == null && job._file == null) {
-        _running++;
-        unawaited(_export(job));
-      }
-    }
-    // Only the head may decode or enter the document. A failure holds its place.
+    _leaving = true;
     final first = _jobs.firstOrNull;
-    if (!_saving &&
-        first != null &&
-        first._file != null &&
-        first.error == null) {
-      _saving = true;
-      unawaited(_commit(first, first._file!));
+    if (first?.progress != null) _export?.cancel().ignore();
+    if (first?.error != null) {
+      _omitted++;
+      _drop(first!);
     }
-    if (!active && !_saving) {
-      _leaving?.complete(_omitted);
-      _leaving = null;
-    }
-    notifyListeners();
+    await _start();
+    _leaving = false;
+    return _omitted;
   }
 
-  Future<void> _export(PendingPhoto job) async {
+  Future<void> _start() {
+    _notify();
+    return _work ??= _run().whenComplete(() => _work = null);
+  }
+
+  Future<void> _run() async {
+    while (_jobs.isNotEmpty && _jobs.first.error == null) {
+      await _import(_jobs.first);
+      _notify();
+    }
+  }
+
+  Future<void> _import(PendingPhoto job) async {
     try {
-      final operation = job._operation = job._batch.library.export(
+      final export = _export = job._library.export(
         job.asset.id,
         onProgress: (value) {
-          if (!_jobs.contains(job)) return;
           job.progress = value;
-          if (_leaving != null && job.cloud) {
-            scheduleMicrotask(_pump);
-          } else if (job.visible) {
-            notifyListeners();
-          }
+          if (_leaving) _export?.cancel().ignore();
+          _notify();
         },
       );
-      final file = await operation.result;
-      if (_jobs.contains(job)) {
-        job._file = file;
-      } else {
+      final file = await export.result;
+      _export = null;
+      job.progress = null;
+      try {
+        final name = await job._save(job.asset, file);
+        if (name == null) throw const PhotoException(.unknown);
+        if (_jobs.contains(job)) job._target.insert(job.asset, name);
+      } finally {
         File(file.path).delete().ignore();
       }
+      _drop(job);
     } catch (e) {
-      _fail(job, e);
-    } finally {
-      job._operation = null;
-      _running--;
-      _pump();
+      _export = null;
+      job.progress = null;
+      if (!_jobs.contains(job)) return;
+      if (_leaving) {
+        _omitted++;
+        _drop(job);
+      } else {
+        job.error = e is PhotoException ? e.code : .unknown;
+        _shown = true;
+      }
     }
   }
 
-  void _fail(PendingPhoto job, Object error) {
-    job.error = error is PhotoException ? error.code : PhotoError.unknown;
-    job.visible = true;
-    job._delay?.cancel();
+  void _drop(PendingPhoto job) {
+    if (!_jobs.remove(job)) return;
+    if (!_jobs.any((j) => j._target == job._target)) job._target.dispose();
+    if (_jobs.isEmpty) {
+      _delay?.cancel();
+      _delay = null;
+      _shown = false;
+    }
   }
 
-  Future<void> _commit(PendingPhoto job, PhotoFile file) async {
-    String? name;
-    try {
-      name = await job._batch.save(job.asset, file);
-      if (name == null) throw const PhotoException(.unknown);
-      if (_jobs.contains(job)) {
-        job._batch.insertion.insert(job.asset, name);
-        _remove(job);
-        name = null;
-      }
-    } catch (e) {
-      _fail(job, e);
-      job._file = null;
-      File(file.path).delete().ignore();
-    } finally {
-      _saving = false;
-      _pump();
-      if (name != null) {
-        if (job.asset.isVideo) {
-          AppFiles.deleteVideo(name).ignore();
-        } else {
-          AppFiles.deleteImage(name).ignore();
-        }
-      }
-    }
+  void _notify() {
+    if (!_disposed) notifyListeners();
   }
 
   @override
   void dispose() {
     _disposed = true;
-    for (final job in _jobs.toList()) {
-      _remove(job);
-    }
-    _leaving?.complete(_omitted);
+    _delay?.cancel();
+    _export?.cancel().ignore();
+    _jobs.clear();
     super.dispose();
   }
 }

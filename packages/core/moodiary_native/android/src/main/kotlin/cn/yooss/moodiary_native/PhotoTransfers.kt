@@ -16,7 +16,6 @@ import android.provider.OpenableColumns
 import android.util.Size
 import android.webkit.MimeTypeMap
 import java.io.File
-import java.io.IOException
 import java.nio.ByteBuffer
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -79,15 +78,13 @@ internal class PhotoTransfers(private val context: Context, private val query: P
         val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null, signal)
             ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: throw FlutterError("notFound")
         val mime = resolver.getType(uri) ?: "application/octet-stream"
-        val extension = File(name).extension.takeIf { it.matches(Regex("[a-zA-Z0-9]{1,12}")) }
-            ?: MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "bin"
-        val part = File.createTempFile("photo-", ".part", context.cacheDir)
-        val target = File(context.cacheDir, "${part.nameWithoutExtension}-export.$extension")
+        val extension = File(name).extension.ifEmpty { MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "bin" }
+        val target = File.createTempFile("photo-", ".$extension", context.cacheDir)
         try {
             val descriptor = resolver.openAssetFileDescriptor(uri, "r", signal) ?: throw FlutterError("notFound")
             descriptor.use {
                 it.createInputStream().use { input ->
-                    part.outputStream().use { output ->
+                    target.outputStream().use { output ->
                         val bytes = ByteArray(128 * 1024)
                         while (true) {
                             signal.throwIfCanceled()
@@ -98,35 +95,23 @@ internal class PhotoTransfers(private val context: Context, private val query: P
                     }
                 }
             }
-            signal.throwIfCanceled()
-            if (!part.renameTo(target)) throw IOException("Cannot publish export")
             return LibraryFile(target.path, mime, name)
-        } finally {
-            part.delete()
-        }
-    }
-
-    // API 28 has no pending rows. Publish a complete file and wait for indexed dimensions.
-    @Suppress("DEPRECATION")
-    private suspend fun saveLegacy(source: File, mime: String): Uri {
-        val directory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "Moodiary")
-        if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot create album")
-        val temporary = File.createTempFile(".capture-", ".part", directory)
-        val target = File(directory, temporary.nameWithoutExtension.drop(1) + "." + source.extension)
-        try {
-            source.inputStream().use { input -> temporary.outputStream().use { input.copyTo(it) } }
-            if (!temporary.renameTo(target)) throw IOException("Cannot publish capture")
-            return suspendCoroutine<Uri?> { continuation ->
-                MediaScannerConnection.scanFile(context, arrayOf(target.path), arrayOf(mime)) { _, uri ->
-                    continuation.resume(uri)
-                }
-            } ?: throw FlutterError("unknown")
         } catch (error: Exception) {
             target.delete()
             throw error
-        } finally {
-            temporary.delete()
         }
+    }
+
+    // API 28 has no pending rows, so scan the file and wait for its row.
+    @Suppress("DEPRECATION")
+    private suspend fun saveLegacy(source: File, mime: String): Uri {
+        val directory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "Moodiary")
+        val target = source.copyTo(File(directory, source.name))
+        return suspendCoroutine<Uri?> { continuation ->
+            MediaScannerConnection.scanFile(context, arrayOf(target.path), arrayOf(mime)) { _, uri ->
+                continuation.resume(uri)
+            }
+        } ?: throw FlutterError("unknown")
     }
 
     suspend fun save(path: String, video: Boolean): LibraryAsset {

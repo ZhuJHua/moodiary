@@ -34,7 +34,7 @@ internal class PhotoQuery(context: Context) {
 
     private fun query(
         projection: Array<String>, kind: LibraryKind, album: String? = null,
-        offset: Long = 0, limit: Long? = null, ids: List<Long>? = null,
+        offset: Long = 0, limit: Long? = null, id: Long? = null,
     ): Cursor {
         val terms = mutableListOf(when (kind) {
             LibraryKind.ALL -> "media_type IN ($image,$video)"
@@ -51,7 +51,7 @@ internal class PhotoQuery(context: Context) {
                 args.add(album)
             }
         }
-        if (ids != null) terms.add("_id IN (${ids.joinToString()})")
+        if (id != null) terms.add("_id = $id")
         val bundle = Bundle().apply {
             putString(ContentResolver.QUERY_ARG_SQL_SELECTION, terms.joinToString(" AND "))
             putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args.toTypedArray())
@@ -99,22 +99,13 @@ internal class PhotoQuery(context: Context) {
         return groups.map { (id, group) -> LibraryAlbum(id, group.name, group.count, group.newestId, group.type) }
     }
 
-    fun page(album: String?, kind: LibraryKind, offset: Long, limit: Long): List<LibraryAsset> {
-        if (offset > Int.MAX_VALUE) return emptyList()
-        return query(columns, kind, album, offset, limit).use { assets(it, limit) }
-    }
+    fun page(album: String?, kind: LibraryKind, offset: Long, limit: Long) =
+        query(columns, kind, album, offset, limit).use(::assets)
 
-    fun asset(id: Long) = query(columns, LibraryKind.ALL, ids = listOf(id)).use { assets(it, 1) }.firstOrNull()
+    fun asset(id: Long) = query(columns, LibraryKind.ALL, id = id).use(::assets).firstOrNull()
 
-    fun existing(ids: List<String>): List<String> {
-        if (ids.isEmpty()) return ids
-        val found = query(arrayOf("_id", "media_type"), LibraryKind.ALL, ids = ids.map { it.substringAfter(':').toLong() })
-            .use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.assetId()) } }
-        return ids.filter { it in found }
-    }
-
-    private fun assets(cursor: Cursor, limit: Long) = buildList {
-        while (size < limit && cursor.moveToNext()) {
+    private fun assets(cursor: Cursor) = buildList {
+        while (cursor.moveToNext()) {
             val (width, height) = photoDimensions(cursor.getLong(2), cursor.getLong(3), cursor.getInt(4))
             add(LibraryAsset(cursor.assetId(), cursor.getInt(1) == video, width, height,
                 cursor.getLong(5).takeIf { it > 0 } ?: (cursor.getLong(6) * 1000),

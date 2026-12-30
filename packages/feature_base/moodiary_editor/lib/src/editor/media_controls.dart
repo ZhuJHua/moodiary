@@ -5,13 +5,10 @@ extension on _MediaNodeState {
     bool playing,
     Future<void> Function() toggle,
   ) async {
-    final controller = widget.host._configuration.controller;
-    final playback = _playback;
-    if (!playing && controller != null && controller.recording.active) {
-      await controller.pauseRecording(.interruption);
-      if (!mounted || playback != _playback || playback?.disposed == true) {
-        return;
-      }
+    if (!playing) {
+      await widget.host._configuration.controller?.pauseRecording(
+        .interruption,
+      );
     }
     await toggle();
   }

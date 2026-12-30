@@ -199,12 +199,11 @@ enum EditorFocusTarget { none, editor }
 typedef EditorSearchState = ({String query, int total, int current});
 
 class MoodiaryEditorController {
-  MoodiaryEditorController({RecordingController? recording, this.canRecord})
+  MoodiaryEditorController({RecordingController? recording})
     : recording = recording ?? RecordingController();
 
   final photos = PhotoImports();
-  bool get hasPendingMedia =>
-      photos.active || recording.active || recording.pendingDiscard != null;
+  bool get hasPendingMedia => photos.active || recording.active;
 
   PhotoInsertion? photoInsertion() {
     final host = _host;
@@ -218,7 +217,6 @@ class MoodiaryEditorController {
   }
 
   final RecordingController recording;
-  final bool Function()? canRecord;
 
   void dispose() {
     photos.dispose();
@@ -229,17 +227,13 @@ class MoodiaryEditorController {
     final valid = insertionGuard(checkRevision: false);
     try {
       await recording.finish((file) async {
-        if (!valid()) {
-          throw StateError('Recording target is no longer editable');
-        }
-        final before = _host!.editor.state.doc;
+        if (!valid()) throw StateError('The diary is no longer editable');
         await exec(.insertAudio, {
           'name': file.fileName,
           'displayName': l10n.editor.recording.name(
             time: TimeFormat.clock(file.startedAt),
           ),
         });
-        return !identical(before, _host?.editor.state.doc);
       });
     } catch (_) {
       toast.error(message: l10n.editor.recording.failed);

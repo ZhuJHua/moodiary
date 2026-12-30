@@ -29,20 +29,9 @@ class DevicePhotoCamera implements PhotoCamera {
       toast.error(message: l10n.picker.cameraDenied);
       return null;
     }
-    return shot == null ? null : _save(shot.path, video);
-  }
-
-  @override
-  Future<PhotoAsset?> recover() async {
-    if (!Platform.isAndroid) return null;
-    final lost = await _camera.retrieveLostData();
-    final shot = lost.file;
-    return shot == null ? null : _save(shot.path, lost.type == .video);
-  }
-
-  Future<PhotoAsset> _save(String path, bool video) async {
-    final asset = await _library.save(path, isVideo: video);
-    File(path).delete().ignore();
+    if (shot == null) return null;
+    final asset = await _library.save(shot.path, isVideo: video);
+    File(shot.path).delete().ignore();
     return asset;
   }
 }

@@ -720,18 +720,7 @@ void main() {
         expect(stops, 1);
         expect(repo.writes, isEmpty);
         expect(find.byType(MobileDiaryPage), findsOneWidget);
-        if (action == 'save') repo.writeGate = Completer<void>();
         stop.complete();
-        if (action == 'save') {
-          await _pumpUntil(
-            tester,
-            () => editor.recording.phase == RecordingPhase.idle,
-          );
-          editor.insertItem!(InsertItem.record);
-          await tester.pump();
-          expect(editor.recording.phase, RecordingPhase.idle);
-          repo.writeGate!.complete();
-        }
         if (action == 'done') {
           await _pumpUntil(
             tester,

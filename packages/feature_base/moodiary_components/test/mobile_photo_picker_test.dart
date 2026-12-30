@@ -76,12 +76,6 @@ class _Library extends Fake implements PhotoLibrary {
   }
 
   @override
-  Future<Set<String>> existing(List<String> ids) async => {
-    for (final a in assets)
-      if (ids.contains(a.id)) a.id,
-  };
-
-  @override
   PhotoOperation<PhotoPixels> thumbnail(
     String id,
     int size, {
@@ -94,21 +88,13 @@ class _Library extends Fake implements PhotoLibrary {
   }
 }
 
-class _Camera extends Fake implements PhotoCamera {
-  @override
-  Future<PhotoAsset?> recover() async => null;
-}
-
 void main() {
   testWidgets('denied access offers only Settings', (tester) async {
     final library = _Library()..permission = .deniedForever;
     await tester.pumpWidget(
       muiTestApp(
         const SizedBox.shrink(),
-        overrides: [
-          photoLibraryProvider.overrideWithValue(library),
-          photoCameraProvider.overrideWithValue(_Camera()),
-        ],
+        overrides: [photoLibraryProvider.overrideWithValue(library)],
       ),
     );
     unawaited(
@@ -160,17 +146,17 @@ void main() {
     await library.events.close();
   });
 
-  test('order, capacity and kind', () {
-    final s = MobilePhotoSelection(limit: 2, kind: .image);
-    expect(s.pick(_asset(2)), isFalse);
-    expect(s.add([_asset(1), _asset(0), _asset(3)]), isFalse);
+  test('order and capacity', () {
+    final s = MobilePhotoSelection(limit: 2);
+    s.pick(_asset(1));
+    s.pick(_asset(0));
     expect(s.order('item1'), 1);
     expect(s.pick(_asset(3)), isFalse);
     s.pick(_asset(1));
     expect(s.order('item0'), 1);
     s.dispose();
   });
-  test('pages once, follows access and drops deleted selections', () async {
+  test('pages through the album and follows access', () async {
     final library = _Library()..permission = .notDetermined;
     final source = MobilePhotoSource(library);
     await source.start();
@@ -188,11 +174,7 @@ void main() {
       hasLength(library.assets.length),
     );
     expect(source.assets.length, library.assets.length);
-    source.selection.add([_asset(210), _asset(400)]);
-    library.assets.removeAt(210);
-    await source.refresh();
-    source.closeAlbum();
-    expect(source.selection.items.single.id, 'item400');
+    source.selection.pick(_asset(400));
     library.permission = .deniedForever;
     await source.refresh();
     expect(source.selection.count, 0);
@@ -207,10 +189,7 @@ void main() {
       await tester.pumpWidget(
         muiTestApp(
           const SizedBox.shrink(),
-          overrides: [
-            photoLibraryProvider.overrideWithValue(library),
-            photoCameraProvider.overrideWithValue(_Camera()),
-          ],
+          overrides: [photoLibraryProvider.overrideWithValue(library)],
         ),
       );
       final result = MobilePhotoPickerPage.pick(
@@ -259,11 +238,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(source.selection.order('item2'), 1);
     expect(source.selection.order('item0'), 2);
-    library.assets.removeAt(2);
-    library.events.add(null);
-    await tester.pump();
-    await tester.pumpAndSettle();
-    expect(source.selection.order('item0'), 1);
     source.leave();
     expect(source.selection.count, 0);
     await tester.pumpWidget(const SizedBox.shrink());

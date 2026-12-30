@@ -47,35 +47,19 @@ class _PreviewState extends State<_Preview> {
   late final pages = PageController(initialPage: widget.index);
   late int index = widget.index;
   MobilePhotoSource get source => widget.source;
-  List<PhotoAsset> get assets => widget.picks ?? source.assets;
-  late String id;
-  bool repositioning = false;
+  late List<PhotoAsset> assets = widget.picks ?? source.assets;
   bool zoomed = false;
   double drag = 0;
   @override
   void initState() {
     super.initState();
-    id = assets[index].id;
     if (widget.picks == null) source.addListener(_update);
   }
 
+  // Pages only arrive at the end, so the open index stays valid.
   void _update() {
-    if (source.assets.isEmpty && source.hasMore) return;
-    final next = source.assets.indexWhere((a) => a.id == id);
-    if (next < 0) {
-      if (ModalRoute.isCurrentOf(context) == true) Navigator.pop(context);
-    } else {
-      final moved = next != index;
-      setState(() => index = next);
-      if (moved && !repositioning) {
-        repositioning = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          if (pages.hasClients) pages.jumpToPage(index);
-          widget.onPage?.call(index);
-          repositioning = false;
-        });
-      }
+    if (source.assets.length > assets.length) {
+      setState(() => assets = source.assets);
     }
   }
 
@@ -88,8 +72,6 @@ class _PreviewState extends State<_Preview> {
 
   @override
   Widget build(BuildContext context) {
-    final assets = this.assets;
-    if (index >= assets.length) return const SizedBox.shrink();
     final selection = source.selection;
     final a = assets[index];
     final t = context.l10n.picker;
@@ -158,14 +140,8 @@ class _PreviewState extends State<_Preview> {
                       scaleStateChangedCallback: (state) =>
                           zoomed = state != PhotoViewScaleState.initial,
                       onPageChanged: (i) {
-                        if (repositioning ||
-                            !identical(assets, this.assets) ||
-                            i >= assets.length) {
-                          return;
-                        }
                         setState(() {
                           index = i;
-                          id = assets[i].id;
                           zoomed = false;
                         });
                         widget.onPage?.call(i);

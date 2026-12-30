@@ -133,16 +133,9 @@ class MediaManager {
         final videoName = 'video-$uuid.mp4';
         MediaHolds.add(.video, videoName);
         videoNameMap[videoFile.path] = videoName;
-        try {
-          await videoFile.saveTo(AppFiles.getRealPath('video', videoName));
-          await _getVideoThumbnail(
-            videoFile,
-            AppFiles.getRealPath('thumbnail', videoName),
-          );
-        } catch (_) {
-          await AppFiles.deleteVideo(videoName);
-          rethrow;
-        }
+        await videoFile.saveTo(AppFiles.getRealPath('video', videoName));
+        final tempThumbnailPath = AppFiles.getRealPath('thumbnail', videoName);
+        await _getVideoThumbnail(videoFile, tempThumbnailPath);
       }),
     );
 

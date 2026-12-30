@@ -78,12 +78,9 @@ extension PhotoRequest {
     let ext = type?.preferredFilenameExtension ?? (name as NSString).pathExtension
     let root = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask,
       appropriateFor: nil, create: true)
-    let base = root.appendingPathComponent(UUID().uuidString)
-    let partial = base.appendingPathExtension("part")
-    let final = base.appendingPathExtension(ext)
-    defer { try? FileManager.default.removeItem(at: partial) }
-    try Data().write(to: partial)
-    let handle = try FileHandle(forWritingTo: partial)
+    let file = root.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
+    try Data().write(to: file)
+    let handle = try FileHandle(forWritingTo: file)
     defer { try? handle.close() }
     let options = PHAssetResourceRequestOptions()
     options.isNetworkAccessAllowed = allowNetwork
@@ -106,17 +103,15 @@ extension PhotoRequest {
         }
         onCancel { manager.cancelDataRequest(id) }
       }
-    } catch let error as NSError where !allowNetwork && error.domain == PHPhotosErrorDomain
-        && error.code == PHPhotosError.Code.networkAccessRequired.rawValue {
-      // Only a remote original emits download progress, even for a large local video.
+    } catch {
+      try? FileManager.default.removeItem(at: file)
+      guard !allowNetwork, (error as? PHPhotosError)?.code == .networkAccessRequired else { throw error }
+      // Only a remote original reports progress, even for a large local video.
       try check()
       progress(0)
       return try await export(asset, allowNetwork: true, progress: progress)
     }
-    try handle.close()
-    try check()
-    try FileManager.default.moveItem(at: partial, to: final)
-    return LibraryFile(path: final.path, mime: type?.preferredMIMEType ?? "application/octet-stream", name: name)
+    return LibraryFile(path: file.path, mime: type?.preferredMIMEType ?? "application/octet-stream", name: name)
   }
 }
 #endif
