@@ -111,11 +111,11 @@ int _deepHash(Object? value) {
   return value.hashCode;
 }
 
-enum LibraryAccess { full, limited, denied, deniedForever, notDetermined }
+enum PhotoAccess { full, limited, denied, deniedForever, notDetermined }
 
-enum LibraryKind { image, video, all }
+enum PhotoKind { image, video, all }
 
-enum LibraryAlbumType {
+enum PhotoAlbumType {
   recents,
   camera,
   screenshots,
@@ -125,8 +125,8 @@ enum LibraryAlbumType {
   other,
 }
 
-class LibraryAlbum {
-  LibraryAlbum({
+class PhotoAlbum {
+  PhotoAlbum({
     required this.id,
     required this.name,
     required this.count,
@@ -142,7 +142,7 @@ class LibraryAlbum {
 
   String newestId;
 
-  LibraryAlbumType type;
+  PhotoAlbumType type;
 
   List<Object?> _toList() {
     return <Object?>[id, name, count, newestId, type];
@@ -152,21 +152,21 @@ class LibraryAlbum {
     return _toList();
   }
 
-  static LibraryAlbum decode(Object result) {
+  static PhotoAlbum decode(Object result) {
     result as List<Object?>;
-    return LibraryAlbum(
+    return PhotoAlbum(
       id: result[0]! as String,
       name: result[1]! as String,
       count: result[2]! as int,
       newestId: result[3]! as String,
-      type: result[4]! as LibraryAlbumType,
+      type: result[4]! as PhotoAlbumType,
     );
   }
 
   @override
   // ignore: avoid_equals_and_hash_code_on_mutable_classes
   bool operator ==(Object other) {
-    if (other is! LibraryAlbum || other.runtimeType != runtimeType) {
+    if (other is! PhotoAlbum || other.runtimeType != runtimeType) {
       return false;
     }
     if (identical(this, other)) {
@@ -185,12 +185,12 @@ class LibraryAlbum {
 
   @override
   String toString() {
-    return 'LibraryAlbum(id: $id, name: $name, count: $count, newestId: $newestId, type: $type)';
+    return 'PhotoAlbum(id: $id, name: $name, count: $count, newestId: $newestId, type: $type)';
   }
 }
 
-class LibraryAsset {
-  LibraryAsset({
+class PhotoAsset {
+  PhotoAsset({
     required this.id,
     required this.isVideo,
     required this.width,
@@ -230,9 +230,9 @@ class LibraryAsset {
     return _toList();
   }
 
-  static LibraryAsset decode(Object result) {
+  static PhotoAsset decode(Object result) {
     result as List<Object?>;
-    return LibraryAsset(
+    return PhotoAsset(
       id: result[0]! as String,
       isVideo: result[1]! as bool,
       width: result[2]! as int,
@@ -246,7 +246,7 @@ class LibraryAsset {
   @override
   // ignore: avoid_equals_and_hash_code_on_mutable_classes
   bool operator ==(Object other) {
-    if (other is! LibraryAsset || other.runtimeType != runtimeType) {
+    if (other is! PhotoAsset || other.runtimeType != runtimeType) {
       return false;
     }
     if (identical(this, other)) {
@@ -267,12 +267,12 @@ class LibraryAsset {
 
   @override
   String toString() {
-    return 'LibraryAsset(id: $id, isVideo: $isVideo, width: $width, height: $height, createdMs: $createdMs, modifiedMs: $modifiedMs, durationMs: $durationMs)';
+    return 'PhotoAsset(id: $id, isVideo: $isVideo, width: $width, height: $height, createdMs: $createdMs, modifiedMs: $modifiedMs, durationMs: $durationMs)';
   }
 }
 
-class LibraryPixels {
-  LibraryPixels({
+class PhotoPixels {
+  PhotoPixels({
     required this.rgba,
     required this.width,
     required this.height,
@@ -295,9 +295,9 @@ class LibraryPixels {
     return _toList();
   }
 
-  static LibraryPixels decode(Object result) {
+  static PhotoPixels decode(Object result) {
     result as List<Object?>;
-    return LibraryPixels(
+    return PhotoPixels(
       rgba: result[0]! as Uint8List,
       width: result[1]! as int,
       height: result[2]! as int,
@@ -308,7 +308,7 @@ class LibraryPixels {
   @override
   // ignore: avoid_equals_and_hash_code_on_mutable_classes
   bool operator ==(Object other) {
-    if (other is! LibraryPixels || other.runtimeType != runtimeType) {
+    if (other is! PhotoPixels || other.runtimeType != runtimeType) {
       return false;
     }
     if (identical(this, other)) {
@@ -326,57 +326,7 @@ class LibraryPixels {
 
   @override
   String toString() {
-    return 'LibraryPixels(rgba: $rgba, width: $width, height: $height, rowBytes: $rowBytes)';
-  }
-}
-
-class LibraryFile {
-  LibraryFile({required this.path, required this.mime, required this.name});
-
-  String path;
-
-  String mime;
-
-  String name;
-
-  List<Object?> _toList() {
-    return <Object?>[path, mime, name];
-  }
-
-  Object encode() {
-    return _toList();
-  }
-
-  static LibraryFile decode(Object result) {
-    result as List<Object?>;
-    return LibraryFile(
-      path: result[0]! as String,
-      mime: result[1]! as String,
-      name: result[2]! as String,
-    );
-  }
-
-  @override
-  // ignore: avoid_equals_and_hash_code_on_mutable_classes
-  bool operator ==(Object other) {
-    if (other is! LibraryFile || other.runtimeType != runtimeType) {
-      return false;
-    }
-    if (identical(this, other)) {
-      return true;
-    }
-    return _deepEquals(path, other.path) &&
-        _deepEquals(mime, other.mime) &&
-        _deepEquals(name, other.name);
-  }
-
-  @override
-  // ignore: avoid_equals_and_hash_code_on_mutable_classes
-  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
-
-  @override
-  String toString() {
-    return 'LibraryFile(path: $path, mime: $mime, name: $name)';
+    return 'PhotoPixels(rgba: $rgba, width: $width, height: $height, rowBytes: $rowBytes)';
   }
 }
 
@@ -387,26 +337,23 @@ class _PigeonCodec extends StandardMessageCodec {
     if (value is int) {
       buffer.putUint8(4);
       buffer.putInt64(value);
-    } else if (value is LibraryAccess) {
+    } else if (value is PhotoAccess) {
       buffer.putUint8(129);
       writeValue(buffer, value.index);
-    } else if (value is LibraryKind) {
+    } else if (value is PhotoKind) {
       buffer.putUint8(130);
       writeValue(buffer, value.index);
-    } else if (value is LibraryAlbumType) {
+    } else if (value is PhotoAlbumType) {
       buffer.putUint8(131);
       writeValue(buffer, value.index);
-    } else if (value is LibraryAlbum) {
+    } else if (value is PhotoAlbum) {
       buffer.putUint8(132);
       writeValue(buffer, value.encode());
-    } else if (value is LibraryAsset) {
+    } else if (value is PhotoAsset) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    } else if (value is LibraryPixels) {
+    } else if (value is PhotoPixels) {
       buffer.putUint8(134);
-      writeValue(buffer, value.encode());
-    } else if (value is LibraryFile) {
-      buffer.putUint8(135);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -418,21 +365,19 @@ class _PigeonCodec extends StandardMessageCodec {
     switch (type) {
       case 129:
         final value = readValue(buffer) as int?;
-        return value == null ? null : LibraryAccess.values[value];
+        return value == null ? null : PhotoAccess.values[value];
       case 130:
         final value = readValue(buffer) as int?;
-        return value == null ? null : LibraryKind.values[value];
+        return value == null ? null : PhotoKind.values[value];
       case 131:
         final value = readValue(buffer) as int?;
-        return value == null ? null : LibraryAlbumType.values[value];
+        return value == null ? null : PhotoAlbumType.values[value];
       case 132:
-        return LibraryAlbum.decode(readValue(buffer)!);
+        return PhotoAlbum.decode(readValue(buffer)!);
       case 133:
-        return LibraryAsset.decode(readValue(buffer)!);
+        return PhotoAsset.decode(readValue(buffer)!);
       case 134:
-        return LibraryPixels.decode(readValue(buffer)!);
-      case 135:
-        return LibraryFile.decode(readValue(buffer)!);
+        return PhotoPixels.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -456,7 +401,7 @@ class PhotoLibraryApi {
 
   final String pigeonVar_messageChannelSuffix;
 
-  Future<LibraryAccess> access() async {
+  Future<PhotoAccess> access() async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.access$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -471,10 +416,10 @@ class PhotoLibraryApi {
       pigeonVar_channelName,
       isNullValid: false,
     );
-    return pigeonVar_replyValue! as LibraryAccess;
+    return pigeonVar_replyValue! as PhotoAccess;
   }
 
-  Future<LibraryAccess> request() async {
+  Future<PhotoAccess> request() async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.request$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -489,7 +434,7 @@ class PhotoLibraryApi {
       pigeonVar_channelName,
       isNullValid: false,
     );
-    return pigeonVar_replyValue! as LibraryAccess;
+    return pigeonVar_replyValue! as PhotoAccess;
   }
 
   Future<void> presentLimitedPicker() async {
@@ -543,7 +488,7 @@ class PhotoLibraryApi {
     );
   }
 
-  Future<List<LibraryAlbum>> albums(LibraryKind kind) async {
+  Future<List<PhotoAlbum>> albums(PhotoKind kind) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.albums$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -560,12 +505,12 @@ class PhotoLibraryApi {
       pigeonVar_channelName,
       isNullValid: false,
     );
-    return (pigeonVar_replyValue! as List<Object?>).cast<LibraryAlbum>();
+    return (pigeonVar_replyValue! as List<Object?>).cast<PhotoAlbum>();
   }
 
-  Future<List<LibraryAsset>> page(
+  Future<List<PhotoAsset>> page(
     String? album,
-    LibraryKind kind,
+    PhotoKind kind,
     int offset,
     int limit,
   ) async {
@@ -585,10 +530,10 @@ class PhotoLibraryApi {
       pigeonVar_channelName,
       isNullValid: false,
     );
-    return (pigeonVar_replyValue! as List<Object?>).cast<LibraryAsset>();
+    return (pigeonVar_replyValue! as List<Object?>).cast<PhotoAsset>();
   }
 
-  Future<LibraryPixels> thumbnail(
+  Future<PhotoPixels> thumbnail(
     String id,
     int size,
     bool exact,
@@ -610,10 +555,11 @@ class PhotoLibraryApi {
       pigeonVar_channelName,
       isNullValid: false,
     );
-    return pigeonVar_replyValue! as LibraryPixels;
+    return pigeonVar_replyValue! as PhotoPixels;
   }
 
-  Future<LibraryFile> exportFile(String id, int token) async {
+  /// Copies the original to a cache file the caller owns, and returns its path.
+  Future<String> exportFile(String id, int token) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.exportFile$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -630,7 +576,7 @@ class PhotoLibraryApi {
       pigeonVar_channelName,
       isNullValid: false,
     );
-    return pigeonVar_replyValue! as LibraryFile;
+    return pigeonVar_replyValue! as String;
   }
 
   Future<void> cancel(int token) async {
@@ -652,7 +598,7 @@ class PhotoLibraryApi {
     );
   }
 
-  Future<LibraryAsset> save(String path, bool isVideo) async {
+  Future<PhotoAsset> save(String path, bool isVideo) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.save$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -669,7 +615,7 @@ class PhotoLibraryApi {
       pigeonVar_channelName,
       isNullValid: false,
     );
-    return pigeonVar_replyValue! as LibraryAsset;
+    return pigeonVar_replyValue! as PhotoAsset;
   }
 }
 

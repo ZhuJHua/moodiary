@@ -31,15 +31,12 @@ class _Target implements PhotoInsertion {
 }
 
 class _Library extends Fake implements PhotoLibrary {
-  final jobs = <String, Completer<PhotoFile>>{};
+  final jobs = <String, Completer<String>>{};
   final progress = <String, ValueChanged<double>>{};
   final cancelled = <String>[];
   final dir = Directory.systemTemp.createTempSync('import-');
   @override
-  PhotoOperation<PhotoFile> export(
-    String id, {
-    ValueChanged<double>? onProgress,
-  }) {
+  PhotoOperation<String> export(String id, {ValueChanged<double>? onProgress}) {
     final task = jobs[id] = Completer();
     progress[id] = onProgress!;
     return PhotoOperation(task.future, () async {
@@ -48,18 +45,14 @@ class _Library extends Fake implements PhotoLibrary {
     });
   }
 
-  void finish(String id) => jobs[id]!.complete((
-    path: '${dir.path}/$id',
-    mime: 'image/heic',
-    name: id,
-  ));
+  void finish(String id) => jobs[id]!.complete('${dir.path}/$id');
 }
 
 void main() {
   late _Library library;
   late PhotoImports queue;
   late _Target target;
-  Future<String> save(PhotoAsset a, PhotoFile file) async => file.name;
+  Future<String> save(PhotoAsset a, String path) async => a.id;
   setUp(() {
     library = _Library();
     target = _Target();

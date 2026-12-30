@@ -43,7 +43,7 @@ class MobilePhotoSource extends ChangeNotifier {
   bool get readable => access?.readable ?? false;
   PhotoAlbum? album;
   bool isOpen(PhotoAlbum other) =>
-      album == null ? other.isRecents : other.id == album!.id;
+      album == null ? other.type == .recents : other.id == album!.id;
   List<PhotoAsset> recent = [];
   List<PhotoAsset> assets = [];
   bool failed = false;
@@ -105,9 +105,11 @@ class MobilePhotoSource extends ChangeNotifier {
         selection.clear();
       };
     }
-    final latest = await library.page(kind: selection.kind, limit: 60);
     final size = max(_size, assets.length);
     final page = _open ? await _page(0, size) : assets;
+    final latest = _open && album == null
+        ? page.take(60).toList()
+        : await library.page(kind: selection.kind, limit: 60);
     return () {
       access = next;
       recent = latest;
@@ -153,7 +155,7 @@ class MobilePhotoSource extends ChangeNotifier {
 
   Future<void> openAlbum([PhotoAlbum? value]) {
     _open = true;
-    final next = value?.isRecents == true ? null : value;
+    final next = value?.type == .recents ? null : value;
     if (next?.id != album?.id) {
       album = next;
       assets = [];

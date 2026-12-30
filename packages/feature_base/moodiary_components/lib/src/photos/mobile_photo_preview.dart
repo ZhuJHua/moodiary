@@ -3,31 +3,19 @@ part of 'mobile_photo_picker.dart';
 class _Preview extends StatefulWidget {
   const _Preview({
     required this.source,
-    required this.index,
+    this.index = 0,
     required this.side,
     this.onPage,
     this.picks,
   });
 
-  static Future<bool> show(
-    BuildContext context, {
-    required MobilePhotoSource source,
-    required double side,
-    int index = 0,
-    ValueChanged<int>? onPage,
-    List<PhotoAsset>? picks,
-  }) async =>
+  /// Whether the preview closed by picking the single photo.
+  Future<bool> show(BuildContext context) async =>
       await Navigator.of(context, rootNavigator: true).push<bool>(
         MPageRoute(
           fullscreenDialog: true,
           allowSnapshotting: false,
-          builder: (_) => _Preview(
-            source: source,
-            index: index,
-            side: side,
-            onPage: onPage,
-            picks: picks,
-          ),
+          builder: (_) => this,
         ),
       ) ??
       false;

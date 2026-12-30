@@ -7,8 +7,6 @@ import 'file_extensions.dart';
 abstract class IFilePicker {
   Future<List<XFile>> pickImages(BuildContext context, {int maxAssets = 9});
 
-  Future<XFile?> pickVideo(BuildContext context);
-
   Future<XFile?> pickAudio();
 
   Future<XFile?> pickFile({List<String>? allowedExtensions});
@@ -65,14 +63,5 @@ class NativeFilePicker extends NativeFileDialogs {
     if (result.length <= maxAssets) return result;
     onImagesSkipped(result.length - maxAssets);
     return result.sublist(0, maxAssets);
-  }
-
-  @override
-  Future<XFile?> pickVideo(BuildContext context) async {
-    final file = await pickFile(allowedExtensions: FileExtensions.videos);
-    if (file == null || !FileExtensions.isVideo(file.name)) {
-      return null;
-    }
-    return file;
   }
 }

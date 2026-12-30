@@ -54,13 +54,27 @@ ToolbarContext buildToolbarContext(
     button(LucideIcons.arrowDown, t.moveDown, () => exec(.moveBlockDown)),
     button(LucideIcons.trash2, t.delete, () => exec(.deleteBlock)),
   ];
-  Widget nameChip(IconData icon, String placeholder) => ToolbarNameChip(
-    icon: icon,
-    name: s.node?.attrs['name'] as String?,
-    placeholder: placeholder,
-    tooltip: t.rename,
-    onTap: onRenameMedia,
+  Widget chip(List<Widget> children) => Container(
+    height: 40,
+    constraints: const BoxConstraints(maxWidth: 160),
+    padding: const .symmetric(horizontal: 12),
+    child: Row(mainAxisSize: .min, spacing: 6, children: children),
   );
+  Widget text(String label) =>
+      Flexible(child: Text(label, maxLines: 1, overflow: .ellipsis));
+  Widget nameChip(IconData icon, String placeholder) {
+    final name = (s.node?.attrs['name'] as String?)?.trim() ?? '';
+    final label = name.isEmpty ? placeholder : name;
+    return MobileToolbarButton(
+      label: label,
+      tooltip: t.rename,
+      surface: .group,
+      textRole: context.theme.typography.labelLarge,
+      onTap: onRenameMedia,
+      child: chip([Icon(icon, size: 16), text(label)]),
+    );
+  }
+
   const none = (kind: ToolbarContextKind.none, items: <Widget>[]);
   if (s.textSelected && !s.inCodeBlock) {
     return (kind: .text, items: const []);
@@ -86,11 +100,10 @@ ToolbarContext buildToolbarContext(
         textRole: context.theme.typography.labelLarge,
         selected: popover == .divider,
         onTap: () => onTogglePopover(.divider),
-        child: _ChipContent(
-          icon: LucideIcons.chevronDown,
-          label: t.style,
-          trailing: true,
-        ),
+        child: chip([
+          text(t.style),
+          const Icon(LucideIcons.chevronDown, size: 16),
+        ]),
       ),
       ...moveAndDelete,
     ],
@@ -158,63 +171,4 @@ ToolbarContext buildToolbarContext(
     );
   }
   return none;
-}
-
-class ToolbarNameChip extends StatelessWidget {
-  final IconData icon;
-  final String? name;
-  final String placeholder;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const ToolbarNameChip({
-    super.key,
-    required this.icon,
-    required this.name,
-    required this.placeholder,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final trimmed = name?.trim() ?? '';
-    final label = trimmed.isEmpty ? placeholder : trimmed;
-    return MobileToolbarButton(
-      label: label,
-      tooltip: tooltip,
-      surface: .group,
-      textRole: context.theme.typography.labelLarge,
-      onTap: onTap,
-      child: _ChipContent(icon: icon, label: label),
-    );
-  }
-}
-
-class _ChipContent extends StatelessWidget {
-  const _ChipContent({
-    required this.icon,
-    required this.label,
-    this.trailing = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool trailing;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 40,
-    constraints: const BoxConstraints(maxWidth: 160),
-    padding: const .symmetric(horizontal: 12),
-    child: Row(
-      mainAxisSize: .min,
-      spacing: 6,
-      children: [
-        if (!trailing) Icon(icon, size: 16),
-        Flexible(child: Text(label, maxLines: 1, overflow: .ellipsis)),
-        if (trailing) Icon(icon, size: 16),
-      ],
-    ),
-  );
 }

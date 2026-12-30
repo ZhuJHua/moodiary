@@ -299,7 +299,7 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
     }
   }
 
-  void insert(InsertItem item) {
+  void _insert(InsertItem item) {
     switch (item) {
       case .gallery when widget.library != null:
         _panel.panel == .photo ? unawaited(_onKeyboardToggle()) : _openPhotos();
@@ -313,7 +313,7 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
   void _onTool(ToolbarTool tool) {
     if (tool.command case final command?) return _exec(command);
     if (tool.media case final item?) {
-      insert(item);
+      _insert(item);
       return;
     }
     switch (tool) {
@@ -362,7 +362,7 @@ class MobileEditorFrameState extends State<MobileEditorFrame>
           photos: _photos,
           recording: _c.recording,
           inTable: _state.inTable,
-          onInsert: insert,
+          onInsert: _insert,
         ),
         _ => MobileFormatPanel(state: _state, exec: _exec),
       },

@@ -67,12 +67,12 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
 
     private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    override fun access(): LibraryAccess = when {
-        reads.all(::granted) -> LibraryAccess.FULL
-        reads.any(::granted) || (sdk >= 34 && granted(READ_MEDIA_VISUAL_USER_SELECTED)) -> LibraryAccess.LIMITED
-        !preferences.getBoolean("asked", false) -> LibraryAccess.NOT_DETERMINED
-        reads.any { activity?.shouldShowRequestPermissionRationale(it) == true } -> LibraryAccess.DENIED
-        else -> LibraryAccess.DENIED_FOREVER
+    override fun access(): PhotoAccess = when {
+        reads.all(::granted) -> PhotoAccess.FULL
+        reads.any(::granted) || (sdk >= 34 && granted(READ_MEDIA_VISUAL_USER_SELECTED)) -> PhotoAccess.LIMITED
+        !preferences.getBoolean("asked", false) -> PhotoAccess.NOT_DETERMINED
+        reads.any { activity?.shouldShowRequestPermissionRationale(it) == true } -> PhotoAccess.DENIED
+        else -> PhotoAccess.DENIED_FOREVER
     }
 
     private suspend fun ask(permissions: List<String>) {
@@ -87,9 +87,9 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
         }
     }
 
-    override suspend fun request(): LibraryAccess {
+    override suspend fun request(): PhotoAccess {
         pending?.let { it.await(); return access() }
-        if (access() != LibraryAccess.FULL) {
+        if (access() != PhotoAccess.FULL) {
             ask(if (sdk >= 34) reads + READ_MEDIA_VISUAL_USER_SELECTED else reads)
             preferences.edit().putBoolean("asked", true).apply()
             changed()
@@ -98,7 +98,7 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
     }
 
     override suspend fun presentLimitedPicker() {
-        if (access() != LibraryAccess.LIMITED) return
+        if (access() != PhotoAccess.LIMITED) return
         if (sdk >= 34) request() else openSettings()
     }
 
@@ -114,7 +114,7 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
         context.startActivity(appSettingsIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    private var lastAccess: LibraryAccess? = null
+    private var lastAccess: PhotoAccess? = null
     private val handler = Handler(Looper.getMainLooper())
     private val notify = Runnable { scope.launch { runCatching { events.changed() } } }
     private val observer = object : ContentObserver(handler) {
@@ -138,7 +138,7 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
     override fun onActivityResumed(activity: Activity) {
         if (activity !== this.activity) return
         val current = access()
-        if (current != lastAccess || current == LibraryAccess.LIMITED) changed()
+        if (current != lastAccess || current == PhotoAccess.LIMITED) changed()
     }
     override fun onActivityCreated(activity: Activity, state: Bundle?) {}
     override fun onActivityStarted(activity: Activity) {}
@@ -148,7 +148,6 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
     override fun onActivityDestroyed(activity: Activity) {}
 
     fun detach() {
-        finish()
         if (lastAccess != null) {
             lastAccess = null
             context.contentResolver.unregisterContentObserver(observer)
@@ -160,15 +159,15 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
     }
 
     private suspend fun <T> read(dispatcher: CoroutineDispatcher = Dispatchers.IO, block: () -> T): T {
-        if (access() !in listOf(LibraryAccess.FULL, LibraryAccess.LIMITED)) throw FlutterError("noAccess")
+        if (access() !in listOf(PhotoAccess.FULL, PhotoAccess.LIMITED)) throw FlutterError("noAccess")
         try {
             return withContext(dispatcher) { block() }
         } catch (error: Exception) { throw photoFailure(error) }
     }
 
-    override suspend fun albums(kind: LibraryKind) = read { query.albums(kind) }
+    override suspend fun albums(kind: PhotoKind) = read { query.albums(kind) }
 
-    override suspend fun page(album: String?, kind: LibraryKind, offset: Long, limit: Long) =
+    override suspend fun page(album: String?, kind: PhotoKind, offset: Long, limit: Long) =
         read { query.page(album, kind, offset, limit) }
 
     override fun cancel(token: Long) { signals[token]?.cancel() }
@@ -192,7 +191,7 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
     override suspend fun exportFile(id: String, token: Long) =
         transfer(token) { transfers.export(id, it) }
 
-    override suspend fun save(path: String, isVideo: Boolean): LibraryAsset {
+    override suspend fun save(path: String, isVideo: Boolean): PhotoAsset {
         if (sdk < 29 && !granted(WRITE_EXTERNAL_STORAGE)) {
             ask(listOf(WRITE_EXTERNAL_STORAGE))
             if (!granted(WRITE_EXTERNAL_STORAGE)) throw FlutterError("noAccess")

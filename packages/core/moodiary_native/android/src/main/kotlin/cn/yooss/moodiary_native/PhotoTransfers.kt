@@ -29,7 +29,7 @@ private fun photoSize(width: Int, height: Int, size: Int): Pair<Int, Int> {
 internal class PhotoTransfers(private val context: Context, private val query: PhotoQuery) {
     private val resolver = context.contentResolver
 
-    fun thumbnail(id: String, size: Int, exact: Boolean, signal: CancellationSignal): LibraryPixels {
+    fun thumbnail(id: String, size: Int, exact: Boolean, signal: CancellationSignal): PhotoPixels {
         val uri = photoUri(id)
         val video = id.startsWith("v:")
         val source = when {
@@ -52,7 +52,7 @@ internal class PhotoTransfers(private val context: Context, private val query: P
                 else scaled.copy(Bitmap.Config.ARGB_8888, false)
             val bytes = ByteArray(bitmap.byteCount)
             bitmap.copyPixelsToBuffer(ByteBuffer.wrap(bytes))
-            val result = LibraryPixels(bytes, w.toLong(), h.toLong(), bitmap.rowBytes.toLong())
+            val result = PhotoPixels(bytes, w.toLong(), h.toLong(), bitmap.rowBytes.toLong())
             if (bitmap !== scaled) bitmap.recycle()
             if (scaled !== source) scaled.recycle()
             signal.throwIfCanceled()
@@ -73,12 +73,13 @@ internal class PhotoTransfers(private val context: Context, private val query: P
         }
     }
 
-    fun export(id: String, signal: CancellationSignal): LibraryFile {
+    fun export(id: String, signal: CancellationSignal): String {
         val uri = photoUri(id)
         val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null, signal)
             ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: throw FlutterError("notFound")
-        val mime = resolver.getType(uri) ?: "application/octet-stream"
-        val extension = File(name).extension.ifEmpty { MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "bin" }
+        val extension = File(name).extension.ifEmpty {
+            MimeTypeMap.getSingleton().getExtensionFromMimeType(resolver.getType(uri)) ?: "bin"
+        }
         val target = File.createTempFile("photo-", ".$extension", context.cacheDir)
         try {
             val descriptor = resolver.openAssetFileDescriptor(uri, "r", signal) ?: throw FlutterError("notFound")
@@ -95,7 +96,7 @@ internal class PhotoTransfers(private val context: Context, private val query: P
                     }
                 }
             }
-            return LibraryFile(target.path, mime, name)
+            return target.path
         } catch (error: Exception) {
             target.delete()
             throw error
@@ -114,7 +115,7 @@ internal class PhotoTransfers(private val context: Context, private val query: P
         } ?: throw FlutterError("unknown")
     }
 
-    suspend fun save(path: String, video: Boolean): LibraryAsset {
+    suspend fun save(path: String, video: Boolean): PhotoAsset {
         val source = File(path)
         val collection = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(source.extension.lowercase())
@@ -143,7 +144,7 @@ internal class PhotoTransfers(private val context: Context, private val query: P
         return savedAsset(uri)
     }
 
-    private fun savedAsset(uri: Uri): LibraryAsset {
+    private fun savedAsset(uri: Uri): PhotoAsset {
         return query.asset(ContentUris.parseId(uri)) ?: throw FlutterError("notFound")
     }
 }

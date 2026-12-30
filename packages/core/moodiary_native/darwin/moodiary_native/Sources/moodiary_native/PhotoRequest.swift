@@ -14,7 +14,7 @@ func imageOptions(_ exact: Bool) -> PHImageRequestOptions {
 }
 
 extension PhotoRequest {
-  func thumbnail(_ asset: PHAsset, _ size: Int64, _ exact: Bool) async throws -> LibraryPixels {
+  func thumbnail(_ asset: PHAsset, _ size: Int64, _ exact: Bool) async throws -> PhotoPixels {
     try check()
     let manager = PHImageManager.default()
     let target = CGSize(width: Int(size), height: Int(size))
@@ -60,11 +60,11 @@ extension PhotoRequest {
       image.draw(in: CGRect(x: 0, y: 0, width: width, height: height))
       UIGraphicsPopContext()
     }
-    return LibraryPixels(rgba: FlutterStandardTypedData(bytes: data), width: Int64(width),
+    return PhotoPixels(rgba: FlutterStandardTypedData(bytes: data), width: Int64(width),
       height: Int64(height), rowBytes: Int64(stride))
   }
 
-  func export(_ asset: PHAsset, allowNetwork: Bool = false, progress: @escaping (Double) -> Void) async throws -> LibraryFile {
+  func export(_ asset: PHAsset, allowNetwork: Bool = false, progress: @escaping (Double) -> Void) async throws -> String {
     try check()
     let video = asset.mediaType == .video
     let resources = PHAssetResource.assetResources(for: asset)
@@ -73,9 +73,8 @@ extension PhotoRequest {
     let original: PHAssetResourceType = video ? .video : .photo
     guard let resource = resources.first(where: { $0.type == rendered })
       ?? resources.first(where: { $0.type == original }) else { throw photoError("notFound") }
-    let type = UTType(resource.uniformTypeIdentifier)
-    let name = resource.originalFilename
-    let ext = type?.preferredFilenameExtension ?? (name as NSString).pathExtension
+    let ext = UTType(resource.uniformTypeIdentifier)?.preferredFilenameExtension
+      ?? (resource.originalFilename as NSString).pathExtension
     let root = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask,
       appropriateFor: nil, create: true)
     let file = root.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
@@ -111,7 +110,7 @@ extension PhotoRequest {
       progress(0)
       return try await export(asset, allowNetwork: true, progress: progress)
     }
-    return LibraryFile(path: file.path, mime: type?.preferredMIMEType ?? "application/octet-stream", name: name)
+    return file.path
   }
 }
 #endif

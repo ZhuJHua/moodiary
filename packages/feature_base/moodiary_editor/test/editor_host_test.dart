@@ -10,7 +10,6 @@ import 'package:moodiary_editor/src/toolbar/editor_toolbar_host.dart';
 import 'package:moodiary_editor/src/toolbar/floating_bars.dart';
 import 'package:moodiary_editor/src/toolbar/mobile_editor_toolbar.dart';
 import 'package:moodiary_editor/src/toolbar/mobile_toolbar_button.dart';
-import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -86,7 +85,7 @@ void main() {
     return (controller, editor);
   }
 
-  const photo = PhotoAsset(
+  final photo = PhotoAsset(
     id: 'asset',
     isVideo: false,
     width: 1200,

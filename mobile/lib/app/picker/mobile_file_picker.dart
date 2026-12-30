@@ -17,31 +17,14 @@ class MobileFilePicker extends NativeFileDialogs {
       kind: .image,
       limit: maxAssets,
     );
-    if (!context.mounted) return const [];
-    return _files(assets, context);
-  }
-
-  @override
-  Future<XFile?> pickVideo(BuildContext context) async {
-    final assets = await MobilePhotoPickerPage.pick(context, kind: .video);
-    if (!context.mounted) return null;
-    return (await _files(assets, context)).firstOrNull;
-  }
-
-  Future<List<XFile>> _files(
-    List<PhotoAsset> assets,
-    BuildContext context,
-  ) async {
     final files = <XFile>[];
     for (final a in assets) {
       while (true) {
         final task = toast.block();
         try {
-          final file = await _library
-              .export(a.id)
-              .result
-              .whenComplete(task.done);
-          files.add(XFile(file.path, mimeType: file.mime, name: file.name));
+          files.add(
+            XFile(await _library.export(a.id).result.whenComplete(task.done)),
+          );
           break;
         } catch (error) {
           final reason = error is PhotoException

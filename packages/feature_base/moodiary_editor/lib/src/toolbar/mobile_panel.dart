@@ -63,7 +63,6 @@ class MobilePanelAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glyph = Icon(icon);
     final text = LayoutBuilder(
       builder: (context, constraints) {
         final narrow =
@@ -85,23 +84,15 @@ class MobilePanelAction extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const .all(4),
-        child: horizontal
-            ? Row(
-                mainAxisAlignment: .center,
-                spacing: 4,
-                children: [
-                  glyph,
-                  Flexible(child: text),
-                ],
-              )
-            : Column(
-                mainAxisAlignment: .center,
-                spacing: 5,
-                children: [
-                  glyph,
-                  Flexible(child: text),
-                ],
-              ),
+        child: Flex(
+          direction: horizontal ? .horizontal : .vertical,
+          mainAxisAlignment: .center,
+          spacing: horizontal ? 4 : 5,
+          children: [
+            Icon(icon),
+            Flexible(child: text),
+          ],
+        ),
       ),
     );
   }

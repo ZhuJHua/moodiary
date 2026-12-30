@@ -136,13 +136,13 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
     if (anchor == null) return;
     final library = ref.read(photoLibraryProvider)!;
     final decoder = ref.read(heifDecoderProvider);
-    _controller.photos.add(library, assets, anchor, (asset, file) async {
-      final picked = XFile(file.path, mimeType: file.mime, name: file.name);
+    _controller.photos.add(library, assets, anchor, (asset, path) async {
+      final picked = XFile(path);
       if (!asset.isVideo) {
         return MediaManager.saveImage(picked, decoder: decoder);
       }
       final videos = await MediaManager.saveVideo(videoFileList: [picked]);
-      return videos[file.path];
+      return videos[path];
     });
   }
 
@@ -294,8 +294,11 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
   Future<bool> _pickVideo([XFile? dropped]) async {
     final valid = _controller.insertionGuard();
     final file =
-        dropped ?? await ref.read(filePickerProvider).pickVideo(context);
-    if (file == null) return true;
+        dropped ??
+        await ref
+            .read(filePickerProvider)
+            .pickFile(allowedExtensions: FileExtensions.videos);
+    if (file == null || !FileExtensions.isVideo(file.name)) return true;
     final saved = await MediaManager.saveVideo(videoFileList: [file]);
     final name = saved[file.path];
     if (!valid()) return false;

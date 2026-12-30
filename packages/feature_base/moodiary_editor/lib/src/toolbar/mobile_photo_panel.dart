@@ -47,11 +47,7 @@ class MobilePhotoPanelState extends State<MobilePhotoPanel>
   @override
   void didUpdateWidget(MobilePhotoPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.source != widget.source ||
-        oldWidget.onInsert != widget.onInsert ||
-        oldWidget.onCapture != widget.onCapture) {
-      _content = null;
-    }
+    if (oldWidget.source != widget.source) _content = null;
   }
 
   @override
@@ -177,55 +173,52 @@ class MobilePhotoPanelState extends State<MobilePhotoPanel>
   }
 
   @override
-  Widget build(BuildContext context) => MobilePhotoSurface(
-    child: Builder(
-      builder: (context) {
-        final panel = _content ??= MobilePhotoAlbum(
-          key: _album,
-          source: widget.source,
-          expanded: _expanded,
-          onInsert: widget.onInsert,
-          onCapture: widget.onCapture,
-          header: _header,
-        );
-        final view = View.of(context);
-        final status = view.viewPadding.top / view.devicePixelRatio;
-        return LayoutBuilder(
-          builder: (context, box) {
-            final top = box.maxHeight - widget.visibleHeight;
-            _range = max(1, top);
-            return AnimatedBuilder(
-              animation: _extent,
-              child: panel,
-              builder: (context, child) {
-                final value = _extent.value.clamp(0.0, 1.0);
-                final y = top * (1 - value);
-                return Stack(
-                  children: [
-                    Positioned(
-                      key: const ValueKey('album'),
-                      top: y,
-                      left: 0,
-                      right: 0,
-                      height: max(widget.collapsedHeight, box.maxHeight - y),
-                      child: BlockSemantics(
-                        blocking: _expanded,
-                        child: ColoredBox(
-                          color: context.theme.colors.background,
-                          child: Padding(
-                            padding: EdgeInsets.only(top: status * value),
-                            child: child,
-                          ),
+  Widget build(BuildContext context) {
+    final panel = _content ??= MobilePhotoAlbum(
+      key: _album,
+      source: widget.source,
+      expanded: _expanded,
+      onInsert: widget.onInsert,
+      onCapture: widget.onCapture,
+      header: _header,
+    );
+    final view = View.of(context);
+    final status = view.viewPadding.top / view.devicePixelRatio;
+    return MobilePhotoSurface(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final top = box.maxHeight - widget.visibleHeight;
+          _range = max(1, top);
+          return AnimatedBuilder(
+            animation: _extent,
+            child: panel,
+            builder: (context, child) {
+              final value = _extent.value.clamp(0.0, 1.0);
+              final y = top * (1 - value);
+              return Stack(
+                children: [
+                  Positioned(
+                    top: y,
+                    left: 0,
+                    right: 0,
+                    height: max(widget.collapsedHeight, box.maxHeight - y),
+                    child: BlockSemantics(
+                      blocking: _expanded,
+                      child: ColoredBox(
+                        color: context.theme.colors.background,
+                        child: Padding(
+                          padding: EdgeInsets.only(top: status * value),
+                          child: child,
                         ),
                       ),
                     ),
-                  ],
-                );
-              },
-            );
-          },
-        );
-      },
-    ),
-  );
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
 }

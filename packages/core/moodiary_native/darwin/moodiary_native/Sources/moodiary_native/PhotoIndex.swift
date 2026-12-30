@@ -5,7 +5,7 @@ import Photos
 actor PhotoIndex {
   private struct Query: Hashable {
     let album: String?
-    let kind: LibraryKind
+    let kind: PhotoKind
   }
 
   private var results: [Query: PHFetchResult<PHAsset>] = [:]
@@ -42,8 +42,8 @@ actor PhotoIndex {
     return result
   }
 
-  func albums(_ kind: LibraryKind) async throws -> [LibraryAlbum] {
-    var albums: [LibraryAlbum] = []
+  func albums(_ kind: PhotoKind) async throws -> [PhotoAlbum] {
+    var albums: [PhotoAlbum] = []
     let groups = [
       PHAssetCollection.fetchAssetCollections(with: .smartAlbum, subtype: .any, options: nil),
       PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil),
@@ -52,7 +52,7 @@ actor PhotoIndex {
       for index in 0..<group.count {
         await Task.yield()
         let album = group.object(at: index)
-        let type: LibraryAlbumType
+        let type: PhotoAlbumType
         switch album.assetCollectionSubtype {
         case .smartAlbumAllHidden: continue
         case .smartAlbumVideos where kind != .all: continue
@@ -66,7 +66,7 @@ actor PhotoIndex {
         let id = album.localIdentifier
         let assets = try fetch(Query(album: id, kind: kind), collection: album)
         guard let newest = assets.firstObject else { continue }
-        let value = LibraryAlbum(id: id, name: album.localizedTitle ?? "", count: Int64(assets.count),
+        let value = PhotoAlbum(id: id, name: album.localizedTitle ?? "", count: Int64(assets.count),
           newestId: newest.localIdentifier, type: type)
         albums.insert(value, at: type == .recents ? 0 : albums.count)
       }
@@ -74,7 +74,7 @@ actor PhotoIndex {
     return albums
   }
 
-  func page(_ album: String?, _ kind: LibraryKind, _ offset: Int64, _ limit: Int64) throws -> [LibraryAsset] {
+  func page(_ album: String?, _ kind: PhotoKind, _ offset: Int64, _ limit: Int64) throws -> [PhotoAsset] {
     let assets = try fetch(Query(album: album, kind: kind))
     guard offset < assets.count else { return [] }
     let start = Int(offset)
@@ -92,14 +92,14 @@ actor PhotoIndex {
     return asset
   }
 
-  private func describe(_ asset: PHAsset) -> LibraryAsset {
+  private func describe(_ asset: PHAsset) -> PhotoAsset {
     func ms(_ date: Date?) -> Int64 { Int64((date?.timeIntervalSince1970 ?? 0) * 1000) }
-    return LibraryAsset(id: asset.localIdentifier, isVideo: asset.mediaType == .video,
+    return PhotoAsset(id: asset.localIdentifier, isVideo: asset.mediaType == .video,
       width: Int64(asset.pixelWidth), height: Int64(asset.pixelHeight), createdMs: ms(asset.creationDate),
       modifiedMs: ms(asset.modificationDate), durationMs: Int64((asset.duration * 1000).rounded()))
   }
 
-  func save(_ path: String, _ video: Bool) async throws -> LibraryAsset {
+  func save(_ path: String, _ video: Bool) async throws -> PhotoAsset {
     let url = URL(fileURLWithPath: path)
     var id: String?
     try await PHPhotoLibrary.shared().performChanges {

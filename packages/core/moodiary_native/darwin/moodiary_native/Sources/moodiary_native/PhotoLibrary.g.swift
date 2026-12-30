@@ -170,7 +170,7 @@ private func nilOrValue<T>(_ value: Any?) -> T? {
 }
 
 
-enum LibraryAccess: Int, CaseIterable {
+enum PhotoAccess: Int, CaseIterable {
   case full = 0
   case limited = 1
   case denied = 2
@@ -178,13 +178,13 @@ enum LibraryAccess: Int, CaseIterable {
   case notDetermined = 4
 }
 
-enum LibraryKind: Int, CaseIterable {
+enum PhotoKind: Int, CaseIterable {
   case image = 0
   case video = 1
   case all = 2
 }
 
-enum LibraryAlbumType: Int, CaseIterable {
+enum PhotoAlbumType: Int, CaseIterable {
   case recents = 0
   case camera = 1
   case screenshots = 2
@@ -195,23 +195,23 @@ enum LibraryAlbumType: Int, CaseIterable {
 }
 
 /// Generated class from Pigeon that represents data sent in messages.
-struct LibraryAlbum: Hashable, CustomStringConvertible {
+struct PhotoAlbum: Hashable, CustomStringConvertible {
   var id: String
   var name: String
   var count: Int64
   var newestId: String
-  var type: LibraryAlbumType
+  var type: PhotoAlbumType
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
-  static func fromList(_ pigeonVar_list: [Any?]) -> LibraryAlbum? {
+  static func fromList(_ pigeonVar_list: [Any?]) -> PhotoAlbum? {
     let id = pigeonVar_list[0] as! String
     let name = pigeonVar_list[1] as! String
     let count = pigeonVar_list[2] as! Int64
     let newestId = pigeonVar_list[3] as! String
-    let type = pigeonVar_list[4] as! LibraryAlbumType
+    let type = pigeonVar_list[4] as! PhotoAlbumType
 
-    return LibraryAlbum(
+    return PhotoAlbum(
       id: id,
       name: name,
       count: count,
@@ -228,7 +228,7 @@ struct LibraryAlbum: Hashable, CustomStringConvertible {
       type,
     ]
   }
-  static func == (lhs: LibraryAlbum, rhs: LibraryAlbum) -> Bool {
+  static func == (lhs: PhotoAlbum, rhs: PhotoAlbum) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
@@ -236,7 +236,7 @@ struct LibraryAlbum: Hashable, CustomStringConvertible {
   }
 
   func hash(into hasher: inout Hasher) {
-    hasher.combine("LibraryAlbum")
+    hasher.combine("PhotoAlbum")
     PhotoLibraryPigeonInternal.deepHash(value: id, hasher: &hasher)
     PhotoLibraryPigeonInternal.deepHash(value: name, hasher: &hasher)
     PhotoLibraryPigeonInternal.deepHash(value: count, hasher: &hasher)
@@ -245,12 +245,12 @@ struct LibraryAlbum: Hashable, CustomStringConvertible {
   }
 
   public var description: String {
-    return "LibraryAlbum(id: \(String(describing: id)), name: \(String(describing: name)), count: \(String(describing: count)), newestId: \(String(describing: newestId)), type: \(String(describing: type)))"
+    return "PhotoAlbum(id: \(String(describing: id)), name: \(String(describing: name)), count: \(String(describing: count)), newestId: \(String(describing: newestId)), type: \(String(describing: type)))"
   }
 }
 
 /// Generated class from Pigeon that represents data sent in messages.
-struct LibraryAsset: Hashable, CustomStringConvertible {
+struct PhotoAsset: Hashable, CustomStringConvertible {
   var id: String
   var isVideo: Bool
   var width: Int64
@@ -261,7 +261,7 @@ struct LibraryAsset: Hashable, CustomStringConvertible {
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
-  static func fromList(_ pigeonVar_list: [Any?]) -> LibraryAsset? {
+  static func fromList(_ pigeonVar_list: [Any?]) -> PhotoAsset? {
     let id = pigeonVar_list[0] as! String
     let isVideo = pigeonVar_list[1] as! Bool
     let width = pigeonVar_list[2] as! Int64
@@ -270,7 +270,7 @@ struct LibraryAsset: Hashable, CustomStringConvertible {
     let modifiedMs = pigeonVar_list[5] as! Int64
     let durationMs = pigeonVar_list[6] as! Int64
 
-    return LibraryAsset(
+    return PhotoAsset(
       id: id,
       isVideo: isVideo,
       width: width,
@@ -291,7 +291,7 @@ struct LibraryAsset: Hashable, CustomStringConvertible {
       durationMs,
     ]
   }
-  static func == (lhs: LibraryAsset, rhs: LibraryAsset) -> Bool {
+  static func == (lhs: PhotoAsset, rhs: PhotoAsset) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
@@ -299,7 +299,7 @@ struct LibraryAsset: Hashable, CustomStringConvertible {
   }
 
   func hash(into hasher: inout Hasher) {
-    hasher.combine("LibraryAsset")
+    hasher.combine("PhotoAsset")
     PhotoLibraryPigeonInternal.deepHash(value: id, hasher: &hasher)
     PhotoLibraryPigeonInternal.deepHash(value: isVideo, hasher: &hasher)
     PhotoLibraryPigeonInternal.deepHash(value: width, hasher: &hasher)
@@ -310,12 +310,12 @@ struct LibraryAsset: Hashable, CustomStringConvertible {
   }
 
   public var description: String {
-    return "LibraryAsset(id: \(String(describing: id)), isVideo: \(String(describing: isVideo)), width: \(String(describing: width)), height: \(String(describing: height)), createdMs: \(String(describing: createdMs)), modifiedMs: \(String(describing: modifiedMs)), durationMs: \(String(describing: durationMs)))"
+    return "PhotoAsset(id: \(String(describing: id)), isVideo: \(String(describing: isVideo)), width: \(String(describing: width)), height: \(String(describing: height)), createdMs: \(String(describing: createdMs)), modifiedMs: \(String(describing: modifiedMs)), durationMs: \(String(describing: durationMs)))"
   }
 }
 
 /// Generated class from Pigeon that represents data sent in messages.
-struct LibraryPixels: Hashable, CustomStringConvertible {
+struct PhotoPixels: Hashable, CustomStringConvertible {
   var rgba: FlutterStandardTypedData
   var width: Int64
   var height: Int64
@@ -323,13 +323,13 @@ struct LibraryPixels: Hashable, CustomStringConvertible {
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
-  static func fromList(_ pigeonVar_list: [Any?]) -> LibraryPixels? {
+  static func fromList(_ pigeonVar_list: [Any?]) -> PhotoPixels? {
     let rgba = pigeonVar_list[0] as! FlutterStandardTypedData
     let width = pigeonVar_list[1] as! Int64
     let height = pigeonVar_list[2] as! Int64
     let rowBytes = pigeonVar_list[3] as! Int64
 
-    return LibraryPixels(
+    return PhotoPixels(
       rgba: rgba,
       width: width,
       height: height,
@@ -344,7 +344,7 @@ struct LibraryPixels: Hashable, CustomStringConvertible {
       rowBytes,
     ]
   }
-  static func == (lhs: LibraryPixels, rhs: LibraryPixels) -> Bool {
+  static func == (lhs: PhotoPixels, rhs: PhotoPixels) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
@@ -352,7 +352,7 @@ struct LibraryPixels: Hashable, CustomStringConvertible {
   }
 
   func hash(into hasher: inout Hasher) {
-    hasher.combine("LibraryPixels")
+    hasher.combine("PhotoPixels")
     PhotoLibraryPigeonInternal.deepHash(value: rgba, hasher: &hasher)
     PhotoLibraryPigeonInternal.deepHash(value: width, hasher: &hasher)
     PhotoLibraryPigeonInternal.deepHash(value: height, hasher: &hasher)
@@ -360,52 +360,7 @@ struct LibraryPixels: Hashable, CustomStringConvertible {
   }
 
   public var description: String {
-    return "LibraryPixels(rgba: \(String(describing: rgba)), width: \(String(describing: width)), height: \(String(describing: height)), rowBytes: \(String(describing: rowBytes)))"
-  }
-}
-
-/// Generated class from Pigeon that represents data sent in messages.
-struct LibraryFile: Hashable, CustomStringConvertible {
-  var path: String
-  var mime: String
-  var name: String
-
-
-  // swift-format-ignore: AlwaysUseLowerCamelCase
-  static func fromList(_ pigeonVar_list: [Any?]) -> LibraryFile? {
-    let path = pigeonVar_list[0] as! String
-    let mime = pigeonVar_list[1] as! String
-    let name = pigeonVar_list[2] as! String
-
-    return LibraryFile(
-      path: path,
-      mime: mime,
-      name: name
-    )
-  }
-  func toList() -> [Any?] {
-    return [
-      path,
-      mime,
-      name,
-    ]
-  }
-  static func == (lhs: LibraryFile, rhs: LibraryFile) -> Bool {
-    if Swift.type(of: lhs) != Swift.type(of: rhs) {
-      return false
-    }
-    return PhotoLibraryPigeonInternal.deepEquals(lhs.path, rhs.path) && PhotoLibraryPigeonInternal.deepEquals(lhs.mime, rhs.mime) && PhotoLibraryPigeonInternal.deepEquals(lhs.name, rhs.name)
-  }
-
-  func hash(into hasher: inout Hasher) {
-    hasher.combine("LibraryFile")
-    PhotoLibraryPigeonInternal.deepHash(value: path, hasher: &hasher)
-    PhotoLibraryPigeonInternal.deepHash(value: mime, hasher: &hasher)
-    PhotoLibraryPigeonInternal.deepHash(value: name, hasher: &hasher)
-  }
-
-  public var description: String {
-    return "LibraryFile(path: \(String(describing: path)), mime: \(String(describing: mime)), name: \(String(describing: name)))"
+    return "PhotoPixels(rgba: \(String(describing: rgba)), width: \(String(describing: width)), height: \(String(describing: height)), rowBytes: \(String(describing: rowBytes)))"
   }
 }
 
@@ -415,29 +370,27 @@ private class PhotoLibraryPigeonCodecReader: FlutterStandardReader {
     case 129:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return LibraryAccess(rawValue: enumResultAsInt)
+        return PhotoAccess(rawValue: enumResultAsInt)
       }
       return nil
     case 130:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return LibraryKind(rawValue: enumResultAsInt)
+        return PhotoKind(rawValue: enumResultAsInt)
       }
       return nil
     case 131:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return LibraryAlbumType(rawValue: enumResultAsInt)
+        return PhotoAlbumType(rawValue: enumResultAsInt)
       }
       return nil
     case 132:
-      return LibraryAlbum.fromList(self.readValue() as! [Any?])
+      return PhotoAlbum.fromList(self.readValue() as! [Any?])
     case 133:
-      return LibraryAsset.fromList(self.readValue() as! [Any?])
+      return PhotoAsset.fromList(self.readValue() as! [Any?])
     case 134:
-      return LibraryPixels.fromList(self.readValue() as! [Any?])
-    case 135:
-      return LibraryFile.fromList(self.readValue() as! [Any?])
+      return PhotoPixels.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -446,26 +399,23 @@ private class PhotoLibraryPigeonCodecReader: FlutterStandardReader {
 
 private class PhotoLibraryPigeonCodecWriter: FlutterStandardWriter {
   override func writeValue(_ value: Any) {
-    if let value = value as? LibraryAccess {
+    if let value = value as? PhotoAccess {
       super.writeByte(129)
       super.writeValue(value.rawValue)
-    } else if let value = value as? LibraryKind {
+    } else if let value = value as? PhotoKind {
       super.writeByte(130)
       super.writeValue(value.rawValue)
-    } else if let value = value as? LibraryAlbumType {
+    } else if let value = value as? PhotoAlbumType {
       super.writeByte(131)
       super.writeValue(value.rawValue)
-    } else if let value = value as? LibraryAlbum {
+    } else if let value = value as? PhotoAlbum {
       super.writeByte(132)
       super.writeValue(value.toList())
-    } else if let value = value as? LibraryAsset {
+    } else if let value = value as? PhotoAsset {
       super.writeByte(133)
       super.writeValue(value.toList())
-    } else if let value = value as? LibraryPixels {
+    } else if let value = value as? PhotoPixels {
       super.writeByte(134)
-      super.writeValue(value.toList())
-    } else if let value = value as? LibraryFile {
-      super.writeByte(135)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -490,17 +440,18 @@ class PhotoLibraryPigeonCodec: FlutterStandardMessageCodec, @unchecked Sendable 
 
 /// Generated protocol from Pigeon that represents a handler of messages from Flutter.
 protocol PhotoLibraryApi {
-  func access() throws -> LibraryAccess
-  func request() async throws -> LibraryAccess
+  func access() throws -> PhotoAccess
+  func request() async throws -> PhotoAccess
   func presentLimitedPicker() async throws
   func openSettings() throws
   func observe() throws
-  func albums(kind: LibraryKind) async throws -> [LibraryAlbum]
-  func page(album: String?, kind: LibraryKind, offset: Int64, limit: Int64) async throws -> [LibraryAsset]
-  func thumbnail(id: String, size: Int64, exact: Bool, token: Int64) async throws -> LibraryPixels
-  func exportFile(id: String, token: Int64) async throws -> LibraryFile
+  func albums(kind: PhotoKind) async throws -> [PhotoAlbum]
+  func page(album: String?, kind: PhotoKind, offset: Int64, limit: Int64) async throws -> [PhotoAsset]
+  func thumbnail(id: String, size: Int64, exact: Bool, token: Int64) async throws -> PhotoPixels
+  /// Copies the original to a cache file the caller owns, and returns its path.
+  func exportFile(id: String, token: Int64) async throws -> String
   func cancel(token: Int64) throws
-  func save(path: String, isVideo: Bool) async throws -> LibraryAsset
+  func save(path: String, isVideo: Bool) async throws -> PhotoAsset
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -582,7 +533,7 @@ class PhotoLibraryApiSetup {
     if let api = api {
       albumsChannel.setMessageHandler { message, reply in
         let args = message as! [Any?]
-        let kindArg = args[0] as! LibraryKind
+        let kindArg = args[0] as! PhotoKind
         Task { @MainActor in
           do {
             let result = try await api.albums(kind: kindArg)
@@ -600,7 +551,7 @@ class PhotoLibraryApiSetup {
       pageChannel.setMessageHandler { message, reply in
         let args = message as! [Any?]
         let albumArg: String? = nilOrValue(args[0])
-        let kindArg = args[1] as! LibraryKind
+        let kindArg = args[1] as! PhotoKind
         let offsetArg = args[2] as! Int64
         let limitArg = args[3] as! Int64
         Task { @MainActor in
@@ -635,6 +586,7 @@ class PhotoLibraryApiSetup {
     } else {
       thumbnailChannel.setMessageHandler(nil)
     }
+    /// Copies the original to a cache file the caller owns, and returns its path.
     let exportFileChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.exportFile\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       exportFileChannel.setMessageHandler { message, reply in

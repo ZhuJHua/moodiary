@@ -52,7 +52,7 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
   private let events: PhotoLibraryEvents
   private let index = PhotoIndex()
   private var requests: [Int64: PhotoRequest] = [:]
-  private var lastAccess: LibraryAccess?
+  private var lastAccess: PhotoAccess?
   private var registered = false
   private var notification: DispatchWorkItem?
 
@@ -60,7 +60,7 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
     events = PhotoLibraryEvents(binaryMessenger: messenger)
   }
 
-  func access() -> LibraryAccess {
+  func access() -> PhotoAccess {
     switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
     case .authorized: return .full
     case .limited: return .limited
@@ -70,7 +70,7 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
     }
   }
 
-  @MainActor func request() async throws -> LibraryAccess {
+  @MainActor func request() async throws -> PhotoAccess {
     _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
     if lastAccess != nil { refresh() }
     return access()
@@ -137,19 +137,19 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
     guard [.full, .limited].contains(access()) else { throw photoError("noAccess") }
   }
 
-  @MainActor func albums(kind: LibraryKind) async throws -> [LibraryAlbum] {
+  @MainActor func albums(kind: PhotoKind) async throws -> [PhotoAlbum] {
     try requireAccess()
     observe()
     return try await index.albums(kind)
   }
 
-  @MainActor func page(album: String?, kind: LibraryKind, offset: Int64, limit: Int64) async throws -> [LibraryAsset] {
+  @MainActor func page(album: String?, kind: PhotoKind, offset: Int64, limit: Int64) async throws -> [PhotoAsset] {
     try requireAccess()
     observe()
     return try await index.page(album, kind, offset, limit)
   }
 
-  @MainActor func save(path: String, isVideo: Bool) async throws -> LibraryAsset {
+  @MainActor func save(path: String, isVideo: Bool) async throws -> PhotoAsset {
     try requireAccess()
     do { return try await index.save(path, isVideo) }
     catch { throw mapPhotoError(error) }
@@ -157,7 +157,7 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
 
   func cancel(token: Int64) { requests.removeValue(forKey: token)?.cancel() }
 
-  @MainActor func thumbnail(id: String, size: Int64, exact: Bool, token: Int64) async throws -> LibraryPixels {
+  @MainActor func thumbnail(id: String, size: Int64, exact: Bool, token: Int64) async throws -> PhotoPixels {
     try requireAccess()
     let request = PhotoRequest()
     requests[token] = request
@@ -166,7 +166,7 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
     return try await request.thumbnail(asset, size, exact)
   }
 
-  @MainActor func exportFile(id: String, token: Int64) async throws -> LibraryFile {
+  @MainActor func exportFile(id: String, token: Int64) async throws -> String {
     try requireAccess()
     let request = PhotoRequest()
     requests[token] = request

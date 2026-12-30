@@ -189,7 +189,7 @@ private object PhotoLibraryPigeonUtils {
 
 }
 
-enum class LibraryAccess(val raw: Int) {
+enum class PhotoAccess(val raw: Int) {
   FULL(0),
   LIMITED(1),
   DENIED(2),
@@ -199,13 +199,13 @@ enum class LibraryAccess(val raw: Int) {
   companion object {
     private val pigeonValues = values()
 
-    fun ofRaw(raw: Int): LibraryAccess? {
+    fun ofRaw(raw: Int): PhotoAccess? {
       return pigeonValues.getOrNull(raw)
     }
   }
 }
 
-enum class LibraryKind(val raw: Int) {
+enum class PhotoKind(val raw: Int) {
   IMAGE(0),
   VIDEO(1),
   ALL(2);
@@ -213,13 +213,13 @@ enum class LibraryKind(val raw: Int) {
   companion object {
     private val pigeonValues = values()
 
-    fun ofRaw(raw: Int): LibraryKind? {
+    fun ofRaw(raw: Int): PhotoKind? {
       return pigeonValues.getOrNull(raw)
     }
   }
 }
 
-enum class LibraryAlbumType(val raw: Int) {
+enum class PhotoAlbumType(val raw: Int) {
   RECENTS(0),
   CAMERA(1),
   SCREENSHOTS(2),
@@ -231,29 +231,29 @@ enum class LibraryAlbumType(val raw: Int) {
   companion object {
     private val pigeonValues = values()
 
-    fun ofRaw(raw: Int): LibraryAlbumType? {
+    fun ofRaw(raw: Int): PhotoAlbumType? {
       return pigeonValues.getOrNull(raw)
     }
   }
 }
 
 /** Generated class from Pigeon that represents data sent in messages. */
-data class LibraryAlbum (
+data class PhotoAlbum (
   val id: String,
   val name: String,
   val count: Long,
   val newestId: String,
-  val type: LibraryAlbumType
+  val type: PhotoAlbumType
 )
  {
   companion object {
-    fun fromList(pigeonVar_list: List<Any?>): LibraryAlbum {
+    fun fromList(pigeonVar_list: List<Any?>): PhotoAlbum {
       val id = pigeonVar_list[0] as String
       val name = pigeonVar_list[1] as String
       val count = pigeonVar_list[2] as Long
       val newestId = pigeonVar_list[3] as String
-      val type = pigeonVar_list[4] as LibraryAlbumType
-      return LibraryAlbum(id, name, count, newestId, type)
+      val type = pigeonVar_list[4] as PhotoAlbumType
+      return PhotoAlbum(id, name, count, newestId, type)
     }
   }
   fun toList(): List<Any?> {
@@ -272,7 +272,7 @@ data class LibraryAlbum (
     if (this === other) {
       return true
     }
-    val other = other as LibraryAlbum
+    val other = other as PhotoAlbum
     return PhotoLibraryPigeonUtils.deepEquals(this.id, other.id) && PhotoLibraryPigeonUtils.deepEquals(this.name, other.name) && PhotoLibraryPigeonUtils.deepEquals(this.count, other.count) && PhotoLibraryPigeonUtils.deepEquals(this.newestId, other.newestId) && PhotoLibraryPigeonUtils.deepEquals(this.type, other.type)
   }
 
@@ -286,12 +286,12 @@ data class LibraryAlbum (
     return result
   }
   override fun toString(): String {
-    return "LibraryAlbum(id=$id, name=$name, count=$count, newestId=$newestId, type=$type)"
+    return "PhotoAlbum(id=$id, name=$name, count=$count, newestId=$newestId, type=$type)"
   }
 }
 
 /** Generated class from Pigeon that represents data sent in messages. */
-data class LibraryAsset (
+data class PhotoAsset (
   val id: String,
   val isVideo: Boolean,
   val width: Long,
@@ -302,7 +302,7 @@ data class LibraryAsset (
 )
  {
   companion object {
-    fun fromList(pigeonVar_list: List<Any?>): LibraryAsset {
+    fun fromList(pigeonVar_list: List<Any?>): PhotoAsset {
       val id = pigeonVar_list[0] as String
       val isVideo = pigeonVar_list[1] as Boolean
       val width = pigeonVar_list[2] as Long
@@ -310,7 +310,7 @@ data class LibraryAsset (
       val createdMs = pigeonVar_list[4] as Long
       val modifiedMs = pigeonVar_list[5] as Long
       val durationMs = pigeonVar_list[6] as Long
-      return LibraryAsset(id, isVideo, width, height, createdMs, modifiedMs, durationMs)
+      return PhotoAsset(id, isVideo, width, height, createdMs, modifiedMs, durationMs)
     }
   }
   fun toList(): List<Any?> {
@@ -331,7 +331,7 @@ data class LibraryAsset (
     if (this === other) {
       return true
     }
-    val other = other as LibraryAsset
+    val other = other as PhotoAsset
     return PhotoLibraryPigeonUtils.deepEquals(this.id, other.id) && PhotoLibraryPigeonUtils.deepEquals(this.isVideo, other.isVideo) && PhotoLibraryPigeonUtils.deepEquals(this.width, other.width) && PhotoLibraryPigeonUtils.deepEquals(this.height, other.height) && PhotoLibraryPigeonUtils.deepEquals(this.createdMs, other.createdMs) && PhotoLibraryPigeonUtils.deepEquals(this.modifiedMs, other.modifiedMs) && PhotoLibraryPigeonUtils.deepEquals(this.durationMs, other.durationMs)
   }
 
@@ -347,12 +347,12 @@ data class LibraryAsset (
     return result
   }
   override fun toString(): String {
-    return "LibraryAsset(id=$id, isVideo=$isVideo, width=$width, height=$height, createdMs=$createdMs, modifiedMs=$modifiedMs, durationMs=$durationMs)"
+    return "PhotoAsset(id=$id, isVideo=$isVideo, width=$width, height=$height, createdMs=$createdMs, modifiedMs=$modifiedMs, durationMs=$durationMs)"
   }
 }
 
 /** Generated class from Pigeon that represents data sent in messages. */
-data class LibraryPixels (
+data class PhotoPixels (
   val rgba: ByteArray,
   val width: Long,
   val height: Long,
@@ -360,12 +360,12 @@ data class LibraryPixels (
 )
  {
   companion object {
-    fun fromList(pigeonVar_list: List<Any?>): LibraryPixels {
+    fun fromList(pigeonVar_list: List<Any?>): PhotoPixels {
       val rgba = pigeonVar_list[0] as ByteArray
       val width = pigeonVar_list[1] as Long
       val height = pigeonVar_list[2] as Long
       val rowBytes = pigeonVar_list[3] as Long
-      return LibraryPixels(rgba, width, height, rowBytes)
+      return PhotoPixels(rgba, width, height, rowBytes)
     }
   }
   fun toList(): List<Any?> {
@@ -383,7 +383,7 @@ data class LibraryPixels (
     if (this === other) {
       return true
     }
-    val other = other as LibraryPixels
+    val other = other as PhotoPixels
     return PhotoLibraryPigeonUtils.deepEquals(this.rgba, other.rgba) && PhotoLibraryPigeonUtils.deepEquals(this.width, other.width) && PhotoLibraryPigeonUtils.deepEquals(this.height, other.height) && PhotoLibraryPigeonUtils.deepEquals(this.rowBytes, other.rowBytes)
   }
 
@@ -396,52 +396,7 @@ data class LibraryPixels (
     return result
   }
   override fun toString(): String {
-    return "LibraryPixels(rgba=${rgba.contentToString()}, width=$width, height=$height, rowBytes=$rowBytes)"
-  }
-}
-
-/** Generated class from Pigeon that represents data sent in messages. */
-data class LibraryFile (
-  val path: String,
-  val mime: String,
-  val name: String
-)
- {
-  companion object {
-    fun fromList(pigeonVar_list: List<Any?>): LibraryFile {
-      val path = pigeonVar_list[0] as String
-      val mime = pigeonVar_list[1] as String
-      val name = pigeonVar_list[2] as String
-      return LibraryFile(path, mime, name)
-    }
-  }
-  fun toList(): List<Any?> {
-    return listOf(
-      path,
-      mime,
-      name,
-    )
-  }
-  override fun equals(other: Any?): Boolean {
-    if (other == null || other.javaClass != javaClass) {
-      return false
-    }
-    if (this === other) {
-      return true
-    }
-    val other = other as LibraryFile
-    return PhotoLibraryPigeonUtils.deepEquals(this.path, other.path) && PhotoLibraryPigeonUtils.deepEquals(this.mime, other.mime) && PhotoLibraryPigeonUtils.deepEquals(this.name, other.name)
-  }
-
-  override fun hashCode(): Int {
-    var result = javaClass.hashCode()
-    result = 31 * result + PhotoLibraryPigeonUtils.deepHash(this.path)
-    result = 31 * result + PhotoLibraryPigeonUtils.deepHash(this.mime)
-    result = 31 * result + PhotoLibraryPigeonUtils.deepHash(this.name)
-    return result
-  }
-  override fun toString(): String {
-    return "LibraryFile(path=$path, mime=$mime, name=$name)"
+    return "PhotoPixels(rgba=${rgba.contentToString()}, width=$width, height=$height, rowBytes=$rowBytes)"
   }
 }
 private open class PhotoLibraryPigeonCodec : StandardMessageCodec() {
@@ -449,37 +404,32 @@ private open class PhotoLibraryPigeonCodec : StandardMessageCodec() {
     return when (type) {
       129.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          LibraryAccess.ofRaw(it.toInt())
+          PhotoAccess.ofRaw(it.toInt())
         }
       }
       130.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          LibraryKind.ofRaw(it.toInt())
+          PhotoKind.ofRaw(it.toInt())
         }
       }
       131.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          LibraryAlbumType.ofRaw(it.toInt())
+          PhotoAlbumType.ofRaw(it.toInt())
         }
       }
       132.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          LibraryAlbum.fromList(it)
+          PhotoAlbum.fromList(it)
         }
       }
       133.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          LibraryAsset.fromList(it)
+          PhotoAsset.fromList(it)
         }
       }
       134.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          LibraryPixels.fromList(it)
-        }
-      }
-      135.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let {
-          LibraryFile.fromList(it)
+          PhotoPixels.fromList(it)
         }
       }
       else -> super.readValueOfType(type, buffer)
@@ -487,32 +437,28 @@ private open class PhotoLibraryPigeonCodec : StandardMessageCodec() {
   }
   override fun writeValue(stream: ByteArrayOutputStream, value: Any?)   {
     when (value) {
-      is LibraryAccess -> {
+      is PhotoAccess -> {
         stream.write(129)
         writeValue(stream, value.raw.toLong())
       }
-      is LibraryKind -> {
+      is PhotoKind -> {
         stream.write(130)
         writeValue(stream, value.raw.toLong())
       }
-      is LibraryAlbumType -> {
+      is PhotoAlbumType -> {
         stream.write(131)
         writeValue(stream, value.raw.toLong())
       }
-      is LibraryAlbum -> {
+      is PhotoAlbum -> {
         stream.write(132)
         writeValue(stream, value.toList())
       }
-      is LibraryAsset -> {
+      is PhotoAsset -> {
         stream.write(133)
         writeValue(stream, value.toList())
       }
-      is LibraryPixels -> {
+      is PhotoPixels -> {
         stream.write(134)
-        writeValue(stream, value.toList())
-      }
-      is LibraryFile -> {
-        stream.write(135)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -523,17 +469,18 @@ private open class PhotoLibraryPigeonCodec : StandardMessageCodec() {
 
 /** Generated interface from Pigeon that represents a handler of messages from Flutter. */
 interface PhotoLibraryApi {
-  fun access(): LibraryAccess
-  suspend fun request(): LibraryAccess
+  fun access(): PhotoAccess
+  suspend fun request(): PhotoAccess
   suspend fun presentLimitedPicker()
   fun openSettings()
   fun observe()
-  suspend fun albums(kind: LibraryKind): List<LibraryAlbum>
-  suspend fun page(album: String?, kind: LibraryKind, offset: Long, limit: Long): List<LibraryAsset>
-  suspend fun thumbnail(id: String, size: Long, exact: Boolean, token: Long): LibraryPixels
-  suspend fun exportFile(id: String, token: Long): LibraryFile
+  suspend fun albums(kind: PhotoKind): List<PhotoAlbum>
+  suspend fun page(album: String?, kind: PhotoKind, offset: Long, limit: Long): List<PhotoAsset>
+  suspend fun thumbnail(id: String, size: Long, exact: Boolean, token: Long): PhotoPixels
+  /** Copies the original to a cache file the caller owns, and returns its path. */
+  suspend fun exportFile(id: String, token: Long): String
   fun cancel(token: Long)
-  suspend fun save(path: String, isVideo: Boolean): LibraryAsset
+  suspend fun save(path: String, isVideo: Boolean): PhotoAsset
 
   companion object {
     /** The codec used by PhotoLibraryApi. */
@@ -631,7 +578,7 @@ interface PhotoLibraryApi {
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
-            val kindArg = args[0] as LibraryKind
+            val kindArg = args[0] as PhotoKind
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.albums(kindArg))
@@ -651,7 +598,7 @@ interface PhotoLibraryApi {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
             val albumArg = args[0] as String?
-            val kindArg = args[1] as LibraryKind
+            val kindArg = args[1] as PhotoKind
             val offsetArg = args[2] as Long
             val limitArg = args[3] as Long
             CoroutineScope(Dispatchers.Main).launch {

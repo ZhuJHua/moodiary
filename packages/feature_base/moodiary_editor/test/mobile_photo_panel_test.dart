@@ -42,7 +42,7 @@ class _Library extends Fake implements PhotoLibrary {
   }) => PhotoOperation(Completer<PhotoPixels>().future, () async {});
   @override
   Future<List<PhotoAlbum>> albums({PhotoKind kind = PhotoKind.all}) async => [
-    const PhotoAlbum(
+    PhotoAlbum(
       id: 'friends',
       name: 'Friends',
       count: 12200,

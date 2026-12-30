@@ -6,12 +6,11 @@ class _Picker extends NativeFilePicker {
   _Picker({required super.onImagesSkipped});
 
   List<String>? extensions;
-  XFile? selection;
 
   @override
   Future<XFile?> pickFile({List<String>? allowedExtensions}) async {
     extensions = allowedExtensions;
-    return selection;
+    return null;
   }
 
   @override
@@ -37,21 +36,13 @@ void main() {
     expect(FileExtensions.isTextDocument('txt'), isFalse);
   });
 
-  testWidgets(
-    'desktop dialogs offer HEIF images and only supported video containers',
-    (tester) async {
-      await tester.pumpWidget(const SizedBox());
-      final context = tester.element(find.byType(SizedBox));
-      final picker = _Picker(onImagesSkipped: (_) {});
-      await picker.pickImages(context, maxAssets: 1);
-      expect(picker.extensions, containsAll(['jpg', 'png', 'heic', 'heif']));
-      picker.selection = XFile('clip.MOV');
-      expect(await picker.pickVideo(context), picker.selection);
-      expect(picker.extensions, ['mp4', 'm4v', 'mov']);
-      picker.selection = XFile('clip.mkv');
-      expect(await picker.pickVideo(context), isNull);
-    },
-  );
+  testWidgets('desktop dialogs offer HEIF images', (tester) async {
+    await tester.pumpWidget(const SizedBox());
+    final context = tester.element(find.byType(SizedBox));
+    final picker = _Picker(onImagesSkipped: (_) {});
+    await picker.pickImages(context, maxAssets: 1);
+    expect(picker.extensions, containsAll(['jpg', 'png', 'heic', 'heif']));
+  });
 
   testWidgets(
     'reports the precise number of images skipped only over the limit',

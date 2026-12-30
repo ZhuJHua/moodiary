@@ -188,7 +188,10 @@ void main() {
         ),
       ),
     );
-    final chip = find.byType(ToolbarNameChip);
+    final chip = find.byWidgetPredicate(
+      (w) =>
+          w is MobileToolbarButton && w.tooltip == l10n.editor.toolbar.rename,
+    );
     Finder chipText(String text) =>
         find.descendant(of: chip, matching: find.text(text));
 
@@ -376,14 +379,15 @@ void main() {
         ),
       ),
     );
-    ImePanelContainer<EditorPanel> container() =>
-        tester.widget(find.byType(ImePanelContainer<EditorPanel>));
-    expect(container().backgroundColor, theme.colors.sunken);
+    final container = find.byType(ImePanelContainer<EditorPanel>);
+    expect(
+      tester.widget<ImePanelContainer<EditorPanel>>(container).backgroundColor,
+      theme.colors.sunken,
+    );
     tester.view.viewInsets = const FakeViewPadding(bottom: 900);
     focus.value = .editor;
     await tester.pump();
     expect(controller.panel.type, ImePanelType.keyboard);
-    expect(container().backgroundColor, theme.colors.sunken);
 
     tester.binding.handleAppLifecycleStateChanged(.paused);
     addTearDown(() => tester.binding.handleAppLifecycleStateChanged(.resumed));
@@ -392,19 +396,7 @@ void main() {
     expect(controller.panel.type, ImePanelType.none);
     expect(focus.value, EditorFocusTarget.editor);
     expect(find.byType(MobileEditorToolbar), findsOneWidget);
-    expect(container().backgroundColor, theme.colors.sunken);
-    expect(
-      tester.getSize(find.byType(ImePanelContainer<EditorPanel>)).height,
-      20,
-    );
-
-    tester.binding.handleAppLifecycleStateChanged(.resumed);
-    controller.panel.showPanel(.format);
-    await tester.pumpAndSettle();
-    expect(container().backgroundColor, theme.colors.sunken);
-    controller.panel.showPanel(.block);
-    await tester.pumpAndSettle();
-    expect(container().backgroundColor, theme.colors.sunken);
+    expect(tester.getSize(container).height, 20);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });

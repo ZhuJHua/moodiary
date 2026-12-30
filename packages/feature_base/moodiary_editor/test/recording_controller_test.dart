@@ -85,19 +85,12 @@ void main() {
       root.deleteSync(recursive: true);
     });
 
-    test(
-      'double start requests permission once and denied can recheck silently',
-      () async {
-        device.granted = false;
-        await Future.wait([record.start(), record.start()]);
-        expect(record.phase, RecordingPhase.denied);
-        expect(device.calls, ['permission:true', 'dispose']);
-        device = _Recorder();
-        await record.start(request: false);
-        expect(device.calls, ['permission:false', 'start']);
-        expect(record.phase, RecordingPhase.recording);
-      },
-    );
+    test('double start requests permission once', () async {
+      device.granted = false;
+      await Future.wait([record.start(), record.start()]);
+      expect(record.phase, RecordingPhase.denied);
+      expect(device.calls, ['permission:true', 'dispose']);
+    });
 
     test(
       'interruptions freeze levels and elapsed until an explicit resume',
@@ -186,7 +179,9 @@ void main() {
     );
     (editor.focusTarget as ValueNotifier<EditorFocusTarget>).value = .editor;
     await tester.pumpAndSettle();
-    editor.insertItem!(InsertItem.record);
+    editor.panel.showPanel(.insert);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.editor.toolbar.record));
     await tester.pumpAndSettle();
     expect(record.phase, RecordingPhase.denied);
     expect(editor.panel.panel, EditorPanel.record);

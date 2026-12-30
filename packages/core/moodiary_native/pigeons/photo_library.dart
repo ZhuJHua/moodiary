@@ -15,11 +15,11 @@ import 'package:pigeon/pigeon.dart';
     swiftOptions: SwiftOptions(includeErrorClass: false),
   ),
 )
-enum LibraryAccess { full, limited, denied, deniedForever, notDetermined }
+enum PhotoAccess { full, limited, denied, deniedForever, notDetermined }
 
-enum LibraryKind { image, video, all }
+enum PhotoKind { image, video, all }
 
-enum LibraryAlbumType {
+enum PhotoAlbumType {
   recents,
   camera,
   screenshots,
@@ -29,15 +29,15 @@ enum LibraryAlbumType {
   other,
 }
 
-class LibraryAlbum {
+class PhotoAlbum {
   late String id;
   late String name;
   late int count;
   late String newestId;
-  late LibraryAlbumType type;
+  late PhotoAlbumType type;
 }
 
-class LibraryAsset {
+class PhotoAsset {
   late String id;
   late bool isVideo;
   late int width;
@@ -47,44 +47,34 @@ class LibraryAsset {
   late int durationMs;
 }
 
-class LibraryPixels {
+class PhotoPixels {
   late Uint8List rgba;
   late int width;
   late int height;
   late int rowBytes;
 }
 
-class LibraryFile {
-  late String path;
-  late String mime;
-  late String name;
-}
-
 @HostApi()
 abstract class PhotoLibraryApi {
-  LibraryAccess access();
+  PhotoAccess access();
   @async
-  LibraryAccess request();
+  PhotoAccess request();
   @async
   void presentLimitedPicker();
   void openSettings();
   void observe();
   @async
-  List<LibraryAlbum> albums(LibraryKind kind);
+  List<PhotoAlbum> albums(PhotoKind kind);
   @async
-  List<LibraryAsset> page(
-    String? album,
-    LibraryKind kind,
-    int offset,
-    int limit,
-  );
+  List<PhotoAsset> page(String? album, PhotoKind kind, int offset, int limit);
   @async
-  LibraryPixels thumbnail(String id, int size, bool exact, int token);
+  PhotoPixels thumbnail(String id, int size, bool exact, int token);
   @async
-  LibraryFile exportFile(String id, int token);
+  /// Copies the original to a cache file the caller owns, and returns its path.
+  String exportFile(String id, int token);
   void cancel(int token);
   @async
-  LibraryAsset save(String path, bool isVideo);
+  PhotoAsset save(String path, bool isVideo);
 }
 
 @FlutterApi()

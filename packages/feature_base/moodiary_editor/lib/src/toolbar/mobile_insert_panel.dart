@@ -39,13 +39,7 @@ class MobileInsertPanel extends StatelessWidget {
     ];
     final record = ListenableBuilder(
       listenable: Listenable.merge([recording, recording.seconds]),
-      builder: (context, _) => _RecordButton(
-        large: large,
-        status: recording.active
-            ? '${recordingStatus(context.l10n, recording)} ${TimeFormat.mediaDuration(recording.elapsed)}'
-            : null,
-        onTap: () => onInsert(.record),
-      ),
+      builder: (context, _) => _recordButton(context, large),
     );
     return MobilePanel(
       rows: [
@@ -86,23 +80,16 @@ class MobileInsertPanel extends StatelessWidget {
       ],
     );
   }
-}
 
-class _RecordButton extends StatelessWidget {
-  const _RecordButton({required this.large, required this.onTap, this.status});
-
-  final String? status;
-
-  final bool large;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _recordButton(BuildContext context, bool large) {
     final colors = context.theme.colors;
+    final status = recording.active
+        ? '${recordingStatus(context.l10n, recording)} ${TimeFormat.mediaDuration(recording.elapsed)}'
+        : null;
     final label = status ?? context.l10n.editor.toolbar.record;
     return MobileToolbarButton(
       label: label,
-      onTap: onTap,
+      onTap: () => onInsert(.record),
       child: Padding(
         padding: const .symmetric(horizontal: 8),
         child: Row(

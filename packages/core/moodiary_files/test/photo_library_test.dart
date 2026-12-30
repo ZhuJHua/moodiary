@@ -4,43 +4,43 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_files/moodiary_files.dart';
-import 'package:moodiary_native/moodiary_native.dart';
+import 'package:moodiary_native/moodiary_native.dart' show PhotoLibraryApi;
 
 class _Host extends Fake implements PhotoLibraryApi {
   final cancelled = <int>[];
-  final exports = <int, Completer<LibraryFile>>{};
-  final thumbnails = <int, Completer<LibraryPixels>>{};
-  final pages = <(String?, LibraryKind, int, int)>[];
+  final exports = <int, Completer<String>>{};
+  final thumbnails = <int, Completer<PhotoPixels>>{};
+  final pages = <(String?, PhotoKind, int, int)>[];
   final sizes = <int>[];
 
   @override
-  Future<List<LibraryAlbum>> albums(LibraryKind kind) async => [
-    LibraryAlbum(
+  Future<List<PhotoAlbum>> albums(PhotoKind kind) async => [
+    PhotoAlbum(
       id: 'recents',
       name: '',
       count: 2,
       newestId: 'v:1',
-      type: LibraryAlbumType.recents,
+      type: PhotoAlbumType.recents,
     ),
-    LibraryAlbum(
+    PhotoAlbum(
       id: 'camera',
       name: 'DCIM',
       count: 1,
       newestId: 'v:2',
-      type: LibraryAlbumType.camera,
+      type: PhotoAlbumType.camera,
     ),
   ];
 
   @override
-  Future<List<LibraryAsset>> page(
+  Future<List<PhotoAsset>> page(
     String? album,
-    LibraryKind kind,
+    PhotoKind kind,
     int offset,
     int limit,
   ) async {
     pages.add((album, kind, offset, limit));
     return [
-      LibraryAsset(
+      PhotoAsset(
         id: '$offset',
         isVideo: true,
         width: 120,
@@ -53,13 +53,13 @@ class _Host extends Fake implements PhotoLibraryApi {
   }
 
   @override
-  Future<LibraryFile> exportFile(String id, int token) =>
-      (exports[token] = Completer<LibraryFile>()).future;
+  Future<String> exportFile(String id, int token) =>
+      (exports[token] = Completer<String>()).future;
 
   @override
-  Future<LibraryPixels> thumbnail(String id, int size, bool exact, int token) {
+  Future<PhotoPixels> thumbnail(String id, int size, bool exact, int token) {
     sizes.add(size);
-    return (thumbnails[token] = Completer<LibraryPixels>()).future;
+    return (thumbnails[token] = Completer<PhotoPixels>()).future;
   }
 
   @override
@@ -87,11 +87,11 @@ void main() {
 
   test('pages and albums map to the port', () async {
     final page = await library.page(album: 'a', kind: .video, offset: 48000);
-    expect(host.pages, [('a', LibraryKind.video, 48000, 80)]);
+    expect(host.pages, [('a', PhotoKind.video, 48000, 80)]);
     expect(page.single.id, '48000');
     expect(page.single.durationMs, 555);
     final albums = await library.albums();
-    expect(albums.first.isRecents, isTrue);
+    expect(albums.first.type, PhotoAlbumType.recents);
     // Without an app name an album keeps the system's.
     expect(albums.map((a) => a.name), ['recents', 'DCIM']);
   });
@@ -106,10 +106,8 @@ void main() {
     final failure = expectLater(a.result, _fails(PhotoError.cancelled));
     await a.cancel();
     await failure;
-    host.exports.values.last.complete(
-      LibraryFile(path: '/cache/b.heic', name: 'b.heic', mime: 'image/heic'),
-    );
-    expect((await b.result).mime, 'image/heic');
+    host.exports.values.last.complete('/cache/b.heic');
+    expect(await b.result, '/cache/b.heic');
     expect(events, [.2]);
     expect(host.cancelled, [token]);
   });
@@ -137,7 +135,7 @@ void main() {
     );
     stream.addListener(listener);
     host.thumbnails.values.single.complete(
-      LibraryPixels(
+      PhotoPixels(
         width: 1,
         height: 2,
         rowBytes: 8,

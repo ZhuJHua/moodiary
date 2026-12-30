@@ -27,9 +27,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'support/pump.dart';
 
 class _PhotoLibrary extends Fake implements PhotoLibrary {
-  final exported = Completer<PhotoFile>();
+  final exported = Completer<String>();
   @override
-  PhotoOperation<PhotoFile> export(
+  PhotoOperation<String> export(
     String id, {
     ValueChanged<double>? onProgress,
   }) => PhotoOperation(exported.future, () async {});
@@ -320,7 +320,7 @@ void main() {
         photos.add(
           library,
           [
-            const PhotoAsset(
+            PhotoAsset(
               id: 'pending',
               isVideo: false,
               width: 1,

@@ -1,25 +1,17 @@
 import 'package:flutter/foundation.dart';
+import 'package:moodiary_native/moodiary_native.dart';
 
-enum PhotoAccess {
-  full,
-  limited,
-  denied,
-  deniedForever,
-  notDetermined;
+export 'package:moodiary_native/moodiary_native.dart'
+    show
+        PhotoAccess,
+        PhotoAlbum,
+        PhotoAlbumType,
+        PhotoAsset,
+        PhotoKind,
+        PhotoPixels;
 
-  bool get readable => this == full || this == limited;
-}
-
-enum PhotoKind { image, video, all }
-
-enum PhotoAlbumType {
-  recents,
-  camera,
-  screenshots,
-  favourites,
-  videos,
-  selfies,
-  other,
+extension PhotoAccessReadable on PhotoAccess {
+  bool get readable => this == .full || this == .limited;
 }
 
 enum PhotoError { cancelled, notFound, offline, noSpace, noAccess, unknown }
@@ -31,46 +23,6 @@ class PhotoException implements Exception {
   @override
   String toString() => 'PhotoException($code, $message)';
 }
-
-@immutable
-class PhotoAlbum {
-  const PhotoAlbum({
-    required this.id,
-    required this.name,
-    required this.count,
-    required this.newestId,
-    required this.type,
-  });
-  final String id;
-  final String name;
-  final int count;
-  final String newestId;
-  final PhotoAlbumType type;
-  bool get isRecents => type == PhotoAlbumType.recents;
-}
-
-@immutable
-class PhotoAsset {
-  const PhotoAsset({
-    required this.id,
-    required this.isVideo,
-    required this.width,
-    required this.height,
-    required this.createdMs,
-    required this.modifiedMs,
-    required this.durationMs,
-  });
-  final String id;
-  final bool isVideo;
-  final int width;
-  final int height;
-  final int createdMs;
-  final int modifiedMs;
-  final int durationMs;
-}
-
-typedef PhotoFile = ({String path, String mime, String name});
-typedef PhotoPixels = ({Uint8List rgba, int width, int height, int rowBytes});
 
 @immutable
 class PhotoOperation<T> {
@@ -101,11 +53,8 @@ abstract interface class PhotoLibrary {
     bool exact = false,
   });
 
-  /// The caller owns the completed cache file.
-  PhotoOperation<PhotoFile> export(
-    String id, {
-    ValueChanged<double>? onProgress,
-  });
+  /// Completes with the path of a cache file the caller owns.
+  PhotoOperation<String> export(String id, {ValueChanged<double>? onProgress});
   Future<PhotoAsset> save(String path, {required bool isVideo});
 }
 

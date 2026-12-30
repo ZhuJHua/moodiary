@@ -129,7 +129,6 @@ void main() {
           source: source,
           expanded: true,
           onInsert: () {},
-          onClose: () {},
         ),
       ),
     );
@@ -257,7 +256,6 @@ void main() {
           onCapture: () {},
           source: source,
           expanded: true,
-          onClose: () {},
           onInsert: () => inserted = true,
         ),
       ),

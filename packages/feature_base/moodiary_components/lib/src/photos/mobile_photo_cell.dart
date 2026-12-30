@@ -101,7 +101,7 @@ class _CellState extends State<_Cell> with SingleTickerProviderStateMixin {
         _shake.duration = context.theme.motion.normal;
         unawaited(_shake.forward(from: 0));
       }
-    } else if (selection.limit == 1 && selection.count == 1) {
+    } else if (selection.limit == 1) {
       widget.onInsert?.call();
     }
   }

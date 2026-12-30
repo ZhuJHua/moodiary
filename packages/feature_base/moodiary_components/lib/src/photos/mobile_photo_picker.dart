@@ -103,7 +103,6 @@ class _PickerPageState extends ConsumerState<MobilePhotoPickerPage> {
       child: MobilePhotoAlbum(
         source: source,
         expanded: true,
-        onClose: () => Navigator.of(context).pop(),
         onInsert: _done,
         onCapture: () => unawaited(_capture()),
       ),
@@ -381,13 +380,11 @@ class MobilePhotoAlbum extends StatefulWidget {
     required this.expanded,
     required this.onInsert,
     required this.onCapture,
-    this.onClose,
     this.header,
-  }) : assert(header != null || onClose != null);
+  });
   final MobilePhotoSource source;
   final bool expanded;
   final VoidCallback onInsert, onCapture;
-  final VoidCallback? onClose;
 
   /// Replaces the page header, given the album switcher to place in it.
   final Widget Function(Widget albums)? header;
@@ -422,12 +419,11 @@ class MobilePhotoAlbumState extends State<MobilePhotoAlbum> {
   }
 
   Future<void> _previewPicks() async {
-    final insert = await _Preview.show(
-      context,
+    final insert = await _Preview(
       source: source,
       side: _maxSide,
       picks: source.selection.items,
-    );
+    ).show(context);
     if (insert && mounted) widget.onInsert();
   }
 
@@ -477,7 +473,7 @@ class MobilePhotoAlbumState extends State<MobilePhotoAlbum> {
           tooltip: context.l10n.common.close,
           icon: const Icon(LucideIcons.x),
           foregroundColor: context.theme.colors.text,
-          onPressed: widget.onClose,
+          onPressed: () => Navigator.of(context).pop(),
         ),
         Expanded(child: Center(child: _name(context))),
         SizedBox(width: 4 + context.theme.density.controlMd),

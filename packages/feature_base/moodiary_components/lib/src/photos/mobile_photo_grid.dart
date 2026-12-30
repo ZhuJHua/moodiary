@@ -58,16 +58,13 @@ class _GridState extends State<_Grid> {
   }
 
   Future<void> _preview(int index) async {
-    if (await _Preview.show(
-          context,
-          source: source,
-          index: index,
-          side: side,
-          onPage: _revealPreview,
-        ) &&
-        mounted) {
-      widget.onInsert();
-    }
+    final insert = await _Preview(
+      source: source,
+      index: index,
+      side: side,
+      onPage: _revealPreview,
+    ).show(context);
+    if (insert && mounted) widget.onInsert();
   }
 
   @override

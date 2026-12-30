@@ -9,7 +9,7 @@ abstract interface class PhotoInsertion {
   void dispose();
 }
 
-typedef PhotoSave = Future<String?> Function(PhotoAsset asset, PhotoFile file);
+typedef PhotoSave = Future<String?> Function(PhotoAsset asset, String path);
 
 class PendingPhoto {
   PendingPhoto._(this.asset, this.library, this._target, this._save);
@@ -34,7 +34,7 @@ class PhotoImports extends ChangeNotifier {
   bool _shown = false;
   List<PendingPhoto> get visible => _shown ? _jobs : const [];
 
-  PhotoOperation<PhotoFile>? _export;
+  PhotoOperation<String>? _export;
   Future<void>? _work;
   bool _leaving = false, _disposed = false;
   int _omitted = 0;
@@ -103,15 +103,15 @@ class PhotoImports extends ChangeNotifier {
           _notify();
         },
       );
-      final file = await export.result;
+      final path = await export.result;
       _export = null;
       job.progress = null;
       try {
-        final name = await job._save(job.asset, file);
+        final name = await job._save(job.asset, path);
         if (name == null) throw const PhotoException(.unknown);
         if (_jobs.contains(job)) job._target.insert(job.asset, name);
       } finally {
-        File(file.path).delete().ignore();
+        File(path).delete().ignore();
       }
       _drop(job);
     } catch (e) {

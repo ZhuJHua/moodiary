@@ -56,7 +56,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
     _c
       ..state.addListener(_syncPopover)
       ..dismissTransient = _dismissTransient
-      ..insertItem = _insertItem;
+      ..insertItem = _onInsert;
   }
 
   @override
@@ -146,9 +146,6 @@ class _EditorToolbarHostState extends State<EditorToolbarHost> {
     if (name == current) return;
     await _c.exec(.setMediaName, {'name': name});
   }
-
-  void _insertItem(InsertItem item) =>
-      (_mobile.currentState?.insert ?? _onInsert)(item);
 
   void _onInsert(InsertItem item) {
     if (item.media) {

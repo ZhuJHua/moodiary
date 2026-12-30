@@ -16,16 +16,6 @@ Future<T> _call<T>(Future<T> Function() run) async {
   }
 }
 
-PhotoAsset _asset(LibraryAsset value) => PhotoAsset(
-  id: value.id,
-  isVideo: value.isVideo,
-  width: value.width,
-  height: value.height,
-  createdMs: value.createdMs,
-  modifiedMs: value.modifiedMs,
-  durationMs: value.durationMs,
-);
-
 class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
   NativePhotoLibrary({PhotoLibraryApi? api, required this._albumName})
     : _api = api ?? PhotoLibraryApi() {
@@ -51,11 +41,9 @@ class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
   void progress(int token, double fraction) => _progress[token]?.call(fraction);
 
   @override
-  Future<PhotoAccess> access() async =>
-      PhotoAccess.values.byName((await _call(_api.access)).name);
+  Future<PhotoAccess> access() => _call(_api.access);
   @override
-  Future<PhotoAccess> request() async =>
-      PhotoAccess.values.byName((await _call(_api.request)).name);
+  Future<PhotoAccess> request() => _call(_api.request);
   @override
   Future<void> openSettings() => _call(_api.openSettings);
   @override
@@ -63,22 +51,12 @@ class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
 
   @override
   Future<List<PhotoAlbum>> albums({PhotoKind kind = PhotoKind.all}) async {
-    final result = await _call(
-      () => _api.albums(LibraryKind.values.byName(kind.name)),
-    );
-    return List.unmodifiable(
-      result.map((a) {
-        final type = PhotoAlbumType.values.byName(a.type.name);
-        final known = _albumName(type);
-        return PhotoAlbum(
-          id: a.id,
-          name: known.isEmpty ? a.name : known,
-          count: a.count,
-          newestId: a.newestId,
-          type: type,
-        );
-      }),
-    );
+    final albums = await _call(() => _api.albums(kind));
+    for (final album in albums) {
+      final known = _albumName(album.type);
+      if (known.isNotEmpty) album.name = known;
+    }
+    return albums;
   }
 
   @override
@@ -87,13 +65,7 @@ class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
     PhotoKind kind = PhotoKind.all,
     int offset = 0,
     int limit = 80,
-  }) async {
-    final result = await _call(
-      () =>
-          _api.page(album, LibraryKind.values.byName(kind.name), offset, limit),
-    );
-    return List.unmodifiable(result.map(_asset));
-  }
+  }) => _call(() => _api.page(album, kind, offset, limit));
 
   PhotoOperation<T> _start<T>(Future<T> Function(int token) run) {
     final token = ++_nextToken;
@@ -105,31 +77,22 @@ class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
     String id,
     int size, {
     bool exact = false,
-  }) => _start((token) async {
-    final p = await _api.thumbnail(id, size, exact, token);
-    return (
-      rgba: p.rgba,
-      width: p.width,
-      height: p.height,
-      rowBytes: p.rowBytes,
-    );
-  });
+  }) => _start((token) => _api.thumbnail(id, size, exact, token));
 
   @override
-  PhotoOperation<PhotoFile> export(
+  PhotoOperation<String> export(
     String id, {
     ValueChanged<double>? onProgress,
   }) => _start((token) async {
     if (onProgress != null) _progress[token] = onProgress;
     try {
-      final file = await _api.exportFile(id, token);
-      return (path: file.path, mime: file.mime, name: file.name);
+      return await _api.exportFile(id, token);
     } finally {
       _progress.remove(token);
     }
   });
 
   @override
-  Future<PhotoAsset> save(String path, {required bool isVideo}) async =>
-      _asset(await _call(() => _api.save(path, isVideo)));
+  Future<PhotoAsset> save(String path, {required bool isVideo}) =>
+      _call(() => _api.save(path, isVideo));
 }
