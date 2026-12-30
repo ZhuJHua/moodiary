@@ -317,18 +317,8 @@ void main() {
     final plus = tester.getCenter(find.byIcon(LucideIcons.plus));
     final gap = plus + const Offset(28, 0);
     await tester.tapAt(gap);
-    await tester.tapAt(plus - const Offset(0, 28));
     await tester.pump();
     expect(controller.focusTarget.value, EditorFocusTarget.editor);
-    expect(tester.testTextInput.isVisible, isTrue);
-    controller.openSearch();
-    await tester.pump();
-    await tester.pump();
-    final field = tester.widget<EditableText>(find.byType(EditableText));
-    expect(field.focusNode.hasFocus, isTrue);
-    await tester.tapAt(gap, kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(field.focusNode.hasFocus, isTrue);
     expect(tester.testTextInput.isVisible, isTrue);
     await tester.pumpWidget(const SizedBox());
   });

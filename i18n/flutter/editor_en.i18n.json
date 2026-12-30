@@ -90,7 +90,6 @@
     "name": "Recording {time}",
     "denied": "Microphone access is off",
     "help": "Allow access to record audio in your diary.",
-    "settings": "Open settings",
     "failed": "Couldn’t record audio"
   },
   "toolbar": {

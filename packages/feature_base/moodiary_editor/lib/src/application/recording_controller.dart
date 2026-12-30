@@ -12,12 +12,7 @@ enum RecordingPhase { idle, starting, recording, paused, finishing, denied }
 
 enum RecordingPause { user, interruption, background, capture }
 
-typedef RecordingFile = ({
-  String fileName,
-  String path,
-  DateTime startedAt,
-  Duration duration,
-});
+typedef RecordingFile = ({String fileName, DateTime startedAt});
 
 class RecordingController extends ChangeNotifier {
   RecordingController({
@@ -154,7 +149,7 @@ class RecordingController extends ChangeNotifier {
     if (_disposed || _phase != .recording) return;
     // Both native recorders report peak dBFS, with -160 for silence.
     final db = amp.current;
-    // Compress room noise below -33 dBFS without normalizing against past peaks.
+    // Compresses room noise below -33 dBFS.
     final level = !db.isFinite
         ? 0.0
         : switch (db) {
@@ -287,12 +282,7 @@ class RecordingController extends ChangeNotifier {
           throw StateError('Empty recording');
         }
         if (_disposed) return;
-        final accepted = await accept((
-          fileName: _name,
-          path: path,
-          startedAt: _startedAt,
-          duration: elapsed,
-        ));
+        final accepted = await accept((fileName: _name, startedAt: _startedAt));
         if (!accepted) throw StateError('Recording was not accepted');
         retry = false;
         _path = null;

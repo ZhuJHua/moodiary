@@ -1,11 +1,11 @@
-import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
 import '../../application/recording_controller.dart';
 import 'recording_waveform.dart';
 
-typedef RecordSaveResult = ({String fileName, String? name, Duration duration});
+typedef RecordSaveResult = ({String fileName, String? name});
 
 class RecordSheet extends StatefulWidget {
   const RecordSheet({super.key});
@@ -55,13 +55,11 @@ class _RecordSheetState extends State<RecordSheet> {
   Future<void> _stopAndSave() async {
     try {
       await _record.finish((file) async {
-        final duration = await probeAudioDuration(file.path) ?? file.duration;
         if (!mounted || !_current) return false;
         final name = _nameController.text.trim();
         Navigator.of(context).pop<RecordSaveResult>((
           fileName: file.fileName,
           name: name.isEmpty ? null : name,
-          duration: duration,
         ));
         return true;
       });
@@ -136,7 +134,7 @@ class _RecordSheetState extends State<RecordSheet> {
           ValueListenableBuilder(
             valueListenable: _record.seconds,
             builder: (context, seconds, _) => Text(
-              "${(seconds ~/ 60 % 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}",
+              TimeFormat.mediaDuration(Duration(seconds: seconds)),
               style: context.theme.typography.titleMedium.text.tabular,
             ),
           ),

@@ -89,7 +89,7 @@ class _MobileToolbarButtonState extends State<MobileToolbarButton>
         : widget.selected
         ? (b.selected, b.selectedHover, b.selectedPressed, b.onSelected)
         : (rest, b.fillHover, b.fillPressed, colors.text);
-    final duration = reduce ? Duration.zero : theme.motion.fast;
+    final duration = context.motion(theme.motion.fast);
 
     void tap() {
       MHaptics.selection(context);
@@ -116,7 +116,7 @@ class _MobileToolbarButtonState extends State<MobileToolbarButton>
           child: child,
         ),
       ),
-      // Changes at once: the press fill does too, and would hide a fading icon.
+      // Not tweened: the press fill changes at once and would hide a fading icon.
       child: IconTheme.merge(
         data: IconThemeData(color: foreground, size: 20),
         child: DefaultTextStyle(
@@ -175,7 +175,6 @@ class MobileToolIcon extends StatelessWidget {
   final bool selected;
   final bool primary;
   final bool tile;
-  // A bounded parent stretches the button beyond this.
   final double minWidth;
 
   @override

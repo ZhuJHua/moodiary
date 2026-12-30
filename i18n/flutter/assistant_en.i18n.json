@@ -43,8 +43,6 @@
   "noModelConnected": "No model connected",
   "connectModel": "Connect a model",
   "hideAssistant": "Hide assistant",
-  "hideAssistantTitle": "Hide the assistant?",
-  "hideAssistantMessage": "Turn it back on in Settings › AI assistant",
   "assistantHidden": "Assistant hidden",
   "historyEmpty": "No chats yet",
   "historyToday": "Today",

@@ -65,7 +65,7 @@ class _ThumbnailStream extends ImageStreamCompleter {
   int _listeners = 0;
   bool _finished = false;
 
-  // Bound retained picker frames independently of the app's other image providers.
+  // Keeps the grid from filling the image cache the rest of the app shares.
   static final _frames = <PhotoThumbnail, int>{};
   static int _bytes = 0;
   void _retain(int bytes) {
@@ -95,8 +95,7 @@ class _ThumbnailStream extends ImageStreamCompleter {
     super.removeListener(listener);
     _listeners--;
     if (_operation == null || _listeners > 1) return;
-    // ImageCache holds one pending listener. Let clear() finish removing it
-    // before deciding whether the remaining listener is a tile or the cache.
+    // ImageCache holds one listener while pending; let clear() drop it first.
     scheduleMicrotask(() {
       final operation = _operation;
       if (operation == null || _listeners > 1) return;
@@ -137,7 +136,7 @@ class _ThumbnailStream extends ImageStreamCompleter {
       _finished = true;
       final bytes = image.width * image.height * 4;
       setImage(ImageInfo(image: image));
-      _retain(bytes);
+      if (!key.exact) _retain(bytes);
     } catch (error, stack) {
       if (_operation != operation) return;
       _operation = null;

@@ -121,10 +121,9 @@ class _PreviewState extends State<_Preview> {
                         return _Action(
                           label: label,
                           tile: order == 0 ? c.fill : c.accent,
-                          foreground: order == 0 ? c.text : c.onAccent,
                           onTap: () {
                             if (!selection.pick(a)) {
-                              _limit(context, selection);
+                              selection.showLimit(context);
                               return;
                             }
                             if (selection.limit == 1) {
@@ -181,10 +180,9 @@ class _PreviewState extends State<_Preview> {
                         );
                         final pixels =
                             (MediaQuery.sizeOf(context).longestSide *
-                                    MediaQuery.devicePixelRatioOf(context) *
-                                    1.5)
+                                    MediaQuery.devicePixelRatioOf(context))
                                 .ceil()
-                                .clamp(1024, 4096);
+                                .clamp(1024, 2560);
                         return PhotoViewGalleryPageOptions.customChild(
                           childSize: size,
                           minScale: PhotoViewComputedScale.contained,

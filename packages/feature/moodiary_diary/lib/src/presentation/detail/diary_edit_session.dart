@@ -202,6 +202,8 @@ class DiaryEditSession extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // Sync skips a held diary, so hold it only around input, pending media and
+  // unsaved edits.
   void _hold() {
     if (!active || !editing) return;
     if (_reserved == null) {

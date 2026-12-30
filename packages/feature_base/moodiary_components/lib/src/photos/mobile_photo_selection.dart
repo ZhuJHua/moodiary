@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:moodiary_files/moodiary_files.dart';
@@ -12,9 +13,6 @@ class MobileSystemPhoto extends PhotoAsset {
         createdMs: 0,
         modifiedMs: 0,
         durationMs: 0,
-        isFavourite: false,
-        isLocal: true,
-        mime: file.mimeType,
       );
   final XFile file;
 }
@@ -49,13 +47,10 @@ class MobilePhotoSelection extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Toggles [asset]. Returns false when it is not allowed or over [limit].
   bool pick(PhotoAsset asset) {
-    if (limit == 1 && allows(asset)) _selected.clear();
-    return toggle(asset);
-  }
-
-  bool toggle(PhotoAsset asset) {
     if (!allows(asset)) return false;
+    if (limit == 1) _selected.clear();
     if (_selected.remove(asset.id) == null) {
       if (count >= limit) return false;
       _selected[asset.id] = asset;
@@ -97,8 +92,11 @@ class MobilePhotoSource extends ChangeNotifier {
   int visibleCount = 0;
   final MobilePhotoSelection selection;
   PhotoAccess? access;
+  bool get active => _active;
   bool get readable => access == .full || access == .limited;
   PhotoAlbum? album;
+  bool isOpen(PhotoAlbum other) =>
+      album == null ? other.isRecents : other.id == album!.id;
   List<PhotoAsset> recent = [];
   List<PhotoAsset> assets = [];
   final _seen = <String>{};
@@ -109,20 +107,14 @@ class MobilePhotoSource extends ChangeNotifier {
   int _offset = 0;
   bool hasMore = false;
   static const _size = 160;
-  StreamSubscription<PhotoChange>? _changes;
-  Timer? _debounce;
+  StreamSubscription<void>? _changes;
   bool _disposed = false;
 
   Future<void> start({bool albumOpen = false}) async {
     _open = albumOpen;
     _changes ??= library.changes.listen(
       (_) {
-        if (!_open && !_active) return;
-        _debounce?.cancel();
-        _debounce = Timer(
-          const Duration(milliseconds: 150),
-          () => unawaited(refresh()),
-        );
+        unawaited(refresh());
       },
       onError: (Object e) {
         failed = true;
@@ -152,12 +144,11 @@ class MobilePhotoSource extends ChangeNotifier {
         ..visibleCount = visibleCount
         ..selection.add(selection.items);
 
-  // The last photos stay: the closing panel still shows them, and the next
-  // [start] replaces them without a spinner in between.
+  // Keeps the last photos for the closing panel, until the next [start]
+  // replaces them.
   void leave() {
     _active = false;
     _generation++;
-    _debounce?.cancel();
     selection.clear();
     closeAlbum();
     if (assets.length > _size) assets = assets.sublist(0, _size);
@@ -169,12 +160,12 @@ class MobilePhotoSource extends ChangeNotifier {
       switch (access) {
         case .limited:
           await library.presentLimitedPicker();
-        case .deniedForever || .restricted:
+        case .deniedForever:
           await library.openSettings();
         default:
           await library.request();
       }
-      if (!_disposed && _active) await refresh();
+      await refresh();
     } catch (_) {
       if (!_disposed) {
         failed = true;
@@ -202,32 +193,14 @@ class MobilePhotoSource extends ChangeNotifier {
       final page = await library.page(kind: selection.kind, limit: 60);
       if (generation != _generation) return;
       recent = page;
-      final check = {for (final a in selection.items) a.id: a};
-      for (final a in page) {
-        check.remove(a.id);
-      }
-      // An album or the first page cannot prove an older selection was deleted.
-      for (final a in check.values) {
-        // PhotoKit date predicates exclude assets with a nil creation date.
-        if (a.createdMs == 0) continue;
-        final from = DateTime.fromMillisecondsSinceEpoch(a.createdMs);
-        var offset = 0;
-        while (true) {
-          final matches = await library.page(
-            kind: selection.kind,
-            from: from,
-            until: from.add(const Duration(milliseconds: 1)),
-            offset: offset,
-            limit: _size,
-          );
-          if (generation != _generation) return;
-          if (matches.any((b) => b.id == a.id)) break;
-          if (matches.length < _size) {
-            selection._forget({a.id});
-            break;
-          }
-          offset += matches.length;
-        }
+      final older = {
+        for (final a in selection.items)
+          if (a is! MobileSystemPhoto) a.id,
+      }..removeAll(page.map((a) => a.id));
+      if (older.isNotEmpty) {
+        final kept = await library.existing([...older]);
+        if (generation != _generation) return;
+        selection._forget(older.difference(kept));
       }
       if (_open) await _reload(album, preserve: true);
     } catch (_) {
@@ -293,9 +266,10 @@ class MobilePhotoSource extends ChangeNotifier {
 
   Future<void> _load({required bool replacing}) async {
     if (_disposed || _loading || !hasMore || failed) return;
-    // Publish a changed library atomically, keeping the grid and preview mounted.
+    // Replaces the list in one step, so the grid and preview stay mounted.
     final result = replacing ? <PhotoAsset>[] : assets;
     final target = replacing ? assets.length : assets.length + 1;
+    final size = replacing ? max(_size, target) : _size;
     final generation = _generation;
     _loading = true;
     try {
@@ -304,12 +278,12 @@ class MobilePhotoSource extends ChangeNotifier {
           album: album?.id,
           kind: selection.kind,
           offset: _offset,
-          limit: _size,
+          limit: size,
         );
         if (generation != _generation) return;
         _offset += page.length;
         result.addAll(page.where((a) => _seen.add(a.id)));
-        hasMore = page.length == _size;
+        hasMore = page.length == size;
       } while (hasMore && result.length < target);
       assets = result;
     } catch (_) {
@@ -326,7 +300,6 @@ class MobilePhotoSource extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _generation++;
-    _debounce?.cancel();
     unawaited(_changes?.cancel());
     selection.dispose();
     super.dispose();

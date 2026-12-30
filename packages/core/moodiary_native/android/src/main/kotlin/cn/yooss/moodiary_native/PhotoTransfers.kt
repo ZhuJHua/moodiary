@@ -22,7 +22,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.roundToInt
 
-internal fun photoSize(width: Int, height: Int, size: Int): Pair<Int, Int> {
+private fun photoSize(width: Int, height: Int, size: Int): Pair<Int, Int> {
     val scale = minOf(1.0, size.toDouble() / maxOf(width, height))
     return (width * scale).roundToInt().coerceAtLeast(1) to (height * scale).roundToInt().coerceAtLeast(1)
 }
@@ -159,7 +159,6 @@ internal class PhotoTransfers(private val context: Context, private val query: P
     }
 
     private fun savedAsset(uri: Uri): LibraryAsset {
-        return query.page(null, LibraryKind.ALL, 0, 1, null, null, ContentUris.parseId(uri))
-            .firstOrNull() ?: throw FlutterError("notFound")
+        return query.asset(ContentUris.parseId(uri)) ?: throw FlutterError("notFound")
     }
 }

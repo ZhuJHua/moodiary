@@ -156,7 +156,6 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get autoNearestPlaceSubtitle => 'When you start an entry near a saved place, use it instead of the city';
 	@override String get qweatherRequired => 'Set up QWeather first';
 	@override String get qweatherSetup => 'Set up';
-	@override String get servicesIntro => 'Add your own third-party credentials here to enable the AI assistant, weather and maps. Credentials are stored on this device only.';
 	@override String get servicesAssistant => 'AI assistant';
 	@override String get servicesQweather => 'QWeather';
 	@override String get servicesQweatherHostHint => 'devapi.qweather.com, or your own';
@@ -271,7 +270,6 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get mcpCopyAddress => 'Copy address';
 	@override String get mcpCopyConfig => 'Copy client config';
 	@override String get mcpConfigCopied => 'Config copied';
-	@override String get mcpConfigPickTitle => 'Config for which address';
 	@override String get mcpGroupSettings => 'Settings';
 	@override String get mcpKeepAliveBatteryOff => 'Off';
 	@override String get mcpKeepAliveBatteryTurnOff => 'Turn off';
@@ -364,8 +362,6 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get noModelConnected => 'No model connected';
 	@override String get connectModel => 'Connect a model';
 	@override String get hideAssistant => 'Hide assistant';
-	@override String get hideAssistantTitle => 'Hide the assistant?';
-	@override String get hideAssistantMessage => 'Turn it back on in Settings › AI assistant';
 	@override String get assistantHidden => 'Assistant hidden';
 	@override String get historyEmpty => 'No chats yet';
 	@override String get historyToday => 'Today';
@@ -1061,7 +1057,6 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get saveFailed => 'Could not save';
 	@override String get searchReindexHint => 'Rebuild the index after upgrading so older entries become searchable';
 	@override String get searchReindex => 'Rebuild';
-	@override String get autoSaved => 'Autosaved';
 	@override String get calendarBackToToday => 'Today';
 	@override String get calendarEmptyDay => 'Nothing written that day';
 	@override String get calendarYearView => 'Year view';
@@ -1813,7 +1808,6 @@ class _Translations$share$en extends Translations$share$zh {
 
 	// Translations
 	@override String get sheetTitle => 'Share this entry';
-	@override String get sheetSubtitle => 'Export as an image or a document — this entry only';
 	@override String get optionImageSubtitle => 'Long image · can be saved to Photos';
 	@override String get optionMarkdownSubtitle => 'Plain text + assets';
 	@override String get optionDocxSubtitle => 'Keep editing in Word';
@@ -1998,7 +1992,6 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get test => 'Test';
 	@override String get connectOk => 'Connected';
 	@override String connectFailed({required Object error}) => 'Could not connect: ${error}';
-	@override String get configureFirst => 'Finish the configuration first';
 	@override String doneToast({required Object message}) => 'Done: ${message}';
 	@override String failedToast({required Object message}) => 'Failed: ${message}';
 	@override String get stopping => 'Stopping…';
@@ -2034,8 +2027,6 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String seconds({required Object count}) => '${count}s';
 	@override String minutes({required Object count}) => '${count} min';
 	@override String minutesSeconds({required Object minutes, required Object seconds}) => '${minutes} min ${seconds}s';
-	@override String get logPickDate => 'Pick a date';
-	@override String get logFilterByDate => 'Filter by date';
 	@override String get logToday => 'Today';
 	@override String get logTodaySuffix => ' (today)';
 	@override String get logClear => 'Clear the log';
@@ -2107,7 +2098,6 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get statusNoBackend => 'No sync backend configured';
 	@override String get statusNoBackendDetail => 'Set one up under Backup and sync';
 	@override String get statusSynced => 'Synced';
-	@override String get statusLastSync => 'Last synced ';
 	@override String get statusNever => 'Never synced';
 	@override String get rowDiary => 'Entries';
 	@override String get rowCategory => 'Categories';
@@ -2210,10 +2200,8 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get errManifestEntriesCorrupt => 'The backup manifest\'s entries field is corrupt (not an object); stopped to avoid losing entries';
 	@override String get errDecryptFailed => 'Could not decrypt the file — the key may not match';
 	@override String get errManifestCorrupt => 'The remote manifest is corrupt (not a JSON object). Sync was stopped so remote entries are not lost.';
-	@override String get errManifestReCipher => 'The remote manifest is malformed and cannot be re-encrypted';
 	@override String get errManifestRace => 'Another device overwrote the manifest while it was being written; re-encryption was stopped';
 	@override String get errManifestRacePush => 'Another device overwrote the manifest while it was being written, so this push was stopped. Nothing was damaged locally or on the remote — try again.';
-	@override String get errKeyfileOwnerUnknown => 'Could not tell who owns the remote key file (the manifest is unreadable or corrupt). Sync stopped so it is not overwritten.';
 	@override String get errKeyfileNoLocalCache => 'This device has no cached key file (keys.json). Set an encryption password in Backup and sync and try again.';
 	@override String errMediaNameInvalid({required Object name}) => 'Invalid media name, entry skipped: ${name}';
 	@override String get errNotBackup => 'Not a Moodiary backup file';
@@ -2232,7 +2220,6 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String errReadRemote({required Object key, required Object error}) => 'Could not read the remote object (${key}): ${error}';
 	@override String errCreateRemote({required Object key, required Object error}) => 'Could not create the remote object (${key}): ${error}';
 	@override String get errNoBackend => 'No sync backend configured';
-	@override String get errManifestBroken => 'The remote manifest is malformed';
 	@override String uploading({required Object backend}) => 'Uploading / exporting: ${backend}';
 	@override String downloading({required Object backend}) => 'Downloading / importing: ${backend}';
 	@override String syncing({required Object backend}) => 'Syncing: ${backend}';
@@ -2269,7 +2256,6 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String errListRemote({required Object error}) => 'Failed to list remote objects: ${error}';
 	@override String errStatRemote({required Object key, required Object error}) => 'Failed to query remote object (${key}): ${error}';
 	@override String errBucketMissing({required Object bucket}) => 'Bucket "${bucket}" does not exist';
-	@override String syncingAuto({required Object backend}) => 'Auto-syncing: ${backend}';
 	@override String elapsedSeconds({required Object seconds}) => '${seconds} s';
 	@override String pendingLocal({required Object count}) => '${count} diaries waiting to upload';
 	@override String get healthConnected => 'Connected';
@@ -2388,7 +2374,6 @@ class _Translations$editor$recording$en extends Translations$editor$recording$zh
 	@override String name({required Object time}) => 'Recording ${time}';
 	@override String get denied => 'Microphone access is off';
 	@override String get help => 'Allow access to record audio in your diary.';
-	@override String get settings => 'Open settings';
 	@override String get failed => 'Couldn’t record audio';
 }
 

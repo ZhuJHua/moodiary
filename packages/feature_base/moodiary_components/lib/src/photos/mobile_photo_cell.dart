@@ -18,7 +18,7 @@ Widget _thumb(
     576,
     768,
     1152,
-  ].firstWhere((b) => b >= pixels, orElse: () => 1152);
+  ].firstWhere((b) => b >= pixels * .85, orElse: () => 1152);
   return Image(
     image: PhotoThumbnail(library, a, bucket),
     fit: .cover,
@@ -96,7 +96,7 @@ class _CellState extends State<_Cell> with SingleTickerProviderStateMixin {
 
   void _toggle() {
     if (!selection.pick(widget.asset)) {
-      _limit(context, selection);
+      selection.showLimit(context);
       if (!MediaQuery.disableAnimationsOf(context)) {
         _shake.duration = context.theme.motion.normal;
         unawaited(_shake.forward(from: 0));
@@ -110,7 +110,7 @@ class _CellState extends State<_Cell> with SingleTickerProviderStateMixin {
     final theme = context.theme;
     final c = theme.colors;
     return AnimatedContainer(
-      duration: _duration(context, theme.motion.fast),
+      duration: context.motion(theme.motion.fast),
       width: 18,
       height: 18,
       alignment: Alignment.center,
@@ -184,7 +184,7 @@ class _CellState extends State<_Cell> with SingleTickerProviderStateMixin {
                 if (a.isVideo) _VideoDuration(a),
                 AnimatedOpacity(
                   opacity: active ? 1 : 0,
-                  duration: _duration(context, theme.motion.fast),
+                  duration: context.motion(theme.motion.fast),
                   child: ColoredBox(color: c.scrim.withValues(alpha: .36)),
                 ),
                 if (selection.limit > 1)

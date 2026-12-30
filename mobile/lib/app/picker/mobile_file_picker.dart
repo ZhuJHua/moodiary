@@ -49,9 +49,9 @@ class MobileFilePicker extends NativeFileDialogs implements MobilePhotoCamera {
   }
 
   Future<List<XFile>> _files(
-    List<PhotoAsset> assets, [
-    BuildContext? context,
-  ]) async {
+    List<PhotoAsset> assets,
+    BuildContext context,
+  ) async {
     final files = <XFile>[];
     for (final a in assets) {
       if (a is MobileSystemPhoto) {
@@ -67,10 +67,6 @@ class MobileFilePicker extends NativeFileDialogs implements MobilePhotoCamera {
           final reason = error is PhotoException
               ? error.code
               : PhotoError.unknown;
-          if (context == null) {
-            toast.error(message: reason.messageFor(l10n));
-            break;
-          }
           if (!context.mounted) return files;
           final retry = await MAlert.confirm(
             context,
@@ -87,7 +83,6 @@ class MobileFilePicker extends NativeFileDialogs implements MobilePhotoCamera {
 
   @override
   Future<List<MobileSystemPhoto>> pickSystem(PhotoKind kind, int limit) async {
-    if (limit <= 0) return const [];
     final files = switch (kind) {
       .video => <XFile>[
         ?await _camera.pickVideo(source: ip.ImageSource.gallery),
@@ -113,12 +108,6 @@ class MobileFilePicker extends NativeFileDialogs implements MobilePhotoCamera {
                       FileExtensions.isVideo(file.path)),
         ),
     ];
-  }
-
-  @override
-  Future<XFile?> takePhoto() async {
-    final asset = await capture(video: false);
-    return asset == null ? null : (await _files([asset])).firstOrNull;
   }
 
   @override

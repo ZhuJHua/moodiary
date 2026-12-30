@@ -34,7 +34,6 @@ class ImePanelController<T> extends ChangeNotifier {
 
   T? get panel => _panel;
   double heightOf(T panel) => _state?._heightOf(panel) ?? defaultImeHeight;
-  bool keepPanelOnBlur = false;
 
   void setKeyboardSuppressed(bool suppressed) {
     _keyboardSuppressed = suppressed;
@@ -122,7 +121,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
     with WidgetsBindingObserver {
   ImePanelType _type = .none;
   ImePanelType _lastType = .none;
-  // Keep painting the panel while control passes to the keyboard or the panel closes.
+  // Still painted while the keyboard takes over or the panel closes.
   T? _displayPanel;
 
   double? _measured;
@@ -158,6 +157,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
   @override
   void didUpdateWidget(covariant ImePanelContainer<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _built = null;
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller._detach(this);
       widget.controller._attach(this);
@@ -199,7 +199,15 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
     );
   }
 
-  double _heightOf(T panel) => widget.raised?.call(panel) ?? false
+  bool _isRaised(T panel) => widget.raised?.call(panel) ?? false;
+
+  // A raised panel covers the editor, so it outlives the focus.
+  bool get _browsing => switch (_displayPanel) {
+    final panel? => _type == .custom && _isRaised(panel),
+    null => false,
+  };
+
+  double _heightOf(T panel) => _isRaised(panel)
       ? raisedImePanelHeight(_panelHeight(), MediaQuery.sizeOf(context))
       : _panelHeight();
 
@@ -207,7 +215,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
     if (_ignoreFocus || !mounted) return;
     if (widget.target.focused.value) {
       if (_type == .none) _switchTo(.keyboard, fromFocus: true);
-    } else if (_type != .none && !widget.controller.keepPanelOnBlur) {
+    } else if (_type != .none && !_browsing) {
       _switchTo(.none, fromFocus: true);
     }
   }
@@ -394,6 +402,30 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
     return max(height, _safeBottom);
   }
 
+  // Reused while only the insets change, as on every frame of the keyboard.
+  ({T panel, bool active, Widget child})? _built;
+
+  Widget _content(T panel, bool active) {
+    if (_built case final built?
+        when built.panel == panel && built.active == active) {
+      return built.child;
+    }
+    final child = TickerMode(
+      enabled: active,
+      child: ExcludeSemantics(
+        excluding: !active,
+        child: IgnorePointer(
+          ignoring: !active,
+          child: Builder(
+            builder: (context) => widget.panelBuilder(context, panel),
+          ),
+        ),
+      ),
+    );
+    _built = (panel: panel, active: active, child: child);
+    return child;
+  }
+
   @override
   Widget build(BuildContext context) {
     final panel = _displayPanel;
@@ -411,8 +443,8 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: height),
         onEnd: closing ? () => _displayPanel = null : null,
-        duration: _animate && !MediaQuery.disableAnimationsOf(context)
-            ? context.theme.motion.enter
+        duration: _animate
+            ? context.motion(context.theme.motion.enter)
             : Duration.zero,
         curve: context.theme.motion.enterCurve,
         builder: (context, value, child) => SizedBox(
@@ -429,16 +461,7 @@ class _ImePanelContainerState<T> extends State<ImePanelContainer<T>>
         ),
         child: panel == null || (!active && compact)
             ? null
-            : TickerMode(
-                enabled: active,
-                child: ExcludeSemantics(
-                  excluding: !active,
-                  child: IgnorePointer(
-                    ignoring: !active,
-                    child: widget.panelBuilder(context, panel),
-                  ),
-                ),
-              ),
+            : _content(panel, active),
       ),
     );
   }

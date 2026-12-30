@@ -235,8 +235,7 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
   void dispose() {
     moodiaryRouteObserver.unsubscribe(this);
     _removePopGuard();
-    _editorController.photos.dispose();
-    _editorController.recording.dispose();
+    _editorController.dispose();
     _stats.dispose();
     _metadata.dispose();
     _session.dispose();
@@ -258,7 +257,7 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     // Seed before the app bar subscribes, since it builds before the body.
     if (editing) _stats.seedCount(diary.contentText);
     final history = _hops.length > 1;
-    // Leave room for a save failure even with all eight navigation and edit actions.
+    // Shrinks the buttons so eight of them still leave room for the save warning.
     final width =
         MediaQuery.sizeOf(context).width -
         MediaQuery.paddingOf(context).horizontal;
@@ -307,7 +306,7 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
           fit: .expand,
           children: [
             AbsorbPointer(absorbing: _draining, child: child),
-            // Swift's interactive transition is disabled while a pop is held.
+            // iOS disables its own back swipe while canPop is false.
             if (_hasPendingMedia && context.theme.platform == .iOS)
               PositionedDirectional(
                 start: 0,
@@ -570,17 +569,20 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     if (showKeyboard) _editorController.focusWhenReady();
   }
 
-  Future<void> _saveAndExit() async {
-    final session = _session;
+  Future<void> _navigate(Future<void> Function() action) async {
     if (_busy) return;
     _navigating = true;
-    final DiaryExitResult result;
     try {
-      result = await _drain(session.saveAndExit);
+      await action();
     } finally {
       _navigating = false;
       if (mounted) _syncPopGuard();
     }
+  }
+
+  Future<void> _saveAndExit() => _navigate(() async {
+    final session = _session;
+    final result = await _drain(session.saveAndExit);
     if (!session.active || result == .cancelled) return;
     if (result == .failed) {
       toast.error(message: l10n.diary.saveFailed);
@@ -588,7 +590,7 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     }
     if (result == .saved) toast.success(message: l10n.diary.saved);
     _editorController.panel.hide();
-  }
+  });
 
   Widget _buildBody(Diary diary) => DiaryEditorView(
     diary: diary,
@@ -598,26 +600,19 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     dateText: TimeFormat.anchorDate(diary.time),
   );
 
-  Future<void> _openLinkedDiary(String id) async {
-    if (_busy) return;
+  Future<void> _openLinkedDiary(String id) => _navigate(() async {
     if (id == _session.id) return;
-    _navigating = true;
     final revision = _routeRevision;
-    try {
-      final target = await ref
-          .read(diaryRepositoryProvider)
-          .getDiaryByBusinessId(id);
-      if (!mounted || revision != _routeRevision) return;
-      if (target == null) {
-        toast.error(message: context.l10n.diary.linkNotFound);
-        return;
-      }
-      await _hopTo(target);
-    } finally {
-      _navigating = false;
-      if (mounted) _syncPopGuard();
+    final target = await ref
+        .read(diaryRepositoryProvider)
+        .getDiaryByBusinessId(id);
+    if (!mounted || revision != _routeRevision) return;
+    if (target == null) {
+      toast.error(message: context.l10n.diary.linkNotFound);
+      return;
     }
-  }
+    await _hopTo(target);
+  });
 
   Future<void> _hopTo(Diary target) async {
     if (!await _flushBeforeHop()) return;
@@ -632,34 +627,27 @@ class _MobileDiaryPageState extends ConsumerState<MobileDiaryPage>
     await _showEntry(target, scrollY: 0);
   }
 
-  Future<void> _goHistory(int delta) async {
-    if (_busy) return;
-    _navigating = true;
+  Future<void> _goHistory(int delta) => _navigate(() async {
     final revision = _routeRevision;
-    try {
-      if (!await _flushBeforeHop()) return;
-      _hops.current?.scrollY = _editorController.getScrollY();
-      if (!mounted) return;
-      while (true) {
-        final entry = _hops.peek(delta);
-        if (entry == null) return;
-        final target = await ref
-            .read(diaryRepositoryProvider)
-            .getDiaryByBusinessId(entry.diaryId);
-        if (!mounted || revision != _routeRevision) return;
-        if (target == null) {
-          _hops.dropNext(delta);
-          continue;
-        }
-        _hops.move(delta);
-        await _showEntry(target, scrollY: entry.scrollY);
-        return;
+    if (!await _flushBeforeHop()) return;
+    _hops.current?.scrollY = _editorController.getScrollY();
+    if (!mounted) return;
+    while (true) {
+      final entry = _hops.peek(delta);
+      if (entry == null) return;
+      final target = await ref
+          .read(diaryRepositoryProvider)
+          .getDiaryByBusinessId(entry.diaryId);
+      if (!mounted || revision != _routeRevision) return;
+      if (target == null) {
+        _hops.dropNext(delta);
+        continue;
       }
-    } finally {
-      _navigating = false;
-      if (mounted) _syncPopGuard();
+      _hops.move(delta);
+      await _showEntry(target, scrollY: entry.scrollY);
+      return;
     }
-  }
+  });
 
   Future<bool> _flushBeforeHop() async {
     final session = _session;

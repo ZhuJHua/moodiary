@@ -56,3 +56,8 @@ enum EditorCommand {
   replaceAll,
   clearSearch,
 }
+
+typedef EditorExec = void Function(
+  EditorCommand command, [
+  Map<String, Object?>? args,
+]);

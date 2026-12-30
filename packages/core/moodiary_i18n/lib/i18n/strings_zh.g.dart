@@ -353,9 +353,6 @@ class Translations$app$zh {
 	/// zh: '去配置'
 	String get qweatherSetup => '去配置';
 
-	/// zh: '在此填入您自有的第三方服务凭证，启用 AI 助手、天气与地图等能力。所有凭证仅保存在本机。'
-	String get servicesIntro => '在此填入您自有的第三方服务凭证，启用 AI 助手、天气与地图等能力。所有凭证仅保存在本机。';
-
 	/// zh: 'AI 助手'
 	String get servicesAssistant => 'AI 助手';
 
@@ -698,9 +695,6 @@ class Translations$app$zh {
 	/// zh: '配置已复制'
 	String get mcpConfigCopied => '配置已复制';
 
-	/// zh: '复制哪个地址的配置'
-	String get mcpConfigPickTitle => '复制哪个地址的配置';
-
 	/// zh: '设置'
 	String get mcpGroupSettings => '设置';
 
@@ -958,12 +952,6 @@ class Translations$assistant$zh {
 
 	/// zh: '隐藏助手'
 	String get hideAssistant => '隐藏助手';
-
-	/// zh: '隐藏智能助手？'
-	String get hideAssistantTitle => '隐藏智能助手？';
-
-	/// zh: '可在 设置 › 智能助手 中重新开启'
-	String get hideAssistantMessage => '可在 设置 › 智能助手 中重新开启';
 
 	/// zh: '已隐藏智能助手'
 	String get assistantHidden => '已隐藏智能助手';
@@ -2961,9 +2949,6 @@ class Translations$diary$zh {
 	/// zh: '重建'
 	String get searchReindex => '重建';
 
-	/// zh: '自动保存'
-	String get autoSaved => '自动保存';
-
 	/// zh: '回到今天'
 	String get calendarBackToToday => '回到今天';
 
@@ -4946,9 +4931,6 @@ class Translations$share$zh {
 	/// zh: '分享这篇日记'
 	String get sheetTitle => '分享这篇日记';
 
-	/// zh: '导出为图片或文档，范围只有这一篇'
-	String get sheetSubtitle => '导出为图片或文档，范围只有这一篇';
-
 	/// zh: '长图 · 可存相册'
 	String get optionImageSubtitle => '长图 · 可存相册';
 
@@ -5465,9 +5447,6 @@ class Translations$sync$zh {
 	/// zh: '连接失败：{error}'
 	String connectFailed({required Object error}) => '连接失败：${error}';
 
-	/// zh: '请先完成配置'
-	String get configureFirst => '请先完成配置';
-
 	/// zh: '完成：{message}'
 	String doneToast({required Object message}) => '完成：${message}';
 
@@ -5565,12 +5544,6 @@ class Translations$sync$zh {
 
 	/// zh: '{minutes} 分 {seconds} 秒'
 	String minutesSeconds({required Object minutes, required Object seconds}) => '${minutes} 分 ${seconds} 秒';
-
-	/// zh: '选择日期'
-	String get logPickDate => '选择日期';
-
-	/// zh: '按日期筛选'
-	String get logFilterByDate => '按日期筛选';
 
 	/// zh: '今天'
 	String get logToday => '今天';
@@ -5784,9 +5757,6 @@ class Translations$sync$zh {
 
 	/// zh: '已同步'
 	String get statusSynced => '已同步';
-
-	/// zh: '上次同步 '
-	String get statusLastSync => '上次同步 ';
 
 	/// zh: '尚未同步'
 	String get statusNever => '尚未同步';
@@ -6073,17 +6043,11 @@ class Translations$sync$zh {
 	/// zh: '远端 manifest 已损坏（非 JSON 对象），已中止同步以防丢失远端条目'
 	String get errManifestCorrupt => '远端 manifest 已损坏（非 JSON 对象），已中止同步以防丢失远端条目';
 
-	/// zh: '远端 manifest 格式异常，无法重新加密'
-	String get errManifestReCipher => '远端 manifest 格式异常，无法重新加密';
-
 	/// zh: 'manifest 写入被其它设备并发覆盖，已中止重新加密'
 	String get errManifestRace => 'manifest 写入被其它设备并发覆盖，已中止重新加密';
 
 	/// zh: 'manifest 写入被其它设备并发覆盖，已中止本次推送（本地与远端数据均未被破坏，请重试）'
 	String get errManifestRacePush => 'manifest 写入被其它设备并发覆盖，已中止本次推送（本地与远端数据均未被破坏，请重试）';
-
-	/// zh: '无法确认云端密钥文件的归属（清单读不到或已损坏），已中止本次同步以免覆盖它'
-	String get errKeyfileOwnerUnknown => '无法确认云端密钥文件的归属（清单读不到或已损坏），已中止本次同步以免覆盖它';
 
 	/// zh: '本机没有密钥文件（keys.json）缓存，无法初始化加密远端。请在备份与同步中设置加密密码后重试。'
 	String get errKeyfileNoLocalCache => '本机没有密钥文件（keys.json）缓存，无法初始化加密远端。请在备份与同步中设置加密密码后重试。';
@@ -6138,9 +6102,6 @@ class Translations$sync$zh {
 
 	/// zh: '尚未配置同步后端'
 	String get errNoBackend => '尚未配置同步后端';
-
-	/// zh: '远端 manifest 格式异常'
-	String get errManifestBroken => '远端 manifest 格式异常';
 
 	/// zh: '上传 / 导出中：{backend}'
 	String uploading({required Object backend}) => '上传 / 导出中：${backend}';
@@ -6249,9 +6210,6 @@ class Translations$sync$zh {
 
 	/// zh: 'Bucket「{bucket}」不存在'
 	String errBucketMissing({required Object bucket}) => 'Bucket「${bucket}」不存在';
-
-	/// zh: '自动同步中：{backend}'
-	String syncingAuto({required Object backend}) => '自动同步中：${backend}';
 
 	/// zh: '{seconds} 秒'
 	String elapsedSeconds({required Object seconds}) => '${seconds} 秒';
@@ -6563,9 +6521,6 @@ class Translations$editor$recording$zh {
 
 	/// zh: '开启后就能在这里录音，录好直接放进日记。'
 	String get help => '开启后就能在这里录音，录好直接放进日记。';
-
-	/// zh: '去设置开启'
-	String get settings => '去设置开启';
 
 	/// zh: '录音失败'
 	String get failed => '录音失败';

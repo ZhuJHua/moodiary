@@ -7,13 +7,8 @@ import 'context_items.dart';
 import 'edge_fade_scroll.dart';
 import 'editor_state.dart';
 import 'mobile_toolbar_button.dart';
-import 'toolbar_button.dart';
 import 'toolbar_tools.dart';
 
-// Keeps the tools mounted when a photo selection appears.
-final _noPhotos = ValueNotifier<void>(null);
-
-// Around the row and between its buttons.
 const _gap = 4.0;
 const _minTool = 36.0;
 
@@ -26,7 +21,7 @@ class MobileEditorToolbar extends StatelessWidget {
   final EditorNodeType? blockType;
   final List<Widget> contextItems;
   final List<ToolbarTool> tools;
-  final ToolbarButtonTone Function(ToolbarTool tool) toneOf;
+  final bool Function(ToolbarTool tool) selectedOf;
   final bool Function(ToolbarTool tool) enabledOf;
   final ValueChanged<ToolbarTool> onTool;
   final bool keyboardShown;
@@ -42,7 +37,7 @@ class MobileEditorToolbar extends StatelessWidget {
     this.blockType,
     this.contextItems = const [],
     required this.tools,
-    required this.toneOf,
+    required this.selectedOf,
     required this.enabledOf,
     required this.onTool,
     required this.keyboardShown,
@@ -52,8 +47,8 @@ class MobileEditorToolbar extends StatelessWidget {
   Widget _icon(MobileToolIcon icon) =>
       preview ? ExcludeSemantics(child: IgnorePointer(child: icon)) : icon;
 
-  // Tools fill the row. When they do not fit, the edge cuts one in half, so the
-  // row visibly continues.
+  // Fills the row; on overflow the edge cuts a tool in half to show that it
+  // scrolls.
   static double _toolWidth(double room, int count) {
     final fit = (room + _gap) / max(1, count) - _gap;
     if (fit >= _minTool || room <= 0) return max(fit, _minTool);
@@ -62,7 +57,7 @@ class MobileEditorToolbar extends StatelessWidget {
   }
 
   Widget _button(BuildContext context, ToolbarTool tool) {
-    final selected = toneOf(tool) != .plain;
+    final selected = selectedOf(tool);
     return _icon(
       MobileToolIcon(
         icon: tool.icon,
@@ -76,12 +71,11 @@ class MobileEditorToolbar extends StatelessWidget {
   }
 
   Widget _tools(BuildContext context, BoxConstraints constraints) {
-    final motion = context.theme.motion;
-    final reduce = MediaQuery.disableAnimationsOf(context);
+    final duration = context.motion(context.theme.motion.enter);
     final replaced = contextKind.replacesTools;
     final room = constraints.maxWidth;
     return AnimatedSwitcher(
-      duration: reduce ? Duration.zero : motion.enter,
+      duration: duration,
       // The old row is gone before the new one shows.
       switchInCurve: const Interval(.4, 1),
       switchOutCurve: const Interval(.6, 1),
@@ -90,7 +84,7 @@ class MobileEditorToolbar extends StatelessWidget {
         key: ValueKey(replaced ? (contextKind, blockType) : null),
         child: replaced && contextItems.isNotEmpty
             ? _blockRow(room)
-            : _toolRow(context, room, reduce ? Duration.zero : motion.enter),
+            : _toolRow(context, room, duration),
       ),
     );
   }
@@ -108,7 +102,6 @@ class MobileEditorToolbar extends StatelessWidget {
     ),
   );
 
-  // The tools stay in place while the context's own buttons open among them.
   Widget _toolRow(BuildContext context, double room, Duration duration) {
     // List buttons open beside the task tool, which keeps it under the finger.
     final beside = contextKind == .list && tools.contains(ToolbarTool.task);
@@ -148,14 +141,12 @@ class MobileEditorToolbar extends StatelessWidget {
       child: LayoutBuilder(builder: _tools),
     );
     return ListenableBuilder(
-      listenable: selection ?? _noPhotos,
+      listenable: Listenable.merge([?selection]),
       child: tools,
       builder: (context, tools) {
         final count = selection?.count ?? 0;
         return AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : context.theme.motion.enter,
+          duration: context.motion(context.theme.motion.enter),
           layoutBuilder: mobileToolbarTransitionLayout,
           child: count == 0 ? tools : _selection(context, selection!, count),
         );
@@ -225,9 +216,7 @@ class MobileEditorToolbar extends StatelessWidget {
               child: Row(
                 children: [
                   TweenAnimationBuilder<double>(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : theme.motion.enter,
+                    duration: context.motion(theme.motion.enter),
                     curve: theme.motion.enterCurve,
                     tween: Tween(end: showInsert ? 1 : 0),
                     builder: (_, value, child) => value == 0

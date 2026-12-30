@@ -18,14 +18,9 @@ class MobileEditorCanvas extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final motion = theme.motion;
-    final reduce = MediaQuery.disableAnimationsOf(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: editing ? 1 : 0),
-      duration: reduce
-          ? Duration.zero
-          : editing
-          ? motion.normal
-          : motion.exit,
+      duration: context.motion(editing ? motion.normal : motion.exit),
       curve: editing ? motion.emphasized : motion.exitCurve,
       child: document,
       builder: (context, value, paper) {

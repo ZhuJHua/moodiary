@@ -28,11 +28,7 @@ class _MobileEditorToolbarSettingPageState
 
   void _update(List<ToolbarTool> shown) {
     setState(() => _shown = shown);
-    // The fixed insert action still has a slot in older saved layouts.
-    final saved = [...shown];
-    final index = ToolbarPrefs.load().indexOf(.insert);
-    if (index >= 0) saved.insert(index.clamp(0, saved.length), .insert);
-    ToolbarPrefs.save(saved);
+    ToolbarPrefs.save(shown);
   }
 
   void _reset() {
@@ -202,7 +198,7 @@ class _Preview extends StatelessWidget {
       child: MobileEditorToolbar(
         preview: true,
         tools: tools,
-        toneOf: (_) => .plain,
+        selectedOf: (_) => false,
         enabledOf: (tool) => !dimmed.contains(tool),
         onTool: (_) {},
         keyboardShown: true,

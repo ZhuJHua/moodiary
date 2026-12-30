@@ -94,7 +94,6 @@ void main() {
     createdMs: 0,
     modifiedMs: 0,
     durationMs: 0,
-    isFavourite: false,
   );
   testWidgets('photo insertion follows edits without moving a newer caret', (
     tester,
@@ -137,23 +136,6 @@ void main() {
     await controller.flush();
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets('deleting the photo anchor falls back to the new caret', (
-    tester,
-  ) async {
-    final (controller, editor) = await mountEditor(tester);
-    editor.setSelection(const ft.TextSelection(3));
-    final target = controller.photoInsertion()!;
-    editor.apply(
-      editor.state.tr.replace(2, 4).setSelection(const ft.TextSelection(1)),
-    );
-    target.insert(photo, 'image-a.jpg');
-    target.dispose();
-    expect(editor.state.doc.child(0).type, 'image');
-    expect(editor.state.doc.child(1).textContent, 'ad');
-    await controller.flush();
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
   group('selection and storedMarks lifecycle', () {
     testWidgets(
       'holding and restoring preserves saved ranges and explicit plain typing',

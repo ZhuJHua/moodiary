@@ -1,5 +1,5 @@
 name: moodiary_files
-description: "App file layout, media pipeline and the file picker port."
+description: "App file layout, media pipeline, and the file picker and photo library ports."
 version: 0.0.1
 publish_to: none
 

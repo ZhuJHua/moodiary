@@ -14,9 +14,9 @@ func imageOptions(_ exact: Bool) -> PHImageRequestOptions {
 }
 
 extension PhotoRequest {
-  func thumbnail(_ asset: PHAsset, _ size: Int64, _ exact: Bool,
-                 _ manager: PHCachingImageManager) async throws -> LibraryPixels {
+  func thumbnail(_ asset: PHAsset, _ size: Int64, _ exact: Bool) async throws -> LibraryPixels {
     try check()
+    let manager = PHImageManager.default()
     let target = CGSize(width: Int(size), height: Int(size))
     let image: UIImage = try await withCheckedThrowingContinuation { continuation in
       // PhotoKit may drop the reply of a cancelled request, so cancelling answers as well.

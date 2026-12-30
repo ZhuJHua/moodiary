@@ -49,7 +49,6 @@ void main() {
       container.read(themeBuilderProvider).density,
       const MuiDensity.pointer(),
     );
-    expect(await container.read(filePickerProvider).takePhoto(), isNull);
     expect(container.read(httpClientProvider), isA<RustHttpClient>());
     expect(
       container.read(notificationPermissionProvider),

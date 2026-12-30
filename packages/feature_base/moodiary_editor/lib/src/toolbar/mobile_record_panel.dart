@@ -1,10 +1,7 @@
-import 'dart:io';
-
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../application/recording_controller.dart';
 import '../presentation/widget/recording_waveform.dart';
@@ -110,9 +107,7 @@ class MobileRecordPanel extends StatelessWidget {
               onTap: running || controller.canResume ? onToggle : null,
               textRole: theme.typography.labelLarge,
               child: AnimatedSwitcher(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : theme.motion.fast,
+                duration: context.motion(theme.motion.fast),
                 child: Padding(
                   key: ValueKey(running),
                   padding: const .all(6),
@@ -150,14 +145,7 @@ class _PermissionHelp extends StatelessWidget {
 
   Future<void> _openSettings() async {
     try {
-      if (Platform.isAndroid) {
-        await BackgroundKeepAliveApi().openAppSettings();
-      } else if (!await launchUrl(
-        Uri.parse('app-settings:'),
-        mode: .externalApplication,
-      )) {
-        toast.error(message: l10n.common.openFailed);
-      }
+      await PhotoLibraryApi().openSettings();
     } catch (_) {
       toast.error(message: l10n.common.openFailed);
     }
@@ -168,6 +156,7 @@ class _PermissionHelp extends StatelessWidget {
     final theme = context.theme;
     final b = theme.colors.blocks;
     final labels = context.l10n.editor.recording;
+    final settings = context.l10n.picker.openSettings;
     return MobilePanel(
       rows: [
         Padding(
@@ -198,12 +187,12 @@ class _PermissionHelp extends StatelessWidget {
               IntrinsicWidth(
                 child: MobileToolbarButton(
                   primary: true,
-                  label: labels.settings,
+                  label: settings,
                   onTap: _openSettings,
                   child: Padding(
                     padding: const .symmetric(horizontal: 18, vertical: 12),
                     child: Text(
-                      labels.settings,
+                      settings,
                       textAlign: .center,
                       style: theme.typography.labelLarge.emphasized.withColor(
                         theme.colors.onAccent,

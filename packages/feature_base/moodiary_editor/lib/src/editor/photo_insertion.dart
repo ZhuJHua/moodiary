@@ -45,7 +45,7 @@ class _PhotoInsertion implements PhotoInsertion {
     host.clearHeldSelection();
     final node = doc.schema.node(type, attrs: attrs);
     final block = pos.parent;
-    // Split a paragraph at the mapped caret without reselecting the user's text.
+    // A direct step keeps the user's selection, which insertAtomBlock would move.
     if (block.isTextblock &&
         pos
             .node(pos.depth - 1)

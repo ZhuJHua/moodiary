@@ -25,13 +25,22 @@ class _GridState extends State<_Grid> {
   int get extra => widget.onCapture == null ? 0 : 1;
   int columns = 1;
   double side = 0;
+  // Kept while only the height changes, as when the panel is dragged.
+  Widget? _view;
+
+  @override
+  void didUpdateWidget(_Grid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _view = null;
+  }
+
   @override
   void dispose() {
     scroll.dispose();
     super.dispose();
   }
 
-  // Paging in the viewer can move beyond the mounted sliver children.
+  // The viewer can page past the mounted cells its Hero returns to.
   void _revealPreview(int index) {
     if (!mounted || !scroll.hasClients) return;
     final top =
@@ -63,9 +72,12 @@ class _GridState extends State<_Grid> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      columns = max(1, (box.maxWidth / (_maxSide + _gap)).ceil());
-      side = (box.maxWidth - _gap * (columns - 1)) / columns;
-      return CustomScrollView(
+      final count = max(1, (box.maxWidth / (_maxSide + _gap)).ceil());
+      final width = (box.maxWidth - _gap * (count - 1)) / count;
+      if (width != side) _view = null;
+      columns = count;
+      side = width;
+      return _view ??= CustomScrollView(
         controller: scroll,
         physics: const ClampingScrollPhysics(),
         scrollCacheExtent: const ScrollCacheExtent.viewport(.65),

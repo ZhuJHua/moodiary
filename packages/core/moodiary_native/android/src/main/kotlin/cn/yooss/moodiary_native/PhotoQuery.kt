@@ -10,7 +10,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns as Column
 
-internal fun photoDimensions(width: Long, height: Long, rotation: Int) =
+private fun photoDimensions(width: Long, height: Long, rotation: Int) =
     if (rotation % 180 != 0) height to width else width to height
 
 internal fun photoUri(id: String): Uri {
@@ -29,13 +29,12 @@ internal class PhotoQuery(context: Context) {
     private val taken = "COALESCE(NULLIF(MAX(datetaken,0),0),date_added*1000)"
     private val columns = arrayOf(
         "_id", "media_type", "width", "height", "orientation", "datetaken", "date_added",
-        "date_modified", "duration", "mime_type",
-    ) + if (modern) arrayOf("is_favorite") else emptyArray()
+        "date_modified", "duration",
+    )
 
     private fun query(
         projection: Array<String>, kind: LibraryKind, album: String? = null,
-        offset: Long = 0, limit: Long? = null, from: Long? = null, until: Long? = null,
-        id: Long? = null,
+        offset: Long = 0, limit: Long? = null, ids: List<Long>? = null,
     ): Cursor {
         val terms = mutableListOf(when (kind) {
             LibraryKind.ALL -> "media_type IN ($image,$video)"
@@ -52,13 +51,7 @@ internal class PhotoQuery(context: Context) {
                 args.add(album)
             }
         }
-        if (id != null) {
-            terms.add("_id = ?")
-            args.add(id.toString())
-        }
-        // The expression has no column affinity, so a bound string would never compare as a number.
-        if (from != null) terms.add("$taken >= $from")
-        if (until != null) terms.add("$taken < $until")
+        if (ids != null) terms.add("_id IN (${ids.joinToString()})")
         val bundle = Bundle().apply {
             putString(ContentResolver.QUERY_ARG_SQL_SELECTION, terms.joinToString(" AND "))
             putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args.toTypedArray())
@@ -79,46 +72,53 @@ internal class PhotoQuery(context: Context) {
     fun albums(kind: LibraryKind): List<LibraryAlbum> {
         val projection = arrayOf("_id", "media_type", "bucket_id", "bucket_display_name") +
             if (modern) arrayOf("is_favorite") else emptyArray()
-        // Virtual albums take their titles from the app locale in Dart.
-        val groups = linkedMapOf<String, LibraryAlbum>()
+        // Dart names the virtual albums.
+        class Group(val name: String, val type: LibraryAlbumType, val newestId: String) { var count = 0L }
+        val groups = linkedMapOf<String, Group>()
         query(projection, kind).use { cursor ->
-            fun add(id: String, name: String, type: LibraryAlbumType) {
-                val group = groups[id]
-                groups[id] = group?.copy(count = group.count + 1) ?:
-                    LibraryAlbum(id, name, 1, cursor.assetId(), type)
+            fun add(id: String, type: LibraryAlbumType) {
+                groups.getOrPut(id) { Group("", type, cursor.assetId()) }.count++
             }
             while (cursor.moveToNext()) {
-                add("recents", "", LibraryAlbumType.RECENTS)
-                if (kind == LibraryKind.ALL && cursor.getInt(1) == video) {
-                    add("videos", "", LibraryAlbumType.VIDEOS)
-                }
-                if (modern && cursor.getInt(4) != 0) add("favourites", "", LibraryAlbumType.FAVOURITES)
-                val name = cursor.getString(3) ?: continue
+                add("recents", LibraryAlbumType.RECENTS)
+                if (kind == LibraryKind.ALL && cursor.getInt(1) == video) add("videos", LibraryAlbumType.VIDEOS)
+                if (modern && cursor.getInt(4) != 0) add("favourites", LibraryAlbumType.FAVOURITES)
+                if (cursor.isNull(3)) continue
                 val bucket = cursor.getString(2) ?: continue
-                val type = when (name.lowercase()) {
-                    "camera" -> LibraryAlbumType.CAMERA
-                    "screenshots" -> LibraryAlbumType.SCREENSHOTS
-                    else -> LibraryAlbumType.OTHER
-                }
-                add(bucket, name, type)
+                groups.getOrPut(bucket) {
+                    val name = cursor.getString(3)
+                    val type = when (name.lowercase()) {
+                        "camera" -> LibraryAlbumType.CAMERA
+                        "screenshots" -> LibraryAlbumType.SCREENSHOTS
+                        else -> LibraryAlbumType.OTHER
+                    }
+                    Group(name, type, cursor.assetId())
+                }.count++
             }
         }
-        return groups.values.toList()
+        return groups.map { (id, group) -> LibraryAlbum(id, group.name, group.count, group.newestId, group.type) }
     }
 
-    fun page(album: String?, kind: LibraryKind, offset: Long, limit: Long, from: Long?, until: Long?,
-             id: Long? = null): List<LibraryAsset> {
+    fun page(album: String?, kind: LibraryKind, offset: Long, limit: Long): List<LibraryAsset> {
         if (offset > Int.MAX_VALUE) return emptyList()
-        return query(columns, kind, album, offset, limit, from, until, id).use { cursor ->
-            buildList {
-                while (size < limit && cursor.moveToNext()) {
-                    val (width, height) = photoDimensions(cursor.getLong(2), cursor.getLong(3), cursor.getInt(4))
-                    add(LibraryAsset(cursor.assetId(), cursor.getInt(1) == video, width, height,
-                        cursor.getLong(5).takeIf { it > 0 } ?: (cursor.getLong(6) * 1000),
-                        cursor.getLong(7) * 1000, cursor.getLong(8), modern && cursor.getInt(10) != 0,
-                        true, cursor.getString(9)))
-                }
-            }
+        return query(columns, kind, album, offset, limit).use { assets(it, limit) }
+    }
+
+    fun asset(id: Long) = query(columns, LibraryKind.ALL, ids = listOf(id)).use { assets(it, 1) }.firstOrNull()
+
+    fun existing(ids: List<String>): List<String> {
+        if (ids.isEmpty()) return ids
+        val found = query(arrayOf("_id", "media_type"), LibraryKind.ALL, ids = ids.map { it.substringAfter(':').toLong() })
+            .use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.assetId()) } }
+        return ids.filter { it in found }
+    }
+
+    private fun assets(cursor: Cursor, limit: Long) = buildList {
+        while (size < limit && cursor.moveToNext()) {
+            val (width, height) = photoDimensions(cursor.getLong(2), cursor.getLong(3), cursor.getInt(4))
+            add(LibraryAsset(cursor.assetId(), cursor.getInt(1) == video, width, height,
+                cursor.getLong(5).takeIf { it > 0 } ?: (cursor.getLong(6) * 1000),
+                cursor.getLong(7) * 1000, cursor.getLong(8)))
         }
     }
 }

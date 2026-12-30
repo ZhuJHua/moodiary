@@ -66,12 +66,10 @@ final class PhotoRequest {
 final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserver {
   private let events: PhotoLibraryEvents
   private let index = PhotoIndex()
-  private let images = PHCachingImageManager()
   private var requests: [Int64: PhotoRequest] = [:]
   private var lastAccess: LibraryAccess?
   private var registered = false
   private var notification: DispatchWorkItem?
-  private var accessChanged = false
 
   init(messenger: FlutterBinaryMessenger) {
     events = PhotoLibraryEvents(binaryMessenger: messenger)
@@ -81,8 +79,7 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
     switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
     case .authorized: return .full
     case .limited: return .limited
-    case .denied: return .deniedForever
-    case .restricted: return .restricted
+    case .denied, .restricted: return .deniedForever
     case .notDetermined: return .notDetermined
     @unknown default: return .denied
     }
@@ -100,7 +97,7 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
     }
     while let presented = host.presentedViewController { host = presented }
     _ = await PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: host)
-    changed(access: true)
+    changed()
   }
 
   func openSettings() {
@@ -123,23 +120,20 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
       PHPhotoLibrary.shared().register(self)
       registered = true
     }
-    if previous != nil && previous != current { changed(access: true) }
+    if previous != nil && previous != current { changed() }
   }
 
   func photoLibraryDidChange(_ changeInstance: PHChange) {
-    DispatchQueue.main.async { [weak self] in self?.changed(access: false) }
+    DispatchQueue.main.async { [weak self] in self?.changed() }
   }
 
-  private func changed(access: Bool) {
+  private func changed() {
     guard lastAccess != nil else { return }
-    accessChanged = accessChanged || access
     Task { await index.invalidate() }
     notification?.cancel()
     let work = DispatchWorkItem { [weak self] in
       guard let self else { return }
-      let flag = self.accessChanged
-      self.accessChanged = false
-      Task { @MainActor in try? await self.events.changed(accessChanged: flag) }
+      Task { @MainActor in try? await self.events.changed() }
     }
     notification = work
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
@@ -150,7 +144,6 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
     notification?.cancel()
     NotificationCenter.default.removeObserver(self)
     if registered { PHPhotoLibrary.shared().unregisterChangeObserver(self) }
-    images.stopCachingImagesForAllAssets()
     for request in requests.values { request.cancel() }
     requests.removeAll()
   }
@@ -165,11 +158,15 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
     return try await index.albums(kind)
   }
 
-  @MainActor func page(album: String?, kind: LibraryKind, offset: Int64, limit: Int64,
-                       fromMs: Int64?, untilMs: Int64?) async throws -> [LibraryAsset] {
+  @MainActor func page(album: String?, kind: LibraryKind, offset: Int64, limit: Int64) async throws -> [LibraryAsset] {
     try requireAccess()
     observe()
-    return try await index.page(album, kind, offset, limit, fromMs, untilMs)
+    return try await index.page(album, kind, offset, limit)
+  }
+
+  func existing(ids: [String]) async throws -> [String] {
+    try requireAccess()
+    return await index.existing(ids)
   }
 
   @MainActor func save(path: String, isVideo: Bool) async throws -> LibraryAsset {
@@ -187,20 +184,7 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
     requests[token] = request
     defer { requests[token] = nil }
     let asset = try await index.asset(id)
-    return try await request.thumbnail(asset, size, exact, images)
-  }
-
-  func cache(ids: [String], size: Int64, exact: Bool, start: Bool) async throws {
-    if !start && ids.isEmpty { images.stopCachingImagesForAllAssets(); return }
-    let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
-    let batch = assets.objects(at: IndexSet(integersIn: 0..<assets.count))
-    let options = imageOptions(exact)
-    let target = CGSize(width: Int(size), height: Int(size))
-    if start {
-      images.startCachingImages(for: batch, targetSize: target, contentMode: .aspectFit, options: options)
-    } else {
-      images.stopCachingImages(for: batch, targetSize: target, contentMode: .aspectFit, options: options)
-    }
+    return try await request.thumbnail(asset, size, exact)
   }
 
   @MainActor func exportFile(id: String, token: Int64) async throws -> LibraryFile {
@@ -220,9 +204,5 @@ final class PhotoLibrary: NSObject, PhotoLibraryApi, PHPhotoLibraryChangeObserve
       return file
     } catch { throw mapPhotoError(error) }
   }
-}
-
-private func keyWindow() -> UIWindow? {
-  UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
 }
 #endif

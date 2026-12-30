@@ -15,14 +15,7 @@ import 'package:pigeon/pigeon.dart';
     swiftOptions: SwiftOptions(includeErrorClass: false),
   ),
 )
-enum LibraryAccess {
-  full,
-  limited,
-  denied,
-  deniedForever,
-  notDetermined,
-  restricted,
-}
+enum LibraryAccess { full, limited, denied, deniedForever, notDetermined }
 
 enum LibraryKind { image, video, all }
 
@@ -52,9 +45,6 @@ class LibraryAsset {
   late int createdMs;
   late int modifiedMs;
   late int durationMs;
-  late bool isFavourite;
-  bool? isLocal;
-  String? mime;
 }
 
 class LibraryPixels {
@@ -87,13 +77,11 @@ abstract class PhotoLibraryApi {
     LibraryKind kind,
     int offset,
     int limit,
-    int? fromMs,
-    int? untilMs,
   );
   @async
-  LibraryPixels thumbnail(String id, int size, bool exact, int token);
+  List<String> existing(List<String> ids);
   @async
-  void cache(List<String> ids, int size, bool exact, bool start);
+  LibraryPixels thumbnail(String id, int size, bool exact, int token);
   @async
   LibraryFile exportFile(String id, int token);
   void cancel(int token);
@@ -103,6 +91,6 @@ abstract class PhotoLibraryApi {
 
 @FlutterApi()
 abstract class PhotoLibraryEvents {
-  void changed(bool accessChanged);
+  void changed();
   void progress(int token, double fraction);
 }

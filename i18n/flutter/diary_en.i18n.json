@@ -238,7 +238,6 @@
   "saveFailed": "Could not save",
   "searchReindexHint": "Rebuild the index after upgrading so older entries become searchable",
   "searchReindex": "Rebuild",
-  "autoSaved": "Autosaved",
   "calendarBackToToday": "Today",
   "calendarEmptyDay": "Nothing written that day",
   "calendarYearView": "Year view",

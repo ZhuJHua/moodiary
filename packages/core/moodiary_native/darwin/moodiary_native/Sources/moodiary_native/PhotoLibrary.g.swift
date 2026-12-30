@@ -176,7 +176,6 @@ enum LibraryAccess: Int, CaseIterable {
   case denied = 2
   case deniedForever = 3
   case notDetermined = 4
-  case restricted = 5
 }
 
 enum LibraryKind: Int, CaseIterable {
@@ -259,9 +258,6 @@ struct LibraryAsset: Hashable, CustomStringConvertible {
   var createdMs: Int64
   var modifiedMs: Int64
   var durationMs: Int64
-  var isFavourite: Bool
-  var isLocal: Bool? = nil
-  var mime: String? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -273,9 +269,6 @@ struct LibraryAsset: Hashable, CustomStringConvertible {
     let createdMs = pigeonVar_list[4] as! Int64
     let modifiedMs = pigeonVar_list[5] as! Int64
     let durationMs = pigeonVar_list[6] as! Int64
-    let isFavourite = pigeonVar_list[7] as! Bool
-    let isLocal: Bool? = nilOrValue(pigeonVar_list[8])
-    let mime: String? = nilOrValue(pigeonVar_list[9])
 
     return LibraryAsset(
       id: id,
@@ -284,10 +277,7 @@ struct LibraryAsset: Hashable, CustomStringConvertible {
       height: height,
       createdMs: createdMs,
       modifiedMs: modifiedMs,
-      durationMs: durationMs,
-      isFavourite: isFavourite,
-      isLocal: isLocal,
-      mime: mime
+      durationMs: durationMs
     )
   }
   func toList() -> [Any?] {
@@ -299,16 +289,13 @@ struct LibraryAsset: Hashable, CustomStringConvertible {
       createdMs,
       modifiedMs,
       durationMs,
-      isFavourite,
-      isLocal,
-      mime,
     ]
   }
   static func == (lhs: LibraryAsset, rhs: LibraryAsset) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return PhotoLibraryPigeonInternal.deepEquals(lhs.id, rhs.id) && PhotoLibraryPigeonInternal.deepEquals(lhs.isVideo, rhs.isVideo) && PhotoLibraryPigeonInternal.deepEquals(lhs.width, rhs.width) && PhotoLibraryPigeonInternal.deepEquals(lhs.height, rhs.height) && PhotoLibraryPigeonInternal.deepEquals(lhs.createdMs, rhs.createdMs) && PhotoLibraryPigeonInternal.deepEquals(lhs.modifiedMs, rhs.modifiedMs) && PhotoLibraryPigeonInternal.deepEquals(lhs.durationMs, rhs.durationMs) && PhotoLibraryPigeonInternal.deepEquals(lhs.isFavourite, rhs.isFavourite) && PhotoLibraryPigeonInternal.deepEquals(lhs.isLocal, rhs.isLocal) && PhotoLibraryPigeonInternal.deepEquals(lhs.mime, rhs.mime)
+    return PhotoLibraryPigeonInternal.deepEquals(lhs.id, rhs.id) && PhotoLibraryPigeonInternal.deepEquals(lhs.isVideo, rhs.isVideo) && PhotoLibraryPigeonInternal.deepEquals(lhs.width, rhs.width) && PhotoLibraryPigeonInternal.deepEquals(lhs.height, rhs.height) && PhotoLibraryPigeonInternal.deepEquals(lhs.createdMs, rhs.createdMs) && PhotoLibraryPigeonInternal.deepEquals(lhs.modifiedMs, rhs.modifiedMs) && PhotoLibraryPigeonInternal.deepEquals(lhs.durationMs, rhs.durationMs)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -320,13 +307,10 @@ struct LibraryAsset: Hashable, CustomStringConvertible {
     PhotoLibraryPigeonInternal.deepHash(value: createdMs, hasher: &hasher)
     PhotoLibraryPigeonInternal.deepHash(value: modifiedMs, hasher: &hasher)
     PhotoLibraryPigeonInternal.deepHash(value: durationMs, hasher: &hasher)
-    PhotoLibraryPigeonInternal.deepHash(value: isFavourite, hasher: &hasher)
-    PhotoLibraryPigeonInternal.deepHash(value: isLocal, hasher: &hasher)
-    PhotoLibraryPigeonInternal.deepHash(value: mime, hasher: &hasher)
   }
 
   public var description: String {
-    return "LibraryAsset(id: \(String(describing: id)), isVideo: \(String(describing: isVideo)), width: \(String(describing: width)), height: \(String(describing: height)), createdMs: \(String(describing: createdMs)), modifiedMs: \(String(describing: modifiedMs)), durationMs: \(String(describing: durationMs)), isFavourite: \(String(describing: isFavourite)), isLocal: \(String(describing: isLocal)), mime: \(String(describing: mime)))"
+    return "LibraryAsset(id: \(String(describing: id)), isVideo: \(String(describing: isVideo)), width: \(String(describing: width)), height: \(String(describing: height)), createdMs: \(String(describing: createdMs)), modifiedMs: \(String(describing: modifiedMs)), durationMs: \(String(describing: durationMs)))"
   }
 }
 
@@ -512,9 +496,9 @@ protocol PhotoLibraryApi {
   func openSettings() throws
   func observe() throws
   func albums(kind: LibraryKind) async throws -> [LibraryAlbum]
-  func page(album: String?, kind: LibraryKind, offset: Int64, limit: Int64, fromMs: Int64?, untilMs: Int64?) async throws -> [LibraryAsset]
+  func page(album: String?, kind: LibraryKind, offset: Int64, limit: Int64) async throws -> [LibraryAsset]
+  func existing(ids: [String]) async throws -> [String]
   func thumbnail(id: String, size: Int64, exact: Bool, token: Int64) async throws -> LibraryPixels
-  func cache(ids: [String], size: Int64, exact: Bool, start: Bool) async throws
   func exportFile(id: String, token: Int64) async throws -> LibraryFile
   func cancel(token: Int64) throws
   func save(path: String, isVideo: Bool) async throws -> LibraryAsset
@@ -620,11 +604,9 @@ class PhotoLibraryApiSetup {
         let kindArg = args[1] as! LibraryKind
         let offsetArg = args[2] as! Int64
         let limitArg = args[3] as! Int64
-        let fromMsArg: Int64? = nilOrValue(args[4])
-        let untilMsArg: Int64? = nilOrValue(args[5])
         Task { @MainActor in
           do {
-            let result = try await api.page(album: albumArg, kind: kindArg, offset: offsetArg, limit: limitArg, fromMs: fromMsArg, untilMs: untilMsArg)
+            let result = try await api.page(album: albumArg, kind: kindArg, offset: offsetArg, limit: limitArg)
             reply(wrapResult(result))
           } catch {
             reply(wrapError(error))
@@ -633,6 +615,23 @@ class PhotoLibraryApiSetup {
       }
     } else {
       pageChannel.setMessageHandler(nil)
+    }
+    let existingChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.existing\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      existingChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let idsArg = args[0] as! [String]
+        Task { @MainActor in
+          do {
+            let result = try await api.existing(ids: idsArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      existingChannel.setMessageHandler(nil)
     }
     let thumbnailChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.thumbnail\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
@@ -653,26 +652,6 @@ class PhotoLibraryApiSetup {
       }
     } else {
       thumbnailChannel.setMessageHandler(nil)
-    }
-    let cacheChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.cache\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
-    if let api = api {
-      cacheChannel.setMessageHandler { message, reply in
-        let args = message as! [Any?]
-        let idsArg = args[0] as! [String]
-        let sizeArg = args[1] as! Int64
-        let exactArg = args[2] as! Bool
-        let startArg = args[3] as! Bool
-        Task { @MainActor in
-          do {
-            try await api.cache(ids: idsArg, size: sizeArg, exact: exactArg, start: startArg)
-            reply(wrapResult(nil))
-          } catch {
-            reply(wrapError(error))
-          }
-        }
-      }
-    } else {
-      cacheChannel.setMessageHandler(nil)
     }
     let exportFileChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.exportFile\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
@@ -730,7 +709,7 @@ class PhotoLibraryApiSetup {
 
 /// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
 protocol PhotoLibraryEventsProtocol {
-  @MainActor func changed(accessChanged accessChangedArg: Bool) async throws
+  @MainActor func changed() async throws
   @MainActor func progress(token tokenArg: Int64, fraction fractionArg: Double) async throws
 }
 class PhotoLibraryEvents: PhotoLibraryEventsProtocol {
@@ -743,11 +722,11 @@ class PhotoLibraryEvents: PhotoLibraryEventsProtocol {
   var codec: PhotoLibraryPigeonCodec {
     return PhotoLibraryPigeonCodec.shared
   }
-  @MainActor func changed(accessChanged accessChangedArg: Bool) async throws {
+  @MainActor func changed() async throws {
     return try await withCheckedThrowingContinuation { continuation in
       let channelName: String = "dev.flutter.pigeon.moodiary_native.PhotoLibraryEvents.changed\(messageChannelSuffix)"
       let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
-      channel.sendMessage([accessChangedArg] as [Any?]) { response in
+      channel.sendMessage(nil) { response in
         guard let listResponse = response as? [Any?] else {
           continuation.resume(throwing: createConnectionError(withChannelName: channelName))
           return

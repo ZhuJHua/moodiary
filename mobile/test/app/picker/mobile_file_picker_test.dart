@@ -11,11 +11,9 @@ import 'package:moodiary_storage/testing.dart';
 class _Android extends ImagePickerAndroid {
   _Android(this.path);
   final String path;
-  int consumed = 0;
 
   @override
   Future<LostDataResponse> getLostData() async {
-    consumed++;
     return LostDataResponse(file: XFile(path), type: RetrieveType.image);
   }
 
@@ -45,37 +43,30 @@ class _Library extends Fake implements PhotoLibrary {
       createdMs: 0,
       modifiedMs: 0,
       durationMs: 0,
-      isFavourite: false,
     );
   }
 }
 
 void main() {
-  test(
-    'Android consumes gallery recovery but only saves a pending camera shot',
-    () async {
-      KVStore.installForTesting(MemoryKVStorage());
-      addTearDown(KVStore.resetForTesting);
-      final original = ImagePickerPlatform.instance;
-      addTearDown(() => ImagePickerPlatform.instance = original);
-      final root = Directory.systemTemp.createTempSync('camera-');
-      addTearDown(() => root.deleteSync(recursive: true));
-      final android = _Android('${root.path}/shot.jpg');
-      ImagePickerPlatform.instance = android;
-      final library = _Library();
-      final picker = MobileFilePicker(library);
-      expect(android.useAndroidPhotoPicker, isTrue);
-      await picker.capture(video: false);
-      expect(MoodiaryKVs.cameraPending.get(), isFalse);
-      expect(await picker.recover(), isNull);
-      expect(android.consumed, 1);
-      expect(library.saves, 0);
-      MoodiaryKVs.cameraPending.set(true);
-      expect((await picker.recover())?.id, android.path);
-      expect(MoodiaryKVs.cameraPending.get(), isFalse);
-      expect(library.saves, 1);
-      expect(await picker.recover(), isNull);
-      expect(android.consumed, 3);
-    },
-  );
+  test('Android recovers only a pending camera shot', () async {
+    KVStore.installForTesting(MemoryKVStorage());
+    addTearDown(KVStore.resetForTesting);
+    final original = ImagePickerPlatform.instance;
+    addTearDown(() => ImagePickerPlatform.instance = original);
+    final root = Directory.systemTemp.createTempSync('camera-');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final android = _Android('${root.path}/shot.jpg');
+    ImagePickerPlatform.instance = android;
+    final library = _Library();
+    final picker = MobileFilePicker(library);
+    await picker.capture(video: false);
+    expect(MoodiaryKVs.cameraPending.get(), isFalse);
+    expect(await picker.recover(), isNull);
+    expect(library.saves, 0);
+    MoodiaryKVs.cameraPending.set(true);
+    expect((await picker.recover())?.id, android.path);
+    expect(MoodiaryKVs.cameraPending.get(), isFalse);
+    expect(library.saves, 1);
+    expect(await picker.recover(), isNull);
+  });
 }

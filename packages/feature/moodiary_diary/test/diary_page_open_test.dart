@@ -602,20 +602,7 @@ void main() {
     },
   );
 
-  for (final action in [
-    'save',
-    'pop',
-    'back',
-    'swap',
-    'new draft',
-    'failed stop',
-    'failed write',
-    'drain input',
-    'rejected handoff',
-    'link',
-    'undo',
-    'done',
-  ]) {
+  for (final action in ['save', 'back', 'swap', 'undo', 'done']) {
     testWidgets(
       'recording is resolved before saving the outgoing diary on $action',
       (tester) async {
@@ -672,7 +659,6 @@ void main() {
             case 'stop':
               stops++;
               await stop.future;
-              if (action == 'failed stop') return null;
               return file;
           }
           return null;
@@ -683,8 +669,7 @@ void main() {
         final target = _diary('target', 'Untouched');
         repo.diaries[target.id] = target;
         addTearDown(repo.events.close);
-        repo.forwardLinks = [target];
-        final router = await _openDiary(
+        await _openDiary(
           tester,
           repo,
           DiaryRoute(diaryId: initial.id, edit: true),
@@ -725,27 +710,8 @@ void main() {
             expect(editor.recording.canResume, isTrue);
             expect(editor.panel.panel, EditorPanel.record);
             await tester.tap(find.bySemanticsLabel(l10n.common.save));
-          case 'link':
-            _body(tester).onOpenDiaryLink!(target.id);
           case 'save':
             await tester.tap(find.bySemanticsLabel(l10n.common.save));
-          case 'rejected handoff':
-            editor.recording.finish((_) async => false).ignore();
-            router.pop();
-          case 'failed write':
-            repo.failWrites = true;
-            router.pop();
-          case 'drain input':
-            await tester.tap(find.bySemanticsLabel(l10n.common.save));
-            await tester.pump();
-            expect(tester.testTextInput.hasAnyClients, isFalse);
-            expect(find.byIcon(LucideIcons.check).hitTestable(), findsNothing);
-          case 'pop' || 'failed stop':
-            router.pop();
-          case 'new draft':
-            const NewDiaryRoute().replace(
-              tester.element(find.byType(MobileDiaryPage)),
-            );
           case 'back':
             await tester.binding.handlePopRoute();
           case 'swap':
@@ -772,35 +738,6 @@ void main() {
 
         if (action == 'done') expectFinishingPanel();
         stop.complete();
-        if (action == 'failed write') {
-          await _pumpUntil(
-            tester,
-            () => find
-                .widgetWithText(MAppBar, l10n.diary.unsaved)
-                .evaluate()
-                .isNotEmpty,
-          );
-          await pumpTransition(tester);
-          expect(find.byType(MobileDiaryPage), findsOneWidget);
-          expect(repo.writes, isEmpty);
-          repo.failWrites = false;
-          router.pop();
-          await tester.pumpAndSettle();
-        }
-        if (action == 'rejected handoff') {
-          await _pumpUntil(tester, () => editor.recording.stopped);
-          await pumpTransition(tester);
-          expect(find.byType(MobileDiaryPage), findsOneWidget);
-          expect(File(file).existsSync(), isTrue);
-          expect(editor.panel.panel, EditorPanel.record);
-          expect(find.text(l10n.editor.recording.discard), findsOneWidget);
-          await tester.tap(find.text(l10n.common.done));
-          await _pumpUntil(tester, () => !editor.recording.active);
-          expect(stops, 1);
-          await pumpTransition(tester);
-          router.pop();
-          await tester.pumpAndSettle();
-        }
         if (action == 'save') {
           await _pumpUntil(
             tester,
@@ -831,17 +768,10 @@ void main() {
         expect(saved.content, contains('"type":"audio"'));
         expect(saved.content, contains(l10n.editor.recording.name(time: '')));
         expect(File(file).existsSync(), isTrue);
-        if (action == 'new draft') {
-          expect(_body(tester).editable, isTrue);
-          expect(_body(tester).initialContent, isNot(contains('Original')));
-        } else if (action == 'pop' ||
-            action == 'back' ||
-            action == 'failed stop' ||
-            action == 'failed write' ||
-            action == 'rejected handoff') {
+        if (action == 'back') {
           await tester.pumpAndSettle();
           expect(find.byType(MobileDiaryPage), findsNothing);
-        } else if (action == 'swap' || action == 'link') {
+        } else if (action == 'swap') {
           expect(_body(tester).initialContent, target.content);
         } else {
           expect(_body(tester).editable, isFalse);
@@ -988,13 +918,11 @@ void main() {
   for (final edit in [false, true]) {
     testWidgets(
       edit
-          ? 'linked diary outline opens while editing at 320 wide with large text'
+          ? 'linked diary outline opens while editing at 360 wide'
           : 'system back closes the outline before leaving a linked diary',
       (tester) async {
         if (edit) {
-          await tester.binding.setSurfaceSize(const Size(320, 800));
-          tester.platformDispatcher.textScaleFactorTestValue = 2;
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await tester.binding.setSurfaceSize(const Size(360, 800));
           addTearDown(() => tester.binding.setSurfaceSize(null));
         }
         final source = _diary('source', 'Source body');

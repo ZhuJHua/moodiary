@@ -24,9 +24,6 @@ PhotoAsset _asset(LibraryAsset value) => PhotoAsset(
   createdMs: value.createdMs,
   modifiedMs: value.modifiedMs,
   durationMs: value.durationMs,
-  isFavourite: value.isFavourite,
-  isLocal: value.isLocal,
-  mime: value.mime,
 );
 
 class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
@@ -39,7 +36,7 @@ class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
   static int _nextToken = 0;
   final _pending = <int, ValueChanged<double>?>{};
   bool _listening = false;
-  late final _changes = StreamController<PhotoChange>.broadcast(
+  late final _changes = StreamController<void>.broadcast(
     onListen: () {
       _listen();
       unawaited(_call(_api.observe).catchError(_reportError));
@@ -66,13 +63,11 @@ class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
   }
 
   @override
-  Stream<PhotoChange> get changes => _changes.stream;
+  Stream<void> get changes => _changes.stream;
 
   @override
-  void changed(bool accessChanged) {
-    if (!_changes.isClosed) {
-      _changes.add(accessChanged ? PhotoChange.access : PhotoChange.library);
-    }
+  void changed() {
+    if (!_changes.isClosed) _changes.add(null);
   }
 
   @override
@@ -116,23 +111,19 @@ class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
     PhotoKind kind = PhotoKind.all,
     int offset = 0,
     int limit = 80,
-    DateTime? from,
-    DateTime? until,
   }) async {
     RangeError.checkNotNegative(offset, 'offset');
     RangeError.checkValueInInterval(limit, 1, 0x7fffffff, 'limit');
     final result = await _call(
-      () => _api.page(
-        album,
-        LibraryKind.values.byName(kind.name),
-        offset,
-        limit,
-        from?.millisecondsSinceEpoch,
-        until?.millisecondsSinceEpoch,
-      ),
+      () =>
+          _api.page(album, LibraryKind.values.byName(kind.name), offset, limit),
     );
     return List.unmodifiable(result.map(_asset));
   }
+
+  @override
+  Future<Set<String>> existing(List<String> ids) async =>
+      (await _call(() => _api.existing(ids))).toSet();
 
   PhotoOperation<T> _start<T>(
     Future<T> Function(int) run, [
@@ -167,14 +158,6 @@ class NativePhotoLibrary implements PhotoLibrary, PhotoLibraryEvents {
       );
     });
   }
-
-  @override
-  Future<void> startCaching(List<String> ids, int size, {bool exact = false}) =>
-      _call(() => _api.cache(ids, size, exact, true));
-
-  @override
-  Future<void> stopCaching(List<String> ids, int size, {bool exact = false}) =>
-      _call(() => _api.cache(ids, size, exact, false));
 
   @override
   PhotoOperation<PhotoFile> export(

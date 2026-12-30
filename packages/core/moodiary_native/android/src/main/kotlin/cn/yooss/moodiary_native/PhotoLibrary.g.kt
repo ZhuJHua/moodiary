@@ -194,8 +194,7 @@ enum class LibraryAccess(val raw: Int) {
   LIMITED(1),
   DENIED(2),
   DENIED_FOREVER(3),
-  NOT_DETERMINED(4),
-  RESTRICTED(5);
+  NOT_DETERMINED(4);
 
   companion object {
     private val pigeonValues = values()
@@ -299,10 +298,7 @@ data class LibraryAsset (
   val height: Long,
   val createdMs: Long,
   val modifiedMs: Long,
-  val durationMs: Long,
-  val isFavourite: Boolean,
-  val isLocal: Boolean? = null,
-  val mime: String? = null
+  val durationMs: Long
 )
  {
   companion object {
@@ -314,10 +310,7 @@ data class LibraryAsset (
       val createdMs = pigeonVar_list[4] as Long
       val modifiedMs = pigeonVar_list[5] as Long
       val durationMs = pigeonVar_list[6] as Long
-      val isFavourite = pigeonVar_list[7] as Boolean
-      val isLocal = pigeonVar_list[8] as Boolean?
-      val mime = pigeonVar_list[9] as String?
-      return LibraryAsset(id, isVideo, width, height, createdMs, modifiedMs, durationMs, isFavourite, isLocal, mime)
+      return LibraryAsset(id, isVideo, width, height, createdMs, modifiedMs, durationMs)
     }
   }
   fun toList(): List<Any?> {
@@ -329,9 +322,6 @@ data class LibraryAsset (
       createdMs,
       modifiedMs,
       durationMs,
-      isFavourite,
-      isLocal,
-      mime,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -342,7 +332,7 @@ data class LibraryAsset (
       return true
     }
     val other = other as LibraryAsset
-    return PhotoLibraryPigeonUtils.deepEquals(this.id, other.id) && PhotoLibraryPigeonUtils.deepEquals(this.isVideo, other.isVideo) && PhotoLibraryPigeonUtils.deepEquals(this.width, other.width) && PhotoLibraryPigeonUtils.deepEquals(this.height, other.height) && PhotoLibraryPigeonUtils.deepEquals(this.createdMs, other.createdMs) && PhotoLibraryPigeonUtils.deepEquals(this.modifiedMs, other.modifiedMs) && PhotoLibraryPigeonUtils.deepEquals(this.durationMs, other.durationMs) && PhotoLibraryPigeonUtils.deepEquals(this.isFavourite, other.isFavourite) && PhotoLibraryPigeonUtils.deepEquals(this.isLocal, other.isLocal) && PhotoLibraryPigeonUtils.deepEquals(this.mime, other.mime)
+    return PhotoLibraryPigeonUtils.deepEquals(this.id, other.id) && PhotoLibraryPigeonUtils.deepEquals(this.isVideo, other.isVideo) && PhotoLibraryPigeonUtils.deepEquals(this.width, other.width) && PhotoLibraryPigeonUtils.deepEquals(this.height, other.height) && PhotoLibraryPigeonUtils.deepEquals(this.createdMs, other.createdMs) && PhotoLibraryPigeonUtils.deepEquals(this.modifiedMs, other.modifiedMs) && PhotoLibraryPigeonUtils.deepEquals(this.durationMs, other.durationMs)
   }
 
   override fun hashCode(): Int {
@@ -354,13 +344,10 @@ data class LibraryAsset (
     result = 31 * result + PhotoLibraryPigeonUtils.deepHash(this.createdMs)
     result = 31 * result + PhotoLibraryPigeonUtils.deepHash(this.modifiedMs)
     result = 31 * result + PhotoLibraryPigeonUtils.deepHash(this.durationMs)
-    result = 31 * result + PhotoLibraryPigeonUtils.deepHash(this.isFavourite)
-    result = 31 * result + PhotoLibraryPigeonUtils.deepHash(this.isLocal)
-    result = 31 * result + PhotoLibraryPigeonUtils.deepHash(this.mime)
     return result
   }
   override fun toString(): String {
-    return "LibraryAsset(id=$id, isVideo=$isVideo, width=$width, height=$height, createdMs=$createdMs, modifiedMs=$modifiedMs, durationMs=$durationMs, isFavourite=$isFavourite, isLocal=$isLocal, mime=$mime)"
+    return "LibraryAsset(id=$id, isVideo=$isVideo, width=$width, height=$height, createdMs=$createdMs, modifiedMs=$modifiedMs, durationMs=$durationMs)"
   }
 }
 
@@ -542,9 +529,9 @@ interface PhotoLibraryApi {
   fun openSettings()
   fun observe()
   suspend fun albums(kind: LibraryKind): List<LibraryAlbum>
-  suspend fun page(album: String?, kind: LibraryKind, offset: Long, limit: Long, fromMs: Long?, untilMs: Long?): List<LibraryAsset>
+  suspend fun page(album: String?, kind: LibraryKind, offset: Long, limit: Long): List<LibraryAsset>
+  suspend fun existing(ids: List<String>): List<String>
   suspend fun thumbnail(id: String, size: Long, exact: Boolean, token: Long): LibraryPixels
-  suspend fun cache(ids: List<String>, size: Long, exact: Boolean, start: Boolean)
   suspend fun exportFile(id: String, token: Long): LibraryFile
   fun cancel(token: Long)
   suspend fun save(path: String, isVideo: Boolean): LibraryAsset
@@ -668,11 +655,28 @@ interface PhotoLibraryApi {
             val kindArg = args[1] as LibraryKind
             val offsetArg = args[2] as Long
             val limitArg = args[3] as Long
-            val fromMsArg = args[4] as Long?
-            val untilMsArg = args[5] as Long?
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
-                listOf(api.page(albumArg, kindArg, offsetArg, limitArg, fromMsArg, untilMsArg))
+                listOf(api.page(albumArg, kindArg, offsetArg, limitArg))
+              } catch (exception: Throwable) {
+                PhotoLibraryPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.existing$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val idsArg = args[0] as List<String>
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.existing(idsArg))
               } catch (exception: Throwable) {
                 PhotoLibraryPigeonUtils.wrapError(exception)
               }
@@ -695,29 +699,6 @@ interface PhotoLibraryApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.thumbnail(idArg, sizeArg, exactArg, tokenArg))
-              } catch (exception: Throwable) {
-                PhotoLibraryPigeonUtils.wrapError(exception)
-              }
-              reply.reply(wrapped)
-            }
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.cache$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val idsArg = args[0] as List<String>
-            val sizeArg = args[1] as Long
-            val exactArg = args[2] as Boolean
-            val startArg = args[3] as Boolean
-            CoroutineScope(Dispatchers.Main).launch {
-              val wrapped: List<Any?> = try {
-                api.cache(idsArg, sizeArg, exactArg, startArg)
-                listOf(null)
               } catch (exception: Throwable) {
                 PhotoLibraryPigeonUtils.wrapError(exception)
               }
@@ -797,13 +778,13 @@ class PhotoLibraryEvents(private val binaryMessenger: BinaryMessenger, private v
       PhotoLibraryPigeonCodec()
     }
   }
-  suspend fun changed(accessChangedArg: Boolean)
+  suspend fun changed()
 {
     val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
     return suspendCancellableCoroutine { continuation ->
       val channelName = "dev.flutter.pigeon.moodiary_native.PhotoLibraryEvents.changed$separatedMessageChannelSuffix"
       val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
-      channel.send(listOf(accessChangedArg)) {
+      channel.send(null) {
         if (it is List<*>) {
           if (it.size > 1) {
             continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))

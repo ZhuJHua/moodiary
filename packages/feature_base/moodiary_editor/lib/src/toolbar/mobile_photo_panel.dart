@@ -15,7 +15,7 @@ class MobilePhotoPanel extends StatefulWidget {
     this.onCapture,
   });
   final MobilePhotoSource source;
-  // How much of the panel shows while it rises or falls to collapsedHeight.
+  // How much shows while the panel moves to or from collapsedHeight.
   final double visibleHeight;
   final double collapsedHeight;
   final VoidCallback? onCapture;
@@ -31,6 +31,9 @@ class MobilePhotoPanelState extends State<MobilePhotoPanel>
   bool _expanded = false;
   double _range = 1;
 
+  // Reused while only the height changes, as on every frame of a move.
+  MobilePhotoAlbum? _content;
+
   bool get expanded => _expanded;
 
   // One step back: the album list, then the full screen.
@@ -42,13 +45,28 @@ class MobilePhotoPanelState extends State<MobilePhotoPanel>
   }
 
   @override
+  void didUpdateWidget(MobilePhotoPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.source != widget.source ||
+        oldWidget.onInsert != widget.onInsert ||
+        oldWidget.onCapture != widget.onCapture) {
+      _content = null;
+    }
+  }
+
+  @override
   void dispose() {
     _extent.dispose();
     super.dispose();
   }
 
   void _settle(bool expand, [double velocity = 0]) {
-    setState(() => _expanded = expand);
+    if (_expanded != expand) {
+      setState(() {
+        _expanded = expand;
+        _content = null;
+      });
+    }
     final target = expand ? 1.0 : 0.0;
     if (MediaQuery.disableAnimationsOf(context)) {
       _extent.value = target;
@@ -67,7 +85,6 @@ class MobilePhotoPanelState extends State<MobilePhotoPanel>
     }
   }
 
-  // The whole header drags; its buttons still win taps.
   Widget _header(Widget albums) {
     final c = context.theme.colors;
     final t = context.l10n.picker;
@@ -163,7 +180,7 @@ class MobilePhotoPanelState extends State<MobilePhotoPanel>
   Widget build(BuildContext context) => MobilePhotoBlocks(
     child: Builder(
       builder: (context) {
-        final panel = MobilePhotoAlbum(
+        final panel = _content ??= MobilePhotoAlbum(
           key: _album,
           source: widget.source,
           expanded: _expanded,

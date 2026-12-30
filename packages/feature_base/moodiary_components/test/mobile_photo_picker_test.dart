@@ -21,12 +21,11 @@ PhotoAsset _asset(int index) => PhotoAsset(
   ).millisecondsSinceEpoch,
   modifiedMs: 1,
   durationMs: index == 2 ? 18000 : 0,
-  isFavourite: false,
 );
 
 class _Library extends Fake implements PhotoLibrary {
   var permission = PhotoAccess.full;
-  final events = StreamController<PhotoChange>.broadcast();
+  final events = StreamController<void>.broadcast();
   final assets = List.generate(420, _asset);
   int manages = 0;
   @override
@@ -57,27 +56,26 @@ class _Library extends Fake implements PhotoLibrary {
   }
 
   @override
-  Stream<PhotoChange> get changes => events.stream;
+  Stream<void> get changes => events.stream;
   @override
   Future<List<PhotoAsset>> page({
     String? album,
     PhotoKind kind = PhotoKind.all,
     int offset = 0,
     int limit = 80,
-    DateTime? from,
-    DateTime? until,
   }) async {
     return assets
-        .where(
-          (a) =>
-              (kind == .all || a.isVideo == (kind == .video)) &&
-              (from == null || a.createdMs >= from.millisecondsSinceEpoch) &&
-              (until == null || a.createdMs < until.millisecondsSinceEpoch),
-        )
+        .where((a) => kind == .all || a.isVideo == (kind == .video))
         .skip(offset)
         .take(limit)
         .toList();
   }
+
+  @override
+  Future<Set<String>> existing(List<String> ids) async => {
+    for (final a in assets)
+      if (ids.contains(a.id)) a.id,
+  };
 
   @override
   PhotoOperation<PhotoPixels> thumbnail(
@@ -95,8 +93,7 @@ class _Library extends Fake implements PhotoLibrary {
 class _Camera extends Fake implements MobilePhotoCamera {
   (PhotoKind, int)? request;
   @override
-  Future<PhotoAsset?> recover() async => recovered;
-  PhotoAsset? recovered;
+  Future<PhotoAsset?> recover() async => null;
   @override
   Future<List<MobileSystemPhoto>> pickSystem(PhotoKind kind, int limit) async {
     request = (kind, limit);
@@ -108,65 +105,6 @@ class _Camera extends Fake implements MobilePhotoCamera {
 }
 
 void main() {
-  testWidgets('recovering one shot waits for explicit confirmation', (
-    tester,
-  ) async {
-    final library = _Library();
-    final camera = _Camera()..recovered = library.assets.first;
-    await tester.pumpWidget(
-      muiTestApp(
-        const SizedBox.shrink(),
-        overrides: [photoLibraryProvider.overrideWithValue(library)],
-      ),
-    );
-    final result = MobilePhotoPickerPage.pick(
-      tester.element(find.byType(MScaffold)),
-      kind: .image,
-      camera: camera,
-    );
-    await tester.pumpAndSettle();
-    final album = tester.widget<MobilePhotoAlbum>(
-      find.byType(MobilePhotoAlbum),
-    );
-    expect(album.source.selection.items.single.id, 'item0');
-    await tester.tap(find.byKey(const ValueKey('item1')));
-    await tester.pumpAndSettle();
-    expect((await result).single.id, 'item1');
-    await library.events.close();
-  });
-
-  testWidgets('preview keeps the same id across two list replacements', (
-    tester,
-  ) async {
-    final library = _Library();
-    final source = MobilePhotoSource(library);
-    addTearDown(source.dispose);
-    await source.start(albumOpen: true);
-    await tester.pumpWidget(
-      muiTestApp(
-        MobilePhotoAlbum(
-          source: source,
-          expanded: true,
-          onInsert: () {},
-          onClose: () {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.longPress(find.byKey(const ValueKey('item1')));
-    await tester.pumpAndSettle();
-    library.assets.removeAt(0);
-    await source.refresh();
-    await tester.pumpAndSettle();
-    await source.refresh();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.picker.a11ySelect));
-    await tester.pumpAndSettle();
-    expect(source.selection.items.single.id, 'item1');
-    await tester.pumpWidget(const SizedBox.shrink());
-    await library.events.close();
-  });
-
   testWidgets(
     'a middle deletion keeps the grid, and the bar previews only the picks',
     (tester) async {
@@ -191,9 +129,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(source.assets.length, previous.length);
       expect(source.assets.first, same(previous.first));
-      await tester.tap(find.text(l10n.picker.preview));
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.picker.a11ySelect), findsNothing);
       await tester.tap(find.byKey(const ValueKey('item3')));
       await tester.tap(find.byKey(const ValueKey('item0')));
       await tester.pumpAndSettle();
@@ -233,9 +168,8 @@ void main() {
     expect(find.text(l10n.picker.openSettings), findsOneWidget);
     Future<void> notify(PhotoAccess access) async {
       library.permission = access;
-      library.events.add(.access);
+      library.events.add(null);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 160));
       await tester.pumpAndSettle();
     }
 
@@ -250,36 +184,34 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await library.events.close();
   });
-  for (final kind in PhotoKind.values) {
-    testWidgets('no access routes use the system picker in order for $kind', (
-      tester,
-    ) async {
-      final library = _Library()..permission = .notDetermined;
-      final camera = _Camera();
-      await tester.pumpWidget(
-        muiTestApp(
-          const SizedBox.shrink(),
-          overrides: [photoLibraryProvider.overrideWithValue(library)],
-        ),
-      );
-      final limit = kind == PhotoKind.all ? 2 : 1;
-      final result = MobilePhotoPickerPage.pick(
-        tester.element(find.byType(MScaffold)),
-        kind: kind,
-        limit: limit,
-        camera: camera,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.picker.allow), findsOneWidget);
-      await tester.tap(find.text(l10n.picker.systemPicker));
-      await tester.pumpAndSettle();
-      expect(camera.request, (kind, limit));
-      expect((await result).map((a) => a.id), ['b', 'a'].take(limit));
-      expect(library.permission, PhotoAccess.notDetermined);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await library.events.close();
-    });
-  }
+  testWidgets('no access falls back to the system picker in order', (
+    tester,
+  ) async {
+    final library = _Library()..permission = .notDetermined;
+    final camera = _Camera();
+    await tester.pumpWidget(
+      muiTestApp(
+        const SizedBox.shrink(),
+        overrides: [photoLibraryProvider.overrideWithValue(library)],
+      ),
+    );
+    final result = MobilePhotoPickerPage.pick(
+      tester.element(find.byType(MScaffold)),
+      kind: .image,
+      limit: 2,
+      camera: camera,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.picker.allow), findsOneWidget);
+    await tester.tap(find.text(l10n.picker.systemPicker));
+    await tester.pumpAndSettle();
+    expect(camera.request, (PhotoKind.image, 2));
+    expect((await result).map((a) => a.id), ['b', 'a']);
+    expect(library.permission, PhotoAccess.notDetermined);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await library.events.close();
+  });
+
   testWidgets('the album list replaces the grid in place and switches albums', (
     tester,
   ) async {
@@ -313,11 +245,11 @@ void main() {
 
   test('order, capacity and kind', () {
     final s = MobilePhotoSelection(limit: 2, kind: .image);
-    expect(s.toggle(_asset(2)), isFalse);
+    expect(s.pick(_asset(2)), isFalse);
     expect(s.add([_asset(1), _asset(0), _asset(3)]), isFalse);
     expect(s.order('item1'), 1);
-    expect(s.toggle(_asset(3)), isFalse);
-    s.toggle(_asset(1));
+    expect(s.pick(_asset(3)), isFalse);
+    s.pick(_asset(1));
     expect(s.order('item0'), 1);
     s.dispose();
   });
@@ -364,6 +296,7 @@ void main() {
       final result = MobilePhotoPickerPage.pick(
         tester.element(find.byType(MScaffold)),
         kind: .image,
+        camera: _Camera(),
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('item2')), findsNothing);
@@ -380,87 +313,45 @@ void main() {
       await library.events.close();
     },
   );
-  testWidgets(
-    'preview follows changes by id, closes on removal and returns a single video',
-    (tester) async {
-      final library = _Library();
-      await tester.pumpWidget(
-        muiTestApp(
-          const SizedBox.shrink(),
-          overrides: [photoLibraryProvider.overrideWithValue(library)],
-        ),
-      );
-      final context = tester.element(find.byType(MScaffold));
-      final result = MobilePhotoPickerPage.pick(context, kind: .video);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('item1')), findsNothing);
-      await tester.longPress(find.byKey(const ValueKey('item2')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.picker.a11ySelect));
-      await tester.pumpAndSettle();
-      expect(find.byType(MobilePhotoAlbum), findsNothing);
-      expect((await result).single.id, 'item2');
-      final images = MobilePhotoPickerPage.pick(context, kind: .image);
-      await tester.pumpAndSettle();
-      await tester.longPress(find.byKey(const ValueKey('item0')));
-      await tester.pumpAndSettle();
-      library.assets.removeWhere((a) => a.id == 'item0');
-      library.events.add(.library);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.picker.a11ySelect), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('item1')));
-      await tester.pumpAndSettle();
-      expect((await images).single.id, 'item1');
-      await tester.pumpWidget(const SizedBox.shrink());
-      await library.events.close();
-    },
-  );
-  for (final width in [320.0, 820.0]) {
-    testWidgets(
-      'recent items peek at the edge, in-place selection and library change at $width',
-      (tester) async {
-        final library = _Library();
-        final source = MobilePhotoSource(library);
-        await source.start();
-        addTearDown(source.dispose);
-        await tester.pumpWidget(
-          muiTestApp(
-            SizedBox(
-              width: (width.clamp(0, 544) - 115).toDouble(),
-              height: 112,
-              child: MobilePhotoStrip(source: source),
-            ),
-          ),
-        );
-        final strip = tester.getRect(find.byType(MobilePhotoStrip));
-        final first = tester.getRect(find.byKey(const ValueKey('item0')));
-        final third = tester.getRect(find.byKey(const ValueKey('item2')));
-        expect(first.left, closeTo(strip.left, .01));
-        expect(third.left, lessThan(strip.right));
-        expect(third.right, greaterThan(strip.right));
-        await tester.tapAt(third.center);
-        await tester.tapAt(first.center);
-        await tester.pumpAndSettle();
-        expect(source.selection.order('item2'), 1);
-        expect(source.selection.order('item0'), 2);
-        library.assets.removeAt(2);
-        library.events.add(.library);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 200));
-        await tester.pumpAndSettle();
-        expect(source.selection.order('item0'), 1);
-        source.leave();
-        expect(source.selection.count, 0);
-        await tester.pumpWidget(const SizedBox.shrink());
-        await library.events.close();
-      },
-    );
-  }
-  testWidgets('preview, select and insert at 320 with large text', (
+  testWidgets('recent items peek at the edge and select in place', (
     tester,
   ) async {
+    final library = _Library();
+    final source = MobilePhotoSource(library);
+    await source.start();
+    addTearDown(source.dispose);
+    await tester.pumpWidget(
+      muiTestApp(
+        SizedBox(
+          width: 205,
+          height: 112,
+          child: MobilePhotoStrip(source: source),
+        ),
+      ),
+    );
+    final strip = tester.getRect(find.byType(MobilePhotoStrip));
+    final first = tester.getRect(find.byKey(const ValueKey('item0')));
+    final third = tester.getRect(find.byKey(const ValueKey('item2')));
+    expect(first.left, closeTo(strip.left, .01));
+    expect(third.left, lessThan(strip.right));
+    expect(third.right, greaterThan(strip.right));
+    await tester.tapAt(third.center);
+    await tester.tapAt(first.center);
+    await tester.pumpAndSettle();
+    expect(source.selection.order('item2'), 1);
+    expect(source.selection.order('item0'), 2);
+    library.assets.removeAt(2);
+    library.events.add(null);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(source.selection.order('item0'), 1);
+    source.leave();
+    expect(source.selection.count, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await library.events.close();
+  });
+
+  testWidgets('preview, select and insert', (tester) async {
     final library = _Library();
     final source = MobilePhotoSource(library);
     await source.start(albumOpen: true);
@@ -468,21 +359,11 @@ void main() {
     var inserted = false;
     await tester.pumpWidget(
       muiTestApp(
-        MediaQuery(
-          data: const MediaQueryData(
-            size: Size(320, 640),
-            textScaler: TextScaler.linear(2),
-          ),
-          child: SizedBox(
-            width: 320,
-            height: 540,
-            child: MobilePhotoAlbum(
-              source: source,
-              expanded: true,
-              onClose: () {},
-              onInsert: () => inserted = true,
-            ),
-          ),
+        MobilePhotoAlbum(
+          source: source,
+          expanded: true,
+          onClose: () {},
+          onInsert: () => inserted = true,
         ),
       ),
     );

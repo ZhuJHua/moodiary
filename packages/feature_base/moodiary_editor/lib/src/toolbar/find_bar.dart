@@ -185,7 +185,7 @@ class _EditorFindBarState extends State<EditorFindBar> {
                   ToolbarIconButton(
                     icon: LucideIcons.replace,
                     tooltip: t.toggleReplace,
-                    tone: replacing ? .on : .plain,
+                    selected: replacing,
                     onTap: c.toggleReplace,
                   ),
                 ToolbarIconButton(

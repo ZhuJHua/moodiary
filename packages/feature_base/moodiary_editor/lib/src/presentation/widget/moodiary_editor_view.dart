@@ -115,10 +115,7 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
 
   @override
   void dispose() {
-    if (widget.controller == null) {
-      _controller.recording.dispose();
-      _controller.photos.dispose();
-    }
+    if (widget.controller == null) _controller.dispose();
     if (_controller.insertFile == _insertFile) _controller.insertFile = null;
     super.dispose();
   }
@@ -208,10 +205,6 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
         final valid = _controller.insertionGuard();
         final files = await ref.read(filePickerProvider).pickImages(context);
         if (valid()) await _insertImages(files);
-      case .camera:
-        final valid = _controller.insertionGuard();
-        final photo = await ref.read(filePickerProvider).takePhoto();
-        if (photo != null && valid()) await _insertImages([photo]);
       case .video:
         await _pickVideo();
       case .record:
@@ -430,7 +423,6 @@ class _MoodiaryEditorViewState extends ConsumerState<MoodiaryEditorView> {
           : null,
       onInsertPhotos: _enqueue,
       camera: picker is MobilePhotoCamera ? picker as MobilePhotoCamera : null,
-      canTakePhoto: picker.canTakePhoto,
       controller: _controller,
       editable: widget.editable,
       onInsertMedia: _onInsertMedia,

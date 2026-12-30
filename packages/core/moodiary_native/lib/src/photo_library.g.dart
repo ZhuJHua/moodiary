@@ -111,14 +111,7 @@ int _deepHash(Object? value) {
   return value.hashCode;
 }
 
-enum LibraryAccess {
-  full,
-  limited,
-  denied,
-  deniedForever,
-  notDetermined,
-  restricted,
-}
+enum LibraryAccess { full, limited, denied, deniedForever, notDetermined }
 
 enum LibraryKind { image, video, all }
 
@@ -205,9 +198,6 @@ class LibraryAsset {
     required this.createdMs,
     required this.modifiedMs,
     required this.durationMs,
-    required this.isFavourite,
-    this.isLocal,
-    this.mime,
   });
 
   String id;
@@ -224,12 +214,6 @@ class LibraryAsset {
 
   int durationMs;
 
-  bool isFavourite;
-
-  bool? isLocal;
-
-  String? mime;
-
   List<Object?> _toList() {
     return <Object?>[
       id,
@@ -239,9 +223,6 @@ class LibraryAsset {
       createdMs,
       modifiedMs,
       durationMs,
-      isFavourite,
-      isLocal,
-      mime,
     ];
   }
 
@@ -259,9 +240,6 @@ class LibraryAsset {
       createdMs: result[4]! as int,
       modifiedMs: result[5]! as int,
       durationMs: result[6]! as int,
-      isFavourite: result[7]! as bool,
-      isLocal: result[8] as bool?,
-      mime: result[9] as String?,
     );
   }
 
@@ -280,10 +258,7 @@ class LibraryAsset {
         _deepEquals(height, other.height) &&
         _deepEquals(createdMs, other.createdMs) &&
         _deepEquals(modifiedMs, other.modifiedMs) &&
-        _deepEquals(durationMs, other.durationMs) &&
-        _deepEquals(isFavourite, other.isFavourite) &&
-        _deepEquals(isLocal, other.isLocal) &&
-        _deepEquals(mime, other.mime);
+        _deepEquals(durationMs, other.durationMs);
   }
 
   @override
@@ -292,7 +267,7 @@ class LibraryAsset {
 
   @override
   String toString() {
-    return 'LibraryAsset(id: $id, isVideo: $isVideo, width: $width, height: $height, createdMs: $createdMs, modifiedMs: $modifiedMs, durationMs: $durationMs, isFavourite: $isFavourite, isLocal: $isLocal, mime: $mime)';
+    return 'LibraryAsset(id: $id, isVideo: $isVideo, width: $width, height: $height, createdMs: $createdMs, modifiedMs: $modifiedMs, durationMs: $durationMs)';
   }
 }
 
@@ -593,8 +568,6 @@ class PhotoLibraryApi {
     LibraryKind kind,
     int offset,
     int limit,
-    int? fromMs,
-    int? untilMs,
   ) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.page$pigeonVar_messageChannelSuffix';
@@ -604,7 +577,7 @@ class PhotoLibraryApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[album, kind, offset, limit, fromMs, untilMs],
+      <Object?>[album, kind, offset, limit],
     );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
@@ -613,6 +586,26 @@ class PhotoLibraryApi {
       isNullValid: false,
     );
     return (pigeonVar_replyValue! as List<Object?>).cast<LibraryAsset>();
+  }
+
+  Future<List<String>> existing(List<String> ids) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.existing$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[ids],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<String>();
   }
 
   Future<LibraryPixels> thumbnail(
@@ -638,25 +631,6 @@ class PhotoLibraryApi {
       isNullValid: false,
     );
     return pigeonVar_replyValue! as LibraryPixels;
-  }
-
-  Future<void> cache(List<String> ids, int size, bool exact, bool start) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.moodiary_native.PhotoLibraryApi.cache$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[ids, size, exact, start],
-    );
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
   }
 
   Future<LibraryFile> exportFile(String id, int token) async {
@@ -722,7 +696,7 @@ class PhotoLibraryApi {
 abstract class PhotoLibraryEvents {
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
-  void changed(bool accessChanged);
+  void changed();
 
   void progress(int token, double fraction);
 
@@ -744,10 +718,8 @@ abstract class PhotoLibraryEvents {
         pigeonVar_channel.setMessageHandler(null);
       } else {
         pigeonVar_channel.setMessageHandler((Object? message) async {
-          final List<Object?> args = message! as List<Object?>;
-          final bool arg_accessChanged = args[0]! as bool;
           try {
-            api.changed(arg_accessChanged);
+            api.changed();
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

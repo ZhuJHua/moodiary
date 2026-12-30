@@ -35,6 +35,9 @@ import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
 import java.io.IOException
 
+internal fun appSettingsIntent(context: Context) =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+
 private fun photoFailure(error: Exception): FlutterError {
     val code = when (error) {
         is FlutterError -> return error
@@ -89,7 +92,7 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
         if (access() != LibraryAccess.FULL) {
             ask(if (sdk >= 34) reads + READ_MEDIA_VISUAL_USER_SELECTED else reads)
             preferences.edit().putBoolean("asked", true).apply()
-            changed(true)
+            changed()
         }
         return access()
     }
@@ -108,20 +111,14 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
     fun finish() { pending?.completeExceptionally(FlutterError("cancelled")) }
 
     override fun openSettings() {
-        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(appSettingsIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     private var lastAccess: LibraryAccess? = null
     private val handler = Handler(Looper.getMainLooper())
-    private var accessChanged = false
-    private val notify = Runnable {
-        val changed = accessChanged
-        accessChanged = false
-        scope.launch { runCatching { events.changed(changed) } }
-    }
+    private val notify = Runnable { scope.launch { runCatching { events.changed() } } }
     private val observer = object : ContentObserver(handler) {
-        override fun onChange(selfChange: Boolean) = changed(false)
+        override fun onChange(selfChange: Boolean) = changed()
     }
 
     override fun observe() {
@@ -133,10 +130,9 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
         application.registerActivityLifecycleCallbacks(this)
     }
 
-    private fun changed(permission: Boolean) {
+    private fun changed() {
         if (lastAccess == null) return
-        accessChanged = accessChanged || permission
-        if (permission) lastAccess = access()
+        lastAccess = access()
         handler.removeCallbacks(notify)
         handler.postDelayed(notify, 150)
     }
@@ -144,7 +140,7 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
     override fun onActivityResumed(activity: Activity) {
         if (activity !== this.activity) return
         val current = access()
-        if (current != lastAccess || current == LibraryAccess.LIMITED) changed(true)
+        if (current != lastAccess || current == LibraryAccess.LIMITED) changed()
     }
     override fun onActivityCreated(activity: Activity, state: Bundle?) {}
     override fun onActivityStarted(activity: Activity) {}
@@ -174,8 +170,10 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
 
     override suspend fun albums(kind: LibraryKind) = read { query.albums(kind) }
 
-    override suspend fun page(album: String?, kind: LibraryKind, offset: Long, limit: Long, fromMs: Long?, untilMs: Long?) =
-        read { query.page(album, kind, offset, limit, fromMs, untilMs) }
+    override suspend fun page(album: String?, kind: LibraryKind, offset: Long, limit: Long) =
+        read { query.page(album, kind, offset, limit) }
+
+    override suspend fun existing(ids: List<String>) = read { query.existing(ids) }
 
     override fun cancel(token: Long) { signals[token]?.cancel() }
 
@@ -194,8 +192,6 @@ internal class PhotoLibrary(private val context: Context, private val events: Ph
 
     override suspend fun thumbnail(id: String, size: Long, exact: Boolean, token: Long) =
         transfer(token, decoders) { transfers.thumbnail(id, size.toInt(), exact, it) }
-
-    override suspend fun cache(ids: List<String>, size: Long, exact: Boolean, start: Boolean) {}
 
     override suspend fun exportFile(id: String, token: Long) =
         transfer(token) { transfers.export(id, it) }

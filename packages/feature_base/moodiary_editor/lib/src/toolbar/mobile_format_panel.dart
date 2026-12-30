@@ -2,10 +2,10 @@ import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
 import '../editor/editor_widget.dart';
+import 'editor_command.dart';
 import 'editor_state.dart';
 import 'mobile_panel.dart';
 import 'mobile_toolbar_button.dart';
-import 'panel_parts.dart';
 import 'toolbar_tools.dart';
 
 class MobileFormatPanel extends StatelessWidget {

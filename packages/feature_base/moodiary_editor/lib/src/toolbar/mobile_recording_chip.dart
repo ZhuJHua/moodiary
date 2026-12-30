@@ -22,14 +22,13 @@ class MobileRecordingChip extends StatelessWidget {
     final record = editor.recording;
     final theme = context.theme;
     final colors = theme.colors;
-    final reduce = MediaQuery.disableAnimationsOf(context);
     return ListenableBuilder(
       listenable: Listenable.merge([record, editor.panel]),
       builder: (context, _) {
         final show = record.active && editor.panel.panel != .record;
         return AnimatedSwitcher(
-          duration: reduce ? Duration.zero : theme.motion.enter,
-          reverseDuration: reduce ? Duration.zero : theme.motion.exit,
+          duration: context.motion(theme.motion.enter),
+          reverseDuration: context.motion(theme.motion.exit),
           switchInCurve: theme.motion.enterCurve,
           switchOutCurve: theme.motion.exitCurve,
           layoutBuilder: (current, previous) => Stack(

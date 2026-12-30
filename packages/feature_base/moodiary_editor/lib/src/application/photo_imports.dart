@@ -30,9 +30,7 @@ class PendingPhoto {
   PhotoError? error;
   double? progress;
   bool visible = false;
-  bool get cloud =>
-      asset.isLocal == false ||
-      asset.isLocal == null && progress != null && progress! < 1;
+  bool get cloud => progress != null && progress! < 1;
 }
 
 class _Batch {
@@ -194,9 +192,9 @@ class PhotoImports extends ChangeNotifier {
       _pump();
       if (name != null) {
         if (job.asset.isVideo) {
-          MediaManager.deleteVideo(name).ignore();
+          AppFiles.deleteVideo(name).ignore();
         } else {
-          AppFiles.deleteFile(AppFiles.getRealPath('image', name)).ignore();
+          AppFiles.deleteImage(name).ignore();
         }
       }
     }

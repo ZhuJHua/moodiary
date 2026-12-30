@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:fast_image/fast_image.dart';
-import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:path/path.dart';
 
@@ -204,6 +203,13 @@ class AppFiles {
     await FastImageDerivatives.deleteFor(name);
   }
 
+  static Future<void> deleteVideo(String name) async {
+    await Future.wait([
+      deleteFile(getRealPath('video', name)),
+      deleteFile(getRealPath('thumbnail', name)),
+    ]);
+  }
+
   static Future<void> resetUserMediaDirs() async {
     await Future.wait([
       deleteDir(join(dataDirectory, 'image')),
@@ -256,23 +262,6 @@ class AppFiles {
       }
     }
     return fileNames;
-  }
-
-  static Future<void> deleteMediaFiles(
-    Set<String> files,
-    String mediaType,
-  ) async {
-    for (final name in files) {
-      if (mediaType == MediaType.image.value) {
-        await deleteImage(name);
-        continue;
-      }
-      final filePath = getRealPath(mediaType, name);
-      final file = File(filePath);
-      if (await file.exists()) {
-        await file.delete();
-      }
-    }
   }
 
   static String getCachePath(String fileName) {

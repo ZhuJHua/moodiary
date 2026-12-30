@@ -1,7 +1,7 @@
 import 'package:mui/mui.dart';
 
-/// Fades the edges of a horizontal scrollable that still hide content, or
-/// shades them with [shade] when the content is a picture.
+/// Fades edges that still hide content, or shades them with [shade] over
+/// pictures.
 class EdgeFade extends StatefulWidget {
   const EdgeFade({
     super.key,

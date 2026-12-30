@@ -220,6 +220,11 @@ class MoodiaryEditorController {
   final RecordingController recording;
   final bool Function()? canRecord;
 
+  void dispose() {
+    photos.dispose();
+    recording.dispose();
+  }
+
   Future<bool> finishRecording() async {
     final valid = insertionGuard(checkRevision: false);
     try {

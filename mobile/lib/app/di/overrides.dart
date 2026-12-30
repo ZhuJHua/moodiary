@@ -15,7 +15,7 @@ import 'package:moodiary_startup/moodiary_startup.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-NativePhotoLibrary createMobilePhotoLibrary() => NativePhotoLibrary(
+NativePhotoLibrary _createPhotoLibrary() => NativePhotoLibrary(
   albumName: (type) => switch (type) {
     PhotoAlbumType.recents => l10n.picker.recentAlbum,
     PhotoAlbumType.videos => l10n.media.videos,
@@ -45,7 +45,7 @@ List<Override> buildMobilePortOverrides() => [
     (ref) => MobileFilePicker(ref.watch(photoLibraryProvider)!),
   ),
   photoLibraryProvider.overrideWith((ref) {
-    final library = createMobilePhotoLibrary();
+    final library = _createPhotoLibrary();
     ref.onDispose(library.dispose);
     return library;
   }),

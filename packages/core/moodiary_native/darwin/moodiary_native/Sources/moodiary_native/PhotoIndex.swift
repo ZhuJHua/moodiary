@@ -1,14 +1,11 @@
 #if os(iOS)
 import Photos
-import UniformTypeIdentifiers
 
 // PHFetchResult faults in batches. Keep the current queries across page boundaries.
 actor PhotoIndex {
   private struct Query: Hashable {
     let album: String?
     let kind: LibraryKind
-    let from: Int64?
-    let until: Int64?
   }
 
   private var results: [Query: PHFetchResult<PHAsset>] = [:]
@@ -24,20 +21,13 @@ actor PhotoIndex {
   private func fetch(_ query: Query, collection: PHAssetCollection? = nil) throws -> PHFetchResult<PHAsset> {
     if let cached = results[query] { return cached }
     let options = PHFetchOptions()
-    var predicates: [NSPredicate] = []
+    let types: [PHAssetMediaType]
     switch query.kind {
-    case .all: predicates.append(NSPredicate(format: "mediaType IN %@", [PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue]))
-    case .image, .video:
-      let type: PHAssetMediaType = query.kind == .image ? .image : .video
-      predicates.append(NSPredicate(format: "mediaType == %d", type.rawValue))
+    case .all: types = [.image, .video]
+    case .image: types = [.image]
+    case .video: types = [.video]
     }
-    if let from = query.from {
-      predicates.append(NSPredicate(format: "creationDate >= %@", NSDate(timeIntervalSince1970: Double(from) / 1000)))
-    }
-    if let until = query.until {
-      predicates.append(NSPredicate(format: "creationDate < %@", NSDate(timeIntervalSince1970: Double(until) / 1000)))
-    }
-    options.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
+    options.predicate = NSPredicate(format: "mediaType IN %@", types.map(\.rawValue))
     options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
     let result: PHFetchResult<PHAsset>
     if let id = query.album {
@@ -74,7 +64,7 @@ actor PhotoIndex {
         default: type = .other
         }
         let id = album.localIdentifier
-        let assets = try fetch(Query(album: id, kind: kind, from: nil, until: nil), collection: album)
+        let assets = try fetch(Query(album: id, kind: kind), collection: album)
         guard let newest = assets.firstObject else { continue }
         let value = LibraryAlbum(id: id, name: album.localizedTitle ?? "", count: Int64(assets.count),
           newestId: newest.localIdentifier, type: type)
@@ -84,9 +74,8 @@ actor PhotoIndex {
     return albums
   }
 
-  func page(_ album: String?, _ kind: LibraryKind, _ offset: Int64, _ limit: Int64,
-            _ from: Int64?, _ until: Int64?) throws -> [LibraryAsset] {
-    let assets = try fetch(Query(album: album, kind: kind, from: from, until: until))
+  func page(_ album: String?, _ kind: LibraryKind, _ offset: Int64, _ limit: Int64) throws -> [LibraryAsset] {
+    let assets = try fetch(Query(album: album, kind: kind))
     guard offset >= 0, offset < assets.count, limit > 0 else { return [] }
     let start = Int(offset)
     let range = start..<(start + min(Int(limit), assets.count - start))
@@ -103,14 +92,16 @@ actor PhotoIndex {
     return asset
   }
 
+  func existing(_ ids: [String]) -> [String] {
+    let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+    return assets.objects(at: IndexSet(integersIn: 0..<assets.count)).filter { !$0.isHidden }.map(\.localIdentifier)
+  }
+
   private func describe(_ asset: PHAsset) -> LibraryAsset {
     func ms(_ date: Date?) -> Int64 { Int64((date?.timeIntervalSince1970 ?? 0) * 1000) }
-    var mime: String?
-    if #available(iOS 26, *) { mime = asset.contentType.preferredMIMEType }
     return LibraryAsset(id: asset.localIdentifier, isVideo: asset.mediaType == .video,
       width: Int64(asset.pixelWidth), height: Int64(asset.pixelHeight), createdMs: ms(asset.creationDate),
-      modifiedMs: ms(asset.modificationDate), durationMs: Int64((asset.duration * 1000).rounded()),
-      isFavourite: asset.isFavorite, mime: mime)
+      modifiedMs: ms(asset.modificationDate), durationMs: Int64((asset.duration * 1000).rounded()))
   }
 
   func save(_ path: String, _ video: Bool) async throws -> LibraryAsset {

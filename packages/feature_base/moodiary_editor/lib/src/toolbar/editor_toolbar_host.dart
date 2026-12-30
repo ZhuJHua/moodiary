@@ -23,13 +23,11 @@ import 'mobile_photo_panel.dart';
 import 'mobile_photo_pending.dart';
 import 'mobile_record_panel.dart';
 import 'recording_status.dart';
-import 'toolbar_button.dart';
 import 'toolbar_tools.dart';
 
 class EditorToolbarHost extends StatefulWidget {
   final MoodiaryEditorController controller;
   final bool editable;
-  final bool canTakePhoto;
   final Future<void> Function(InsertItem item) onInsertMedia;
   final PhotoLibrary? library;
   final ValueChanged<List<PhotoAsset>>? onInsertPhotos;
@@ -41,7 +39,6 @@ class EditorToolbarHost extends StatefulWidget {
     super.key,
     required this.controller,
     required this.editable,
-    this.canTakePhoto = true,
     this.library,
     this.onInsertPhotos,
     this.camera,
@@ -66,7 +63,10 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
   var _album = GlobalKey<MobilePhotoPanelState>();
 
   void _leaveAlbum(MobilePhotoSource source) {
-    if (MediaQuery.disableAnimationsOf(context)) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _photoPortal.hide();
+      return;
+    }
     final frozen = _leaving = source.snapshot();
     _slideOut = _album.currentState?.expanded ?? false;
     final motion = context.theme.motion;
@@ -77,26 +77,30 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
     unawaited(
       _exit.forward(from: 0).then((_) {
         if (!mounted || _leaving != frozen) return;
-        setState(() => _leaving = null);
+        _photoPortal.hide();
+        _leaving = null;
         frozen.dispose();
       }),
     );
   }
 
-  bool _picking = false;
+  bool get _picking => _photos?.active ?? false;
   bool _fromInsert = false;
   bool _recovered = false;
+
   void _panelChanged() {
     final panel = _panel.panel;
     if (panel == .photo) return;
-    if (_panel.keepPanelOnBlur && _photos != null) {
-      _leaveAlbum(_photos!);
-      if (panel == .insert) _photos!.closeAlbum();
+    if (_photoPortal.isShowing && _leaving == null) {
+      if (_photos case final source?) {
+        _leaveAlbum(source);
+        if (panel == .insert) source.closeAlbum();
+      } else {
+        _photoPortal.hide();
+      }
     }
-    _panel.keepPanelOnBlur = false;
     if (panel == .insert && widget.library != null) {
       if (_picking) return;
-      _picking = true;
       final source = _source();
       unawaited(source.start());
       if (!_recovered && widget.camera != null) {
@@ -104,8 +108,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
         unawaited(_recover(source));
       }
     } else if (_picking) {
-      _picking = false;
-      _photos?.leave();
+      _photos!.leave();
     }
   }
 
@@ -128,7 +131,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
     final source = _photos!;
     final selection = source.selection;
     if (selection.count == selection.limit) {
-      toast.info(message: context.l10n.picker.limit(count: selection.limit));
+      selection.showLimit(context);
       return;
     }
     try {
@@ -155,14 +158,8 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
     _album = GlobalKey<MobilePhotoPanelState>();
     final source = _source();
     _fromInsert = _panel.panel == .insert;
-    if (!_picking) {
-      _picking = true;
-      unawaited(source.start(albumOpen: true));
-    } else {
-      unawaited(source.openAlbum());
-    }
+    unawaited(_picking ? source.openAlbum() : source.start(albumOpen: true));
     _photoPortal.show();
-    _panel.keepPanelOnBlur = true;
     _panel.showPanel(.photo);
   }
 
@@ -191,12 +188,28 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
     super.initState();
     _exit = AnimationController(vsync: this);
     WidgetsBinding.instance.addObserver(this);
-    _panel.addListener(_panelChanged);
-    _c.recording.addListener(_recordChanged);
-    _c.dismissTransient = _dismissTransient;
-    _c.insertItem = _onInsert;
-    _c.state.addListener(_onState);
-    _c.focusTarget.addListener(_onState);
+    _attach(_c);
+  }
+
+  void _attach(MoodiaryEditorController editor) {
+    editor
+      ..panel.addListener(_panelChanged)
+      ..recording.addListener(_recordChanged)
+      ..state.addListener(_onState)
+      ..focusTarget.addListener(_onState)
+      ..dismissTransient = _dismissTransient
+      ..insertItem = _onInsert;
+  }
+
+  void _detach(MoodiaryEditorController editor) {
+    _dismissUndo?.call();
+    editor
+      ..panel.removeListener(_panelChanged)
+      ..recording.removeListener(_recordChanged)
+      ..state.removeListener(_onState)
+      ..focusTarget.removeListener(_onState)
+      ..dismissTransient = null
+      ..insertItem = null;
   }
 
   @override
@@ -206,7 +219,6 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
         oldWidget.library != widget.library) {
       _photos?.dispose();
       _photos = null;
-      _picking = false;
       if (_panel.panel == .insert || _panel.panel == .photo) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _panel.hide();
@@ -214,19 +226,8 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
       }
     }
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.panel.removeListener(_panelChanged);
-      _panel.addListener(_panelChanged);
-      _dismissUndo?.call();
-      oldWidget.controller.recording.removeListener(_recordChanged);
-      _c.recording.addListener(_recordChanged);
-      oldWidget.controller.dismissTransient = null;
-      oldWidget.controller.insertItem = null;
-      widget.controller.dismissTransient = _dismissTransient;
-      widget.controller.insertItem = _onInsert;
-      oldWidget.controller.state.removeListener(_onState);
-      oldWidget.controller.focusTarget.removeListener(_onState);
-      widget.controller.state.addListener(_onState);
-      widget.controller.focusTarget.addListener(_onState);
+      _detach(oldWidget.controller);
+      _attach(_c);
     }
     if (!oldWidget.editable && widget.editable) _tools = ToolbarPrefs.load();
   }
@@ -236,14 +237,8 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
     _exit.dispose();
     _leaving?.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    _panel.removeListener(_panelChanged);
+    _detach(_c);
     _photos?.dispose();
-    _c.recording.removeListener(_recordChanged);
-    _dismissUndo?.call();
-    _c.dismissTransient = null;
-    _c.insertItem = null;
-    _c.state.removeListener(_onState);
-    _c.focusTarget.removeListener(_onState);
     super.dispose();
   }
 
@@ -467,9 +462,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
   }
 
   void _onInsert(InsertItem item) {
-    if (widget.showBottomToolbar &&
-        item == .gallery &&
-        widget.library != null) {
+    if (item == .gallery && widget.library != null) {
       if (_panel.panel == .photo) {
         unawaited(_onKeyboardToggle());
         return;
@@ -530,16 +523,12 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
     ToolbarTool.inlineCode,
   };
 
-  ToolbarButtonTone _toneOf(ToolbarTool tool) {
-    final on = switch (tool) {
-      .insert => _panel.panel == .insert,
-      .format => _panel.panel == .format,
-      .image => _panel.panel == .photo,
-      _ => false,
-    };
-    if (on) return .on;
-    return _state.isToolActive(tool) ? .active : .plain;
-  }
+  bool _selectedOf(ToolbarTool tool) => switch (tool) {
+    .insert => _panel.panel == .insert,
+    .format => _panel.panel == .format,
+    .image => _panel.panel == .photo,
+    _ => _state.isToolActive(tool),
+  };
 
   bool _enabledOf(ToolbarTool tool) => _state.isToolEnabled(tool);
 
@@ -600,7 +589,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
           photos: _photos,
           recording: _c.recording,
           inTable: _state.inTable,
-          canTakePhoto: widget.canTakePhoto,
+          canTakePhoto: widget.camera != null,
           onInsert: _onInsert,
         ),
         _ => MobileFormatPanel(state: _state, exec: _exec),
@@ -632,13 +621,12 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
             .block => const [],
             _ => [
               for (final tool in _tools)
-                if (tool != .insert &&
-                    (widget.canTakePhoto || tool != .camera) &&
+                if ((widget.camera != null || tool != .camera) &&
                     !(_state.inCodeBlock && _markTools.contains(tool)))
                   tool,
             ],
           },
-          toneOf: _toneOf,
+          selectedOf: _selectedOf,
           enabledOf: _enabledOf,
           onTool: _onTool,
           keyboardShown: _panel.type == .keyboard,
@@ -660,9 +648,9 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
     );
   }
 
-  // Sits above the panel area and follows its height as it animates.
   Widget _albumOverlay(BuildContext context, OverlayChildLayoutInfo info) {
     final leaving = _leaving != null;
+    final (enterDuration, enterCurve) = _panelEnter(context.theme.motion);
     final source = _leaving ?? _photos;
     if (!_editable || source == null || !leaving && _panel.panel != .photo) {
       return const SizedBox.shrink();
@@ -689,18 +677,14 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
                 child: TweenAnimationBuilder<double>(
                   key: ObjectKey(_album),
                   tween: Tween(begin: 0, end: 1),
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : _panelEnter(context.theme.motion).$1,
-                  curve: _panelEnter(context.theme.motion).$2,
+                  duration: context.motion(enterDuration),
+                  curve: enterCurve,
                   builder: (_, value, child) =>
                       Opacity(opacity: value, child: child),
                   child: MobilePhotoPanel(
                     key: _album,
                     source: source,
-                    onCapture: widget.canTakePhoto && widget.camera != null
-                        ? _takePhoto
-                        : null,
+                    onCapture: widget.camera == null ? null : _takePhoto,
                     visibleHeight: info.childSize.height,
                     collapsedHeight: _panel.heightOf(.photo),
                     onInsert: _insertPhotos,
@@ -733,7 +717,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
             )
           else
             Positioned(left: 10, right: 10, bottom: 8, child: floating),
-        if (widget.showBottomToolbar && _editable && widget.library != null)
+        if (_editable && widget.library != null)
           Positioned(
             left: 0,
             right: 0,
@@ -746,7 +730,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
               ),
             ),
           ),
-        // Keep Undo inside the moving paper without changing the editor's overlay.
+        // Hosts Undo inside the paper, so it moves with the panel.
         if (widget.showBottomToolbar && _editable)
           Positioned.fill(
             key: const ValueKey('recordingUndo'),
@@ -792,7 +776,7 @@ class _EditorToolbarHostState extends State<EditorToolbarHost>
   }
 }
 
-// Lets the outgoing panel fade first, so the two never read as one.
+// Lets the outgoing panel fade first.
 (Duration, Curve) _panelEnter(MuiMotion motion) {
   final delay = motion.exit ~/ 2;
   final total = delay + motion.enter;
@@ -811,7 +795,7 @@ class _PanelSwitcher extends StatelessWidget {
 
   final Widget child;
 
-  // Leave the transition unkeyed so AnimatedSwitcher assigns a unique key per entry.
+  // Unkeyed, so AnimatedSwitcher gives each entry its own key.
   static Widget _transition(Widget child, Animation<double> animation) =>
       FadeTransition(
         opacity: animation,
@@ -827,11 +811,10 @@ class _PanelSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final motion = context.theme.motion;
-    final reduce = MediaQuery.disableAnimationsOf(context);
     final (total, enterCurve) = _panelEnter(motion);
     return AnimatedSwitcher(
-      duration: reduce ? Duration.zero : total,
-      reverseDuration: reduce ? Duration.zero : motion.exit,
+      duration: context.motion(total),
+      reverseDuration: context.motion(motion.exit),
       switchOutCurve: motion.exitCurve.flipped,
       switchInCurve: enterCurve,
       transitionBuilder: _transition,

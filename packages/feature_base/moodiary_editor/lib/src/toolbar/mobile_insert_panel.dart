@@ -13,14 +13,14 @@ class MobileInsertPanel extends StatelessWidget {
   final bool inTable;
   final bool canTakePhoto;
   final ValueChanged<InsertItem> onInsert;
-  final RecordingController? recording;
+  final RecordingController recording;
 
   const MobileInsertPanel({
     super.key,
     required this.inTable,
     required this.canTakePhoto,
     required this.onInsert,
-    this.recording,
+    required this.recording,
     this.photos,
   });
 
@@ -39,22 +39,16 @@ class MobileInsertPanel extends StatelessWidget {
       for (final item in InsertItem.values)
         if (!item.media && !(inTable && item == .table)) action(item),
     ];
-    final controller = recording;
-    Widget button([String? status]) => _RecordButton(
-      large: large,
-      status: status,
-      onTap: () => onInsert(.record),
+    final record = ListenableBuilder(
+      listenable: Listenable.merge([recording, recording.seconds]),
+      builder: (context, _) => _RecordButton(
+        large: large,
+        status: recording.active
+            ? '${recordingStatus(context.l10n, recording)} ${TimeFormat.mediaDuration(recording.elapsed)}'
+            : null,
+        onTap: () => onInsert(.record),
+      ),
     );
-    final record = controller == null
-        ? button()
-        : ListenableBuilder(
-            listenable: Listenable.merge([controller, controller.seconds]),
-            builder: (context, _) => button(
-              controller.active
-                  ? '${recordingStatus(context.l10n, controller)} ${TimeFormat.mediaDuration(controller.elapsed)}'
-                  : null,
-            ),
-          );
     return MobilePanel(
       rows: [
         if (photos case final source?)

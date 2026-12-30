@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- 常驻通知需要通知权限（33 起是运行时权限），前台服务本身需要下面两个权限 -->
+    <!-- Notifications need a runtime permission from API 33; the foreground service needs the two below. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

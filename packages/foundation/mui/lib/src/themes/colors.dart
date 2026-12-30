@@ -143,34 +143,6 @@ class MuiBlockColors with MuiValue {
   final Color onSelected;
   final Color border;
 
-  MuiBlockColors copyWith({
-    Color? canvas,
-    Color? group,
-    Color? fill,
-    Color? fillHover,
-    Color? fillPressed,
-    Color? soft,
-    Color? onSoft,
-    Color? selected,
-    Color? selectedHover,
-    Color? selectedPressed,
-    Color? onSelected,
-    Color? border,
-  }) => MuiBlockColors(
-    canvas: canvas ?? this.canvas,
-    group: group ?? this.group,
-    fill: fill ?? this.fill,
-    fillHover: fillHover ?? this.fillHover,
-    fillPressed: fillPressed ?? this.fillPressed,
-    soft: soft ?? this.soft,
-    onSoft: onSoft ?? this.onSoft,
-    selected: selected ?? this.selected,
-    selectedHover: selectedHover ?? this.selectedHover,
-    selectedPressed: selectedPressed ?? this.selectedPressed,
-    onSelected: onSelected ?? this.onSelected,
-    border: border ?? this.border,
-  );
-
   static MuiBlockColors lerp(MuiBlockColors a, MuiBlockColors b, double t) =>
       MuiBlockColors(
         canvas: Color.lerp(a.canvas, b.canvas, t)!,

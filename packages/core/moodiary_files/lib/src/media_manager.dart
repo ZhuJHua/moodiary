@@ -140,20 +140,13 @@ class MediaManager {
             AppFiles.getRealPath('thumbnail', videoName),
           );
         } catch (_) {
-          await deleteVideo(videoName);
+          await AppFiles.deleteVideo(videoName);
           rethrow;
         }
       }),
     );
 
     return videoNameMap;
-  }
-
-  static Future<void> deleteVideo(String name) async {
-    await Future.wait([
-      AppFiles.deleteFile(AppFiles.getRealPath('video', name)),
-      AppFiles.deleteFile(AppFiles.getRealPath('thumbnail', name)),
-    ]);
   }
 
   static Future<void> regenerateMissingThumbnails() async {

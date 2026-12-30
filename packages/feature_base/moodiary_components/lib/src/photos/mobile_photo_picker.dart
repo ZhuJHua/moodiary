@@ -32,17 +32,17 @@ class MobilePhotoPickerPage extends ConsumerStatefulWidget {
     super.key,
     required this.kind,
     required this.limit,
-    this.camera,
+    required this.camera,
   });
   final PhotoKind kind;
   final int limit;
-  final MobilePhotoCamera? camera;
+  final MobilePhotoCamera camera;
 
   static Future<List<PhotoAsset>> pick(
     BuildContext context, {
     required PhotoKind kind,
     int limit = 1,
-    MobilePhotoCamera? camera,
+    required MobilePhotoCamera camera,
   }) async {
     if (limit < 1) return const [];
     return await Navigator.of(
@@ -78,7 +78,6 @@ class _PickerPageState extends ConsumerState<MobilePhotoPickerPage> {
 
   Future<void> _capture({bool recover = false}) async {
     final camera = widget.camera;
-    if (camera == null) return;
     try {
       final a = recover
           ? await camera.recover()
@@ -89,7 +88,7 @@ class _PickerPageState extends ConsumerState<MobilePhotoPickerPage> {
         source.selection.pick(a);
         _done();
       } else if (!source.selection.add([a])) {
-        _limit(context, source.selection);
+        source.selection.showLimit(context);
       }
     } catch (_) {
       if (mounted) toast.error(message: context.l10n.picker.captureFailed);
@@ -118,18 +117,16 @@ class _PickerPageState extends ConsumerState<MobilePhotoPickerPage> {
         expanded: true,
         onClose: () => Navigator.of(context).pop(),
         onInsert: _done,
-        onCapture: widget.camera == null ? null : () => unawaited(_capture()),
+        onCapture: () => unawaited(_capture()),
       ),
     ),
   );
 }
 
-void _limit(BuildContext context, MobilePhotoSelection selection) {
-  toast.info(message: context.l10n.picker.limit(count: selection.limit));
+extension MobilePhotoLimitMessage on MobilePhotoSelection {
+  void showLimit(BuildContext context) =>
+      toast.info(message: context.l10n.picker.limit(count: limit));
 }
-
-Duration _duration(BuildContext context, Duration duration) =>
-    MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
 
 /// Paints the album on the mobile editor's panel surfaces.
 class MobilePhotoBlocks extends StatelessWidget {
@@ -228,18 +225,13 @@ class _Access extends StatelessWidget {
   final bool strip;
   final VoidCallback? system, capture;
 
-  String _captureLabel(BuildContext context) => source.selection.kind == .video
-      ? context.l10n.picker.record
-      : context.l10n.picker.capture;
-
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
     final c = theme.colors;
     final t = context.l10n.picker;
     final denied = !source.failed && !source.readable;
-    final settings =
-        source.access == .deniedForever || source.access == .restricted;
+    final settings = source.access == .deniedForever;
     final action = source.failed
         ? context.l10n.common.retry
         : source.access == .limited
@@ -313,20 +305,19 @@ class _Access extends StatelessWidget {
                               label: t.systemPicker,
                               onTap: system!,
                               tile: c.accent,
-                              foreground: c.onAccent,
                             ),
                           _Action(
                             label: action!,
                             onTap: source.manage,
                             tile: c.fill,
-                            foreground: c.text,
                           ),
                           if (capture != null)
                             _Action(
-                              label: _captureLabel(context),
+                              label: source.selection.kind == .video
+                                  ? t.record
+                                  : t.capture,
                               onTap: capture!,
                               tile: c.fill,
-                              foreground: c.text,
                             ),
                         ],
                       ),
@@ -372,17 +363,20 @@ class _Action extends StatelessWidget {
     this.icon,
     this.child,
     this.tile,
-    this.foreground,
   });
   final String label;
   final VoidCallback onTap;
   final IconData? icon;
   final Widget? child;
-  final Color? tile, foreground;
+  final Color? tile;
   @override
   Widget build(BuildContext context) {
     final c = context.theme.colors;
-    final color = foreground ?? (icon == null ? c.accentText : c.text);
+    final color = tile == c.accent
+        ? c.onAccent
+        : tile == null && icon == null
+        ? c.accentText
+        : c.text;
     return Semantics(
       label: label,
       button: true,
@@ -469,8 +463,7 @@ class MobilePhotoAlbumState extends State<MobilePhotoAlbum> {
 
   void _open(PhotoAlbum album) {
     closeAlbums();
-    final current = source.album;
-    if (current == null ? album.isRecents : album.id == current.id) return;
+    if (source.isOpen(album)) return;
     unawaited(source.openAlbum(album));
   }
 
@@ -478,13 +471,13 @@ class MobilePhotoAlbumState extends State<MobilePhotoAlbum> {
     final selection = source.selection;
     final limit = selection.limit - selection.count;
     if (limit <= 0) {
-      _limit(context, selection);
+      selection.showLimit(context);
       return;
     }
     try {
       final files = await source.camera!.pickSystem(selection.kind, limit);
       if (!mounted || files.isEmpty) return;
-      selection.add(files.take(limit));
+      selection.add(files);
       if (selection.count > 0) widget.onInsert();
     } catch (_) {
       if (mounted) toast.error(message: context.l10n.picker.failed);
@@ -528,7 +521,7 @@ class MobilePhotoAlbumState extends State<MobilePhotoAlbum> {
               ),
               AnimatedRotation(
                 turns: open ? .5 : 0,
-                duration: _duration(context, theme.motion.fast),
+                duration: context.motion(theme.motion.fast),
                 child: const Icon(LucideIcons.chevronDown, size: 16),
               ),
             ],
@@ -597,7 +590,7 @@ class MobilePhotoAlbumState extends State<MobilePhotoAlbum> {
               children: [
                 _content(context, bar ? 0 : bottom),
                 AnimatedSwitcher(
-                  duration: _duration(context, motion.fast),
+                  duration: context.motion(motion.fast),
                   child: _albums == null
                       ? const SizedBox.shrink()
                       : _AlbumList(
@@ -611,7 +604,7 @@ class MobilePhotoAlbumState extends State<MobilePhotoAlbum> {
             ),
           ),
           AnimatedSize(
-            duration: _duration(context, motion.enter),
+            duration: context.motion(motion.enter),
             curve: motion.enterCurve,
             alignment: Alignment.topCenter,
             child: !bar
@@ -732,10 +725,7 @@ class _AlbumList extends StatelessWidget {
             ),
             itemBuilder: (context, index) {
               final album = list[index];
-              final current = source.album;
-              final selected = current == null
-                  ? album.isRecents
-                  : album.id == current.id;
+              final selected = source.isOpen(album);
               return Semantics(
                 button: true,
                 selected: selected,

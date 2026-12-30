@@ -8,7 +8,7 @@ import 'package:moodiary_components/moodiary_components.dart'
 import 'package:moodiary_editor/src/application/photo_imports.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 
-PhotoAsset _asset(String id, {bool? local = true}) => PhotoAsset(
+PhotoAsset _asset(String id) => PhotoAsset(
   id: id,
   isVideo: false,
   width: 1200,
@@ -16,8 +16,6 @@ PhotoAsset _asset(String id, {bool? local = true}) => PhotoAsset(
   createdMs: 1,
   modifiedMs: 2,
   durationMs: 0,
-  isFavourite: false,
-  isLocal: local,
 );
 
 class _Target implements PhotoInsertion {
@@ -142,42 +140,11 @@ void main() {
     },
   );
   testWidgets(
-    'a failed decode holds its place until removed and a local export drains on leave',
-    (tester) async {
-      queue.add(
-        library,
-        [_asset('broken'), _asset('next'), _asset('last')],
-        target,
-        (a, f) async => a.id == 'broken' ? null : f.name,
-      );
-      library.finish('next');
-      library.finish('broken');
-      await tester.pump();
-      expect(queue.visible.single.error, PhotoError.unknown);
-      expect(target.added, isEmpty);
-      queue.remove(queue.visible.single);
-      await tester.pump();
-      expect(target.added, ['next']);
-      final finish = queue.finish();
-      expect(target.closed, isFalse);
-      library.finish('last');
-      await tester.pump();
-      expect(await finish, 0);
-      expect(target.added, ['next', 'last']);
-      expect(target.closed, isTrue);
-    },
-  );
-  testWidgets(
     'cancel frees a slot, leaving drops cloud and drains local work',
     (tester) async {
       queue.add(
         library,
-        [
-          _asset('cancel'),
-          _asset('remote', local: null),
-          _asset('local'),
-          _asset('more', local: false),
-        ],
+        [_asset('cancel'), _asset('remote'), _asset('local')],
         target,
         save,
       );
@@ -188,10 +155,9 @@ void main() {
       library.progress['remote']!(.1);
       await tester.pump();
       expect(library.cancelled, ['cancel', 'remote']);
-      expect(library.jobs.containsKey('more'), isFalse);
       library.finish('local');
       await tester.pump();
-      expect(await exit, 2);
+      expect(await exit, 1);
       expect(target.added, ['local']);
       expect(queue.active, isFalse);
     },

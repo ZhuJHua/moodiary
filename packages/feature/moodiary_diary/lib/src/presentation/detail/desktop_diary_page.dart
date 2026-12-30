@@ -78,6 +78,7 @@ class _DesktopDiaryPageState extends ConsumerState<DesktopDiaryPage> {
     _stats.dispose();
     _metadata.dispose();
     _session.dispose();
+    _editorController.dispose();
     super.dispose();
   }
 

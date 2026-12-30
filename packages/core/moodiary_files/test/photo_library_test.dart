@@ -10,15 +10,8 @@ class _Host extends Fake implements PhotoLibraryApi {
   final cancelled = <int>[];
   final exports = <int, Completer<LibraryFile>>{};
   final thumbnails = <int, Completer<LibraryPixels>>{};
-  final pages = <(String?, LibraryKind, int, int, int?, int?)>[];
+  final pages = <(String?, LibraryKind, int, int)>[];
   final sizes = <int>[];
-  int observations = 0;
-  int modifiedMs = 456;
-
-  @override
-  Future<void> observe() async {
-    observations++;
-  }
 
   @override
   Future<List<LibraryAlbum>> albums(LibraryKind kind) async => [
@@ -44,10 +37,8 @@ class _Host extends Fake implements PhotoLibraryApi {
     LibraryKind kind,
     int offset,
     int limit,
-    int? fromMs,
-    int? untilMs,
   ) async {
-    pages.add((album, kind, offset, limit, fromMs, untilMs));
+    pages.add((album, kind, offset, limit));
     return [
       LibraryAsset(
         id: '$offset',
@@ -55,9 +46,8 @@ class _Host extends Fake implements PhotoLibraryApi {
         width: 120,
         height: 80,
         createdMs: 123,
-        modifiedMs: modifiedMs,
+        modifiedMs: 456,
         durationMs: 555,
-        isFavourite: true,
       ),
     ];
   }
@@ -96,36 +86,15 @@ void main() {
     addTearDown(library.dispose);
   });
 
-  test('forwards exact page and half-open day range without fetching earlier pages', () async {
-    final from = DateTime(2026, 12, 31);
-    final until = DateTime(2027);
-    final page = await library.page(
-      album: 'a',
-      kind: PhotoKind.video,
-      offset: 48000,
-      limit: 32,
-      from: from,
-      until: until,
-    );
-    expect(host.pages, [
-      (
-        'a',
-        LibraryKind.video,
-        48000,
-        32,
-        from.millisecondsSinceEpoch,
-        until.millisecondsSinceEpoch,
-      ),
-    ]);
+  test('pages and albums map to the port', () async {
+    final page = await library.page(album: 'a', kind: .video, offset: 48000);
+    expect(host.pages, [('a', LibraryKind.video, 48000, 80)]);
     expect(page.single.id, '48000');
-    expect(page.single.modifiedMs, 456);
     expect(page.single.durationMs, 555);
-    expect(page.single.isLocal, isNull);
-    expect(page.single.isFavourite, isTrue);
-    expect(page.clear, throwsUnsupportedError);
-    await expectLater(library.page(offset: -1), throwsRangeError);
-    await expectLater(library.page(limit: 0), throwsRangeError);
-    expect(host.pages, hasLength(1));
+    final albums = await library.albums();
+    expect(albums.first.isRecents, isTrue);
+    // Without an app name an album keeps the system's.
+    expect(albums.map((a) => a.name), ['recents', 'DCIM']);
   });
 
   test(
@@ -151,29 +120,6 @@ void main() {
       expect(host.cancelled, [token]);
     },
   );
-
-  test('listening is lazy and preserves the kind of change', () async {
-    expect(host.observations, 0);
-    final events = library.changes.take(2).toList();
-    expect(host.observations, 1);
-    library.changed(false);
-    library.changed(true);
-    expect(await events, [PhotoChange.library, PhotoChange.access]);
-  });
-
-  test('albums without an app name keep the system name', () async {
-    final albums = await library.albums();
-    expect(albums.first.isRecents, isTrue);
-    expect(albums.first.name, 'recents');
-    expect(albums.last.name, 'DCIM');
-  });
-
-  test('a modification changes the thumbnail cache key', () async {
-    final before = PhotoThumbnail(library, (await library.page()).single, 64);
-    host.modifiedMs++;
-    final after = PhotoThumbnail(library, (await library.page()).single, 64);
-    expect(before, isNot(after));
-  });
 
   test('maps platform failures including unrecognised codes', () async {
     for (final code in PhotoError.values) {
