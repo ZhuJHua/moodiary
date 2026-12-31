@@ -55,10 +55,12 @@ class _LinkSheetState extends State<_LinkSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     return MSheetScaffold<void>(
       icon: LucideIcons.link,
-      title: widget.href.isEmpty ? t.addLinkTitle : t.editLinkTitle,
+      title: widget.href.isEmpty
+          ? l10n.editor.toolbar.addLinkTitle
+          : l10n.editor.toolbar.editLinkTitle,
       actions: [
         MAction(label: context.l10n.common.cancel, role: .cancel),
         MAction(
@@ -73,11 +75,15 @@ class _LinkSheetState extends State<_LinkSheet> {
         crossAxisAlignment: .stretch,
         spacing: 12,
         children: [
-          MField(controller: _text, label: t.linkText, textInputAction: .next),
+          MField(
+            controller: _text,
+            label: l10n.editor.toolbar.linkText,
+            textInputAction: .next,
+          ),
           MField(
             controller: _href,
             focusNode: _hrefFocus,
-            label: t.linkUrl,
+            label: l10n.editor.toolbar.linkUrl,
             autofocus: widget.text.isNotEmpty && widget.href.isEmpty,
             keyboardType: .url,
             textInputAction: .done,

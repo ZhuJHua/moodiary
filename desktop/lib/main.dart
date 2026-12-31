@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_desktop/app/di/app_startup.dart';
 import 'package:moodiary_desktop/app/di/overrides.dart';
-import 'package:moodiary_desktop/app/i18n/localizations.dart';
 import 'package:moodiary_desktop/app/router/router.dart';
 import 'package:moodiary_desktop/app/shell/desktop_workspace.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
@@ -97,11 +96,8 @@ class _DesktopAppState extends ConsumerState<DesktopApp> {
       debugShowCheckedModeBanner: false,
       theme: theme,
       locale: appLocale.flutterLocale,
-      localizationsDelegates: const [
-        GlobalAppLocalizations.delegate,
-        GlobalDesktopLocalizations.delegate,
-      ],
-      supportedLocales: AppLocaleController.supportedLocales,
+      localizationsDelegates: const [GlobalAppLocalizations.delegate],
+      supportedLocales: GlobalAppLocalizations.supportedLocales,
       builder: (context, child) => MoodPaletteScope(
         palette: MoodPalette.fromName(palette),
         child: DesktopWorkspace(router: router, child: child!),

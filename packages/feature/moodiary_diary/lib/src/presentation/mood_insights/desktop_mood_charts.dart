@@ -29,17 +29,17 @@ class DesktopMoodCharts extends StatelessWidget {
   bool get week => data.scope == .week;
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n.insights;
+    final l10n = context.l10n;
     final (dates, values, labels) = data.series(
       Localizations.localeOf(context).toLanguageTag(),
     );
     final scores = values.nonNulls.toList()..sort();
     final hint = filter == null
-        ? t.extremes(
+        ? l10n.insights.extremes(
             low: scores.first.toStringAsFixed(1),
             high: scores.last.toStringAsFixed(1),
           )
-        : t.match(mood: filter!.label(context));
+        : l10n.insights.match(mood: filter!.label(context));
     Widget section(
       String title,
       Widget child, {
@@ -78,7 +78,7 @@ class DesktopMoodCharts extends StatelessWidget {
       colors: [for (final mood in DiaryMood.values) mood.colorOf(context)],
     );
     final trend = section(
-      year ? t.monthlyTrend : t.trend,
+      year ? l10n.insights.monthlyTrend : l10n.insights.trend,
       note: hint,
       MLineChart(
         height: year
@@ -94,7 +94,7 @@ class DesktopMoodCharts extends StatelessWidget {
         yLabelBuilder: (tick) =>
             MoodGlyph(mood: DiaryMood.fromScore(tick), size: 14),
         xLabels: labels,
-        semanticsLabel: t.trend,
+        semanticsLabel: l10n.insights.trend,
         ringColor: context.theme.colors.background,
         pointColor: (i, value) => year || matches(dates[i])
             ? moodLevel(value)!.colorOf(context)
@@ -134,7 +134,7 @@ class DesktopMoodCharts extends StatelessWidget {
                     ),
                 Text(
                   year
-                      ? t.monthDiaries
+                      ? l10n.insights.monthDiaries
                       : context.l10n.diary.timelineMonthCount(
                           count: data.summary.days[date]!.entries.length,
                         ),
@@ -147,8 +147,8 @@ class DesktopMoodCharts extends StatelessWidget {
       ),
     );
     final weekday = section(
-      t.weekdayPattern,
-      note: year ? t.yearPixels : t.last90,
+      l10n.insights.weekdayPattern,
+      note: year ? l10n.insights.yearPixels : l10n.insights.last90,
       _weekday(context),
     );
     return SingleChildScrollView(
@@ -160,8 +160,8 @@ class DesktopMoodCharts extends StatelessWidget {
           _summary(context),
           if (week) ...[
             section(
-              t.daily,
-              note: t.dayHint,
+              l10n.insights.daily,
+              note: l10n.insights.dayHint,
               Row(
                 spacing: 6,
                 children: [
@@ -173,7 +173,11 @@ class DesktopMoodCharts extends StatelessWidget {
             trend,
           ] else ...[
             if (year)
-              section(t.yearPixels, note: t.yearHint, _year(context))
+              section(
+                l10n.insights.yearPixels,
+                note: l10n.insights.yearHint,
+                _year(context),
+              )
             else
               trend,
             LayoutBuilder(
@@ -181,7 +185,7 @@ class DesktopMoodCharts extends StatelessWidget {
                 final left = year
                     ? trend
                     : section(
-                        t.calendar,
+                        l10n.insights.calendar,
                         trailing: legend,
                         _month(context, dates),
                       );
@@ -205,9 +209,7 @@ class DesktopMoodCharts extends StatelessWidget {
   }
 
   Widget _summary(BuildContext context) {
-    final theme = context.theme,
-        typo = theme.typography,
-        t = context.l10n.insights;
+    final theme = context.theme, typo = theme.typography, l10n = context.l10n;
     final summary = data.summary,
         avg = summary.average!,
         level = moodLevel(avg)!;
@@ -261,12 +263,14 @@ class DesktopMoodCharts extends StatelessWidget {
                       ),
                       if (filter != null)
                         Text(
-                          t.match(mood: filter!.label(context)),
+                          l10n.insights.match(mood: filter!.label(context)),
                           style: typo.bodySmall.textMuted,
                         )
                       else if (data.previous.average case final previous?)
                         Text(
-                          t.previous(score: previous.toStringAsFixed(1)),
+                          l10n.insights.previous(
+                            score: previous.toStringAsFixed(1),
+                          ),
                           style: typo.bodySmall.textMuted,
                         ),
                     ],
@@ -279,17 +283,20 @@ class DesktopMoodCharts extends StatelessWidget {
               children: [
                 stat(
                   week
-                      ? t.recordedWeek(count: summary.recordedDays)
-                      : t.streakDays(count: summary.recordedDays),
-                  t.recordedDays,
+                      ? l10n.insights.recordedWeek(count: summary.recordedDays)
+                      : l10n.insights.streakDays(count: summary.recordedDays),
+                  l10n.insights.recordedDays,
                 ),
-                stat('${summary.entryCount}', t.entries),
+                stat('${summary.entryCount}', l10n.insights.entries),
                 if (week)
-                  stat(formatDesktopWeekday(context, best.key), t.bestDay)
+                  stat(
+                    formatDesktopWeekday(context, best.key),
+                    l10n.insights.bestDay,
+                  )
                 else
                   stat(
-                    t.streakDays(count: summary.longestGoodStreak),
-                    t.streak,
+                    l10n.insights.streakDays(count: summary.longestGoodStreak),
+                    l10n.insights.streak,
                   ),
               ],
             ),
@@ -329,7 +336,7 @@ class DesktopMoodCharts extends StatelessWidget {
                   final n = summary.distribution[mood]!;
                   final amount = n == 0
                       ? '0'
-                      : t.countPercent(
+                      : l10n.insights.countPercent(
                           count: n,
                           percent: (100 * n / total).round(),
                         );
@@ -346,10 +353,10 @@ class DesktopMoodCharts extends StatelessWidget {
                 },
               ),
             if (filter == null)
-              Text(t.filterHint, style: typo.bodySmall.textMuted)
+              Text(l10n.insights.filterHint, style: typo.bodySmall.textMuted)
             else
               MButton(
-                label: t.clearFilter,
+                label: l10n.insights.clearFilter,
                 variant: .plain,
                 onPressed: () => onMood(null),
               ),

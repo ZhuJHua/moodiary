@@ -69,14 +69,14 @@ void main() {
         ),
       );
       await tester.pump();
-      final labels = tester.element(find.byType(MobileSearchPage)).l10n;
+      final l10n = tester.element(find.byType(MobileSearchPage)).l10n;
       final day = DateTime(2015);
       await search.setCustomRange(day, day);
       await tester.pump();
       Future<void> open() async {
         await tester.tap(find.byIcon(LucideIcons.calendar));
         await tester.pumpAndSettle();
-        await tester.tap(find.text(labels.common.custom));
+        await tester.tap(find.text(l10n.common.custom));
         await tester.pumpAndSettle();
       }
 
@@ -115,7 +115,7 @@ void main() {
       );
       await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
-      expect(find.text(labels.diary.rangeAll), findsOneWidget);
+      expect(find.text(l10n.diary.rangeAll), findsOneWidget);
     },
   );
 

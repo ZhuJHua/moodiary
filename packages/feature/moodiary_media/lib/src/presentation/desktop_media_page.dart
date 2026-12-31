@@ -95,17 +95,17 @@ const _types = [
 
 extension on MediaType {
   bool get visual => this == .image || this == .video;
-  String title(Translations t) => switch (this) {
-    .image => t.media.images,
-    .video => t.media.videos,
-    .audio => t.common.audio,
-    .file => t.media.files,
+  String title(Translations l10n) => switch (this) {
+    .image => l10n.media.images,
+    .video => l10n.media.videos,
+    .audio => l10n.common.audio,
+    .file => l10n.media.files,
   };
-  String count(Translations t, int n) => switch (this) {
-    .image => t.media.imageCount(count: n),
-    .video => t.media.videoCount(count: n),
-    .audio => t.media.audioCount(count: n),
-    .file => t.media.fileCount(count: n),
+  String count(Translations l10n, int n) => switch (this) {
+    .image => l10n.media.imageCount(count: n),
+    .video => l10n.media.videoCount(count: n),
+    .audio => l10n.media.audioCount(count: n),
+    .file => l10n.media.fileCount(count: n),
   };
 }
 

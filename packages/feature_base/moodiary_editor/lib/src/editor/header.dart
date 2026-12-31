@@ -94,7 +94,7 @@ class _DiaryHeader extends StatelessWidget {
         meta = host._meta,
         readOnly = host.readOnly,
         colors = context.theme.colors,
-        metaLabels = context.l10n.editor.meta;
+        l10n = context.l10n;
     final faint = Color.lerp(colors.background, colors.textMuted, .6)!,
         metaIcon = Color.lerp(colors.background, colors.textMuted, .7)!;
     final moods = _jsonList(meta['moods']),
@@ -180,7 +180,7 @@ class _DiaryHeader extends StatelessWidget {
     final facts = <Widget>[
       if (!readOnly || weather.isNotEmpty)
         button(
-          weather['text'] as String? ?? metaLabels.weather,
+          weather['text'] as String? ?? l10n.editor.meta.weather,
           (anchor) => unawaited(_popover(anchor, 'weather')),
           icon:
               components.qweatherIcon(weather['icon'] as String?) ??
@@ -189,14 +189,14 @@ class _DiaryHeader extends StatelessWidget {
         ),
       if (metaReady && (!readOnly || meta['position'] != null))
         button(
-          meta['position'] as String? ?? metaLabels.place,
+          meta['position'] as String? ?? l10n.editor.meta.place,
           (anchor) => unawaited(_popover(anchor, 'place')),
           icon: LucideIcons.mapPin,
           unset: meta['position'] == null,
         ),
       if (metaReady && (!readOnly || meta['category'] != null))
         button(
-          meta['category'] as String? ?? metaLabels.category,
+          meta['category'] as String? ?? l10n.editor.meta.category,
           (_) => config.onPickCategory?.call(),
           icon: LucideIcons.folder,
           unset: meta['category'] == null,
@@ -380,7 +380,8 @@ class _DiaryHeader extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          mood?['label'] as String? ?? metaLabels.moodUnset,
+                          mood?['label'] as String? ??
+                              l10n.editor.meta.moodUnset,
                           style: _textStyle(
                             family: font,
                             size: 13 * scale,
@@ -429,8 +430,10 @@ class _DiaryHeader extends StatelessWidget {
                       ),
                     if (!readOnly)
                       button(
-                        tags.isEmpty ? metaLabels.tag : '',
-                        semanticLabel: tags.isEmpty ? null : metaLabels.addTag,
+                        tags.isEmpty ? l10n.editor.meta.tag : '',
+                        semanticLabel: tags.isEmpty
+                            ? null
+                            : l10n.editor.meta.addTag,
                         (_) => config.onAddTag?.call(),
                         icon: LucideIcons.hash,
                         color: faint,

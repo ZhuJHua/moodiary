@@ -6,9 +6,9 @@ import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 
 const List<String> _kCategories = ['preference', 'theme', 'goal', 'fact'];
-String memoryMeta(Translations t, MemoryEntry m) => [
+String memoryMeta(Translations l10n, MemoryEntry m) => [
   TimeFormat.fullDate(m.updatedAt),
-  ?memorySourceLabel(t, m.source),
+  ?memorySourceLabel(l10n, m.source),
 ].join(' · ');
 
 String? memorySourceLabel(Translations l10n, String? source) =>

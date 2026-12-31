@@ -100,7 +100,7 @@ void main() {
                   : theme.lightTheme,
               locale: appLocale.flutterLocale,
               localizationsDelegates: const [GlobalAppLocalizations.delegate],
-              supportedLocales: AppLocaleController.supportedLocales,
+              supportedLocales: GlobalAppLocalizations.supportedLocales,
               routerConfig: router,
             );
           },

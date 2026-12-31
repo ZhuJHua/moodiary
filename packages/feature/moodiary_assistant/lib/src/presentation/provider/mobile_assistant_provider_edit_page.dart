@@ -229,7 +229,6 @@ class _MobileAssistantProviderEditPageState
   }
 
   Widget _buildCustomModelsSection(Translations l10n) {
-    final a = l10n.assistant;
     final scheme = context.theme.colors;
     final count = _editor.customModels.length;
     return Column(
@@ -239,7 +238,7 @@ class _MobileAssistantProviderEditPageState
           children: [
             Expanded(
               child: MFormSection(
-                a.modelListCount(count: count),
+                l10n.assistant.modelListCount(count: count),
                 padding: .zero,
               ),
             ),
@@ -249,13 +248,13 @@ class _MobileAssistantProviderEditPageState
               children: [
                 MButton(
                   variant: .plain,
-                  label: a.customModelAdd,
+                  label: l10n.assistant.customModelAdd,
                   onPressed: _addCustomModel,
                   icon: const Icon(LucideIcons.plus, size: 18),
                 ),
                 MButton(
                   variant: .plain,
-                  label: a.modelListFetch,
+                  label: l10n.assistant.modelListFetch,
                   busy: _editor.fetchingModels,
                   onPressed: _fetchModels,
                   icon: const Icon(LucideIcons.rotateCw, size: 18),
@@ -269,7 +268,7 @@ class _MobileAssistantProviderEditPageState
           MSurface(
             padding: const .symmetric(horizontal: 12, vertical: 14),
             child: Text(
-              a.modelListEmpty,
+              l10n.assistant.modelListEmpty,
               style: context.theme.typography.bodyMedium.textMuted,
             ),
           )
@@ -289,19 +288,18 @@ class _MobileAssistantProviderEditPageState
     MuiColors scheme,
     CustomLlmModel model,
   ) {
-    final a = l10n.assistant;
     final isDefault = model.id == _editor.defaultModel;
     final menuEntries = [
       if (!isDefault)
         MMenuEntry<String>(
           value: 'default',
-          label: a.makeDefault,
+          label: l10n.assistant.makeDefault,
           icon: LucideIcons.check,
           onSelected: () => _editor.setDefaultModel(model.id),
         ),
       MMenuEntry<String>(
         value: 'edit',
-        label: a.diaryEdit,
+        label: l10n.assistant.diaryEdit,
         icon: LucideIcons.squarePen,
         onSelected: () => _editCustomModel(model),
       ),
@@ -320,7 +318,8 @@ class _MobileAssistantProviderEditPageState
           Flexible(
             child: Text(model.displayName, maxLines: 1, overflow: .ellipsis),
           ),
-          if (isDefault) MTag(label: a.modelProviderDefault, tone: .selected),
+          if (isDefault)
+            MTag(label: l10n.assistant.modelProviderDefault, tone: .selected),
         ],
       ),
       subtitle: customModelSubtitle(l10n, model),

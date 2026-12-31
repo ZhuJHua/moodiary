@@ -37,7 +37,7 @@ abstract final class MSheet {
         : animationStyle;
     final navigator = Navigator.of(context, rootNavigator: true);
     final themes = InheritedTheme.capture(from: context, to: navigator.context);
-    final labels = MuiLocalizations.of(context, allowFallback: true);
+    final labels = context.muiL10n;
     final scrim = context.theme.colors.scrim.withValues(
       alpha: context.theme.states.barrierOpacity,
     );

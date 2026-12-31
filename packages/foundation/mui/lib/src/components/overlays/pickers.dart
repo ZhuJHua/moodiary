@@ -66,7 +66,7 @@ Future<T?> _showPicker<T>(
         child: Semantics(
           namesRoute: true,
           explicitChildNodes: true,
-          label: MuiLocalizations.of(context, allowFallback: true).dialogLabel,
+          label: context.muiL10n.dialogLabel,
           child: SizedBox(width: 344, child: builder(context)),
         ),
       ),

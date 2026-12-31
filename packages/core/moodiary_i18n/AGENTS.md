@@ -2,39 +2,30 @@
 
 | Word | Meaning | Used in |
 |---|---|---|
-| i18n | the mechanism: externalized strings, locale resolution, plurals, codegen | `moodiary_i18n`, `lib/src/i18n/`, `lib/app/i18n/`, `lib/app/picker/i18n/`, `slang.yaml`, `fvm dart tool/task.dart i18n` |
-| l10n | the resolved strings object for one locale | `context.l10n` / `l10n`, `context.muiL10n`, `context.pickerL10n` / `pickerL10n`, `context.desktopL10n` / `desktopL10n` |
-| Localizations | Flutter's `Localizations` delegate chain | `GlobalAppLocalizations`, `GlobalMuiLocalizations` / `MuiLocalizations`, `GlobalPickerLocalizations`, `GlobalDesktopLocalizations` |
+| i18n | the mechanism: externalized strings, locale resolution, plurals, codegen | `moodiary_i18n`, `lib/src/i18n/`, `slang.yaml`, `fvm dart tool/task.dart i18n` |
+| l10n | the resolved strings object for one locale | `context.l10n`, top-level `l10n`, `context.muiL10n` |
+| Localizations | Flutter's `Localizations` delegate chain | `GlobalAppLocalizations`, `GlobalMuiLocalizations` / `MuiLocalizations` |
 
 Name enum-to-label members `label` (see `Language.label`).
 
-## Four physically isolated slang catalogs
+## Two catalogs
 
-Four independent pure-Dart `slang` catalogs match Moodiary's 5-layer DAG. All four set `locale_handling: false`, `lazy: false`, `flutter_integration: false`, `string_interpolation: braces`, and `pluralization.default_parameter: count`, and expose their generated symbols through `show`-trimmed barrels so slang internals never leak out:
+| | Source | Delegate | Access |
+|---|---|---|---|
+| App | `packages/core/moodiary_i18n/lib/src/i18n/<ns>_{zh,en}.i18n.yaml` | `GlobalAppLocalizations` | `context.l10n` / `l10n` |
+| mui | `packages/foundation/mui/lib/src/i18n/{zh,en}.i18n.yaml` | `GlobalMuiLocalizations`, installed by `MuiApp` | `context.muiL10n` |
 
-| Layer | Catalog | Source | Delegate & controller | Symbols |
-|---|---|---|---|---|
-| `foundation` | `mui` | `packages/foundation/mui/lib/src/i18n/{zh,en}.i18n.yaml` | `GlobalMuiLocalizations.delegate` | `MuiLocalizationsData` / `MuiLocale` / `context.muiL10n` / `MuiLocalizations.of(...)` |
-| `core` (tier 0) | `moodiary_i18n` | `packages/core/moodiary_i18n/lib/src/i18n/<ns>_{zh,en}.i18n.yaml` (16 namespaces) | `GlobalAppLocalizations.delegate` + `AppLocaleController` | `Translations` / `AppLocale` / `context.l10n` / `l10n` |
-| `apps` (`mobile`) | `mobile/picker` | `mobile/lib/app/picker/i18n/{zh,en}.i18n.yaml` | `GlobalPickerLocalizations.delegate` | `PickerTranslations` / `PickerLocale` / `context.pickerL10n` / `pickerL10n` |
-| `apps` (`desktop`) | `desktop` | `desktop/lib/app/i18n/{zh,en}.i18n.yaml` | `GlobalDesktopLocalizations.delegate` | `DesktopTranslations` / `DesktopLocale` / `context.desktopL10n` / `desktopL10n` |
+- App strings use one namespace per feature. `desktop` holds the desktop shell (menu bar, shortcuts, tray, exit prompts) and `picker` the mobile media picker; packages under `packages/` use neither.
+- `AppLocaleController` holds the process-wide locale, which backs the top-level `l10n` and `Intl.defaultLocale`. `context.l10n` falls back to it where no delegate is installed, as in bare `MuiTestApp` tests.
+- `appLocaleProvider` (`moodiary_startup`) is the only place that decides the language: `MoodiaryKVs.language`, or the system's preferred languages matched by Flutter's `basicLocaleListResolution`, else English. It writes `AppLocaleController`; settings only write the KV.
+- mui strings always come from mui's own table, never `MaterialLocalizations`.
 
-- **Shared app (`moodiary_i18n`)**: `AppLocaleController` caches pre-built `Translations` for every `AppLocale` (with the Chinese plural resolver baked into `buildSync`), exposes `supportedLocales`, synchronous `setLocale`, and `listenable`, and backs top-level `l10n` for non-UI services. `AppLocale` exposes `.translations` and `.flutterLocale`. The barrel exports only `show AppLocale, Translations`. `context.l10n` reads `Localizations.of<Translations>(context, Translations)` and falls back to `AppLocaleController.currentTranslations` in bare `MuiTestApp` widget tests.
-- **Locale reactivity (`moodiary_startup`)**: `appLocaleProvider` (`@Riverpod(keepAlive: true)`) replaces any widget-level locale wrapper—it watches `AppLocaleController.listenable`, listens reactively to `MoodiaryKVs.language.getNotifier()`, and observes OS `didChangeLocales` when `Language.system` is active. Each app's root widget simply calls `final appLocale = ref.watch(appLocaleProvider);` and passes `locale: appLocale.flutterLocale`, `supportedLocales: AppLocaleController.supportedLocales`, and its delegates to `MuiApp.router`. Settings only write `MoodiaryKVs.language.set(...)`.
-- **mui**: `MuiApp` installs `GlobalMuiLocalizations.delegate` (with the Chinese plural resolver baked into both `load` and `MuiLocalizations` fallback). Strings always come from mui's own table, never `MaterialLocalizations`. Gate: `mui/test/i18n_test.dart`.
-- **Host catalogs (`mobile/picker`, `desktop`)**: Each app owns its host-exclusive copy in its own single-namespace catalog (`mobile/lib/app/picker/i18n/` and `desktop/lib/app/i18n/`), registered via `GlobalPickerLocalizations.delegate` / `GlobalDesktopLocalizations.delegate` and backed by `AppLocaleController.currentLocale` for non-UI getters (`pickerL10n`, `desktopL10n`). Physical package/app boundaries make cross-host access impossible at compile time.
+## Writing translations
 
-## Shared namespaces
-
-Shared `moodiary_i18n` namespaces (16): `app`, `assistant`, `common`, `diary`, `editor`, `export`, `insights`, `lock`, `mcp`, `media`, `migration`, `reminder`, `share`, `storage`, `sync`, `ui`.
-
-- Host-exclusive namespaces (`desktop_*`, `picker_*`) are forbidden in `moodiary_i18n`; desktop shell strings belong in `desktop/lib/app/i18n/` and mobile picker strings belong in `mobile/lib/app/picker/i18n/`.
-
-## Plurals and static gates
-
-- Plural keys share the same node shape across locales (`zh` defines `other`; `en` defines `one` and `other`), defaulting to parameter `count`. Multi-count messages link public camelCase sub-plural nodes via `@:<ns>.<helper>` (or `@:<helper>` in single-namespace catalogs) in both `zh` and `en` so generated override signatures match.
-- `tool/check_generated.dart` enforces in-memory slang freshness across all 4 catalogs (`mui`, `moodiary_i18n`, `mobile`, `desktop`), rejects a root `i18n/` directory and host-exclusive namespaces in `moodiary_i18n`, and enforces bilingual YAML key, node-shape, and `{param: Type}` parity across all 4 directories.
-- `tool/check_layers.dart` runs lexical-scope AST dead-key checks across all 4 catalogs (`moodiary_i18n`, `mui`, `desktop`, `mobile/picker`), including YAML `@:` links, local aliases (such as `final t = context.l10n.editor.toolbar;`), and `MuiLocalizations.of(...)`.
+- Write `l10n.xxx.yyy` in full.
+- `fallback_strategy: none` makes a missing English key or a mismatched parameter a compile error.
+- Plural keys have the same node shape in every locale, so Chinese sides are plural nodes with only `other`. The count parameter is `count`. A message with several counts links one plural key per count via `@:<ns>.<key>`.
+- To look for unused keys, run `fvm dart run slang analyze --full --source-dirs=../../../packages,../../../mobile,../../../desktop` here. It matches the literal `l10n.xxx.yyy` and does not follow `@:` links, so it also lists `common` keys used only through links.
 
 ## Content boundaries
 

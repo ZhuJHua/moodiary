@@ -30,27 +30,29 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	Translations $copyWith({TranslationMetadata<AppLocale, Translations>? meta}) => Translations(meta: meta ?? this.$meta);
 
 	// Translations
-	late final Translations$app$zh app = Translations$app$zh.internal(_root);
-	late final Translations$assistant$zh assistant = Translations$assistant$zh.internal(_root);
-	late final Translations$common$zh common = Translations$common$zh.internal(_root);
-	late final Translations$diary$zh diary = Translations$diary$zh.internal(_root);
-	late final Translations$editor$zh editor = Translations$editor$zh.internal(_root);
-	late final Translations$export$zh export = Translations$export$zh.internal(_root);
-	late final Translations$insights$zh insights = Translations$insights$zh.internal(_root);
-	late final Translations$lock$zh lock = Translations$lock$zh.internal(_root);
-	late final Translations$mcp$zh mcp = Translations$mcp$zh.internal(_root);
-	late final Translations$media$zh media = Translations$media$zh.internal(_root);
-	late final Translations$migration$zh migration = Translations$migration$zh.internal(_root);
-	late final Translations$reminder$zh reminder = Translations$reminder$zh.internal(_root);
-	late final Translations$share$zh share = Translations$share$zh.internal(_root);
-	late final Translations$storage$zh storage = Translations$storage$zh.internal(_root);
-	late final Translations$sync$zh sync = Translations$sync$zh.internal(_root);
-	late final Translations$ui$zh ui = Translations$ui$zh.internal(_root);
+	late final Translations$app$zh app = Translations$app$zh._(_root);
+	late final Translations$assistant$zh assistant = Translations$assistant$zh._(_root);
+	late final Translations$common$zh common = Translations$common$zh._(_root);
+	late final Translations$desktop$zh desktop = Translations$desktop$zh._(_root);
+	late final Translations$diary$zh diary = Translations$diary$zh._(_root);
+	late final Translations$editor$zh editor = Translations$editor$zh._(_root);
+	late final Translations$export$zh export = Translations$export$zh._(_root);
+	late final Translations$insights$zh insights = Translations$insights$zh._(_root);
+	late final Translations$lock$zh lock = Translations$lock$zh._(_root);
+	late final Translations$mcp$zh mcp = Translations$mcp$zh._(_root);
+	late final Translations$media$zh media = Translations$media$zh._(_root);
+	late final Translations$migration$zh migration = Translations$migration$zh._(_root);
+	late final Translations$picker$zh picker = Translations$picker$zh._(_root);
+	late final Translations$reminder$zh reminder = Translations$reminder$zh._(_root);
+	late final Translations$share$zh share = Translations$share$zh._(_root);
+	late final Translations$storage$zh storage = Translations$storage$zh._(_root);
+	late final Translations$sync$zh sync = Translations$sync$zh._(_root);
+	late final Translations$ui$zh ui = Translations$ui$zh._(_root);
 }
 
 // Path: app
 class Translations$app$zh {
-	Translations$app$zh.internal(this._root);
+	Translations$app$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -650,7 +652,7 @@ class Translations$app$zh {
 
 // Path: assistant
 class Translations$assistant$zh {
-	Translations$assistant$zh.internal(this._root);
+	Translations$assistant$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1716,7 +1718,7 @@ class Translations$assistant$zh {
 
 // Path: common
 class Translations$common$zh {
-	Translations$common$zh.internal(this._root);
+	Translations$common$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1942,9 +1944,222 @@ class Translations$common$zh {
 	);
 }
 
+// Path: desktop
+class Translations$desktop$zh {
+	Translations$desktop$zh._(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh: '快捷键一览'
+	String get shortcuts => '快捷键一览';
+
+	/// zh: '打开快捷键一览'
+	String get openShortcuts => '打开快捷键一览';
+
+	/// zh: '撤销刚删除的日记'
+	String get undoRecycle => '撤销刚删除的日记';
+
+	/// zh: '通用与窗口'
+	String get generalWindow => '通用与窗口';
+
+	/// zh: '导航与布局'
+	String get navigationLayout => '导航与布局';
+
+	/// zh: '日记与列表'
+	String get diaryList => '日记与列表';
+
+	/// zh: '编辑与格式'
+	String get editingFormat => '编辑与格式';
+
+	/// zh: '切换上一篇 / 下一篇'
+	String get previousNext => '切换上一篇 / 下一篇';
+
+	/// zh: '立即锁定'
+	String get lockNow => '立即锁定';
+
+	/// zh: '关闭窗口'
+	String get closeWindow => '关闭窗口';
+
+	/// zh: '页内查找'
+	String get findPage => '页内查找';
+
+	/// zh: '查找与替换'
+	String get findReplace => '查找与替换';
+
+	/// zh: '粘贴为纯文本'
+	String get pastePlain => '粘贴为纯文本';
+
+	/// zh: '搜索日记'
+	String get searchDiaries => '搜索日记';
+
+	/// zh: '显示'
+	String get viewMenu => '显示';
+
+	/// zh: '导出当前日记…'
+	String get exportCurrent => '导出当前日记…';
+
+	/// zh: '插入图片…'
+	String get insertImage => '插入图片…';
+
+	/// zh: '录制语音…'
+	String get recordAudio => '录制语音…';
+
+	/// zh: '插入双链…'
+	String get insertLink => '插入双链…';
+
+	/// zh: '添加标签…'
+	String get addTag => '添加标签…';
+
+	/// zh: '复制日记文本'
+	String get copyDiaryText => '复制日记文本';
+
+	/// zh: '设置心情与天气'
+	String get moodWeather => '设置心情与天气';
+
+	/// zh: '使用文档'
+	String get documentation => '使用文档';
+
+	/// zh: '在访达中显示数据目录'
+	String get showDataFinder => '在访达中显示数据目录';
+
+	/// zh: '在文件资源管理器中显示数据目录'
+	String get showDataExplorer => '在文件资源管理器中显示数据目录';
+
+	/// zh: '源码仓库'
+	String get repository => '源码仓库';
+
+	/// zh: '反馈问题…'
+	String get feedback => '反馈问题…';
+
+	/// zh: '仍然退出'
+	String get quitAnyway => '仍然退出';
+
+	/// zh: '部分日记修改未能保存。现在退出将丢失这些修改。'
+	String get unsavedEdits => '部分日记修改未能保存。现在退出将丢失这些修改。';
+
+	/// zh: '整理'
+	String get organize => '整理';
+
+	/// zh: '切换侧边栏'
+	String get sidebar => '切换侧边栏';
+
+	/// zh: '切换列表栏'
+	String get toggleList => '切换列表栏';
+
+	/// zh: '切换详情栏'
+	String get toggleMetadata => '切换详情栏';
+
+	/// zh: '窗口'
+	String get window => '窗口';
+
+	/// zh: '关闭主窗口时'
+	String get closeBehaviorTitle => '关闭主窗口时';
+
+	/// zh: '退出应用'
+	String get closeBehaviorQuit => '退出应用';
+
+	/// zh: '最小化到系统托盘'
+	String get closeBehaviorTray => '最小化到系统托盘';
+
+	/// zh: '显示主窗口'
+	String get trayShowWindow => '显示主窗口';
+
+	/// zh: '退出 Moodiary'
+	String get trayQuit => '退出 Moodiary';
+
+	/// zh: '菜单'
+	String get appMenuTooltip => '菜单';
+
+	/// zh: '切换全屏'
+	String get toggleFullScreen => '切换全屏';
+
+	/// zh: '帮助'
+	String get help => '帮助';
+
+	/// zh: '剪切'
+	String get cut => '剪切';
+
+	/// zh: '粘贴'
+	String get paste => '粘贴';
+
+	/// zh: '设置…'
+	String get settingsMenu => '设置…';
+
+	/// zh: '正在保存修改…'
+	String get savingChanges => '正在保存修改…';
+
+	/// zh: '仍有任务正在进行'
+	String get exitTasks => '仍有任务正在进行';
+
+	/// zh: '现在退出可能丢失未保存的修改，或中断正在进行的同步与传输。'
+	String get exitMessage => '现在退出可能丢失未保存的修改，或中断正在进行的同步与传输。';
+
+	/// zh: '正在处理数据'
+	String get exitBlocked => '正在处理数据';
+
+	/// zh: '现在中断可能损坏数据，请等处理完成后再退出。'
+	String get exitBlockedMessage => '现在中断可能损坏数据，请等处理完成后再退出。';
+
+	/// zh: '留在本页'
+	String get stay => '留在本页';
+
+	/// zh: '未保存的编辑'
+	String get pendingChanges => '未保存的编辑';
+
+	/// zh: '正在同步到云端'
+	String get exitSync => '正在同步到云端';
+
+	/// zh: '现在退出会停止本次同步，未完成的内容将在下次打开时继续。'
+	String get exitSyncMessage => '现在退出会停止本次同步，未完成的内容将在下次打开时继续。';
+
+	/// zh: '等待完成'
+	String get wait => '等待完成';
+
+	/// zh: '停止并退出'
+	String get stopQuit => '停止并退出';
+
+	/// zh: '正在导出备份'
+	String get exitExport => '正在导出备份';
+
+	/// zh: '正在导出文件'
+	String get exportRunning => '正在导出文件';
+
+	/// zh: '现在退出将取消导出，文件不会保存。'
+	String get exitExportMessage => '现在退出将取消导出，文件不会保存。';
+
+	/// zh: '继续导出'
+	String get continueExport => '继续导出';
+
+	/// zh: '取消并退出'
+	String get cancelQuit => '取消并退出';
+
+	/// zh: '正在恢复备份'
+	String get exitRestore => '正在恢复备份';
+
+	/// zh: '现在退出将中断恢复，部分数据可能尚未导入。'
+	String get exitRestoreMessage => '现在退出将中断恢复，部分数据可能尚未导入。';
+
+	/// zh: '正在进行局域网传输'
+	String get exitLan => '正在进行局域网传输';
+
+	/// zh: '现在退出将中断连接，需要重新传输。'
+	String get exitLanMessage => '现在退出将中断连接，需要重新传输。';
+
+	/// zh: '中断并退出'
+	String get interruptQuit => '中断并退出';
+
+	/// zh: '文件'
+	String get fileMenu => '文件';
+
+	/// zh: '编辑'
+	String get editMenu => '编辑';
+}
+
 // Path: diary
 class Translations$diary$zh {
-	Translations$diary$zh.internal(this._root);
+	Translations$diary$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -2960,7 +3175,7 @@ class Translations$diary$zh {
 
 // Path: editor
 class Translations$editor$zh {
-	Translations$editor$zh.internal(this._root);
+	Translations$editor$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -2996,9 +3211,9 @@ class Translations$editor$zh {
 	/// zh: '新建「{name}」'
 	String createTag({required Object name}) => '新建「${name}」';
 
-	late final Translations$editor$toolbar$zh toolbar = Translations$editor$toolbar$zh.internal(_root);
-	late final Translations$editor$content$zh content = Translations$editor$content$zh.internal(_root);
-	late final Translations$editor$meta$zh meta = Translations$editor$meta$zh.internal(_root);
+	late final Translations$editor$toolbar$zh toolbar = Translations$editor$toolbar$zh._(_root);
+	late final Translations$editor$content$zh content = Translations$editor$content$zh._(_root);
+	late final Translations$editor$meta$zh meta = Translations$editor$meta$zh._(_root);
 
 	/// zh: '一级标题'
 	String get heading1 => '一级标题';
@@ -3054,7 +3269,7 @@ class Translations$editor$zh {
 
 // Path: export
 class Translations$export$zh {
-	Translations$export$zh.internal(this._root);
+	Translations$export$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -3622,7 +3837,7 @@ class Translations$export$zh {
 
 // Path: insights
 class Translations$insights$zh {
-	Translations$insights$zh.internal(this._root);
+	Translations$insights$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -3822,7 +4037,7 @@ class Translations$insights$zh {
 
 // Path: lock
 class Translations$lock$zh {
-	Translations$lock$zh.internal(this._root);
+	Translations$lock$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -3968,7 +4183,7 @@ class Translations$lock$zh {
 
 // Path: mcp
 class Translations$mcp$zh {
-	Translations$mcp$zh.internal(this._root);
+	Translations$mcp$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -4154,7 +4369,7 @@ class Translations$mcp$zh {
 
 // Path: media
 class Translations$media$zh {
-	Translations$media$zh.internal(this._root);
+	Translations$media$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -4388,7 +4603,7 @@ class Translations$media$zh {
 
 // Path: migration
 class Translations$migration$zh {
-	Translations$migration$zh.internal(this._root);
+	Translations$migration$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -4617,9 +4832,57 @@ class Translations$migration$zh {
 	String get desktopNote => '迁移成功前不会删除任何旧数据；如意外中断，下次打开会自动续传';
 }
 
+// Path: picker
+class Translations$picker$zh {
+	Translations$picker$zh._(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh: '最近'
+	String get recentAlbum => '最近';
+
+	/// zh: '完成'
+	String get done => '完成';
+
+	/// zh: '完成 {count}/{max}'
+	String doneCount({required Object count, required Object max}) => '完成 ${count}/${max}';
+
+	/// zh: '你只允许应用访问部分照片和视频'
+	String get limitedTip => '你只允许应用访问部分照片和视频';
+
+	/// zh: '管理'
+	String get limitedManage => '管理';
+
+	/// zh: '暂无可访问的照片，请点「管理」选择允许访问的照片'
+	String get limitedEmptyImages => '暂无可访问的照片，请点「管理」选择允许访问的照片';
+
+	/// zh: '暂无可访问的视频，请点「管理」选择允许访问的视频'
+	String get limitedEmptyVideos => '暂无可访问的视频，请点「管理」选择允许访问的视频';
+
+	/// zh: '请前往设置中开启相册权限'
+	String get permissionDenied => '请前往设置中开启相册权限';
+
+	/// zh: '选择'
+	String get a11ySelect => '选择';
+
+	/// zh: '取消选择'
+	String get a11yUnselect => '取消选择';
+
+	/// zh: '拍摄'
+	String get capture => '拍摄';
+
+	/// zh: '录像'
+	String get record => '录像';
+
+	/// zh: '拍摄失败'
+	String get captureFailed => '拍摄失败';
+}
+
 // Path: reminder
 class Translations$reminder$zh {
-	Translations$reminder$zh.internal(this._root);
+	Translations$reminder$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -4631,7 +4894,7 @@ class Translations$reminder$zh {
 	/// zh: '写日记提醒'
 	String get channelName => '写日记提醒';
 
-	late final Translations$reminder$copy$zh copy = Translations$reminder$copy$zh.internal(_root);
+	late final Translations$reminder$copy$zh copy = Translations$reminder$copy$zh._(_root);
 
 	/// zh: '通知未开启'
 	String get notificationsOff => '通知未开启';
@@ -4781,7 +5044,7 @@ class Translations$reminder$zh {
 
 // Path: share
 class Translations$share$zh {
-	Translations$share$zh.internal(this._root);
+	Translations$share$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -4846,7 +5109,7 @@ class Translations$share$zh {
 
 // Path: storage
 class Translations$storage$zh {
-	Translations$storage$zh.internal(this._root);
+	Translations$storage$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -4982,7 +5245,7 @@ class Translations$storage$zh {
 
 // Path: sync
 class Translations$sync$zh {
-	Translations$sync$zh.internal(this._root);
+	Translations$sync$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -6347,7 +6610,7 @@ class Translations$sync$zh {
 
 // Path: ui
 class Translations$ui$zh {
-	Translations$ui$zh.internal(this._root);
+	Translations$ui$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -6422,7 +6685,7 @@ class Translations$ui$zh {
 
 // Path: editor.toolbar
 class Translations$editor$toolbar$zh {
-	Translations$editor$toolbar$zh.internal(this._root);
+	Translations$editor$toolbar$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -6713,7 +6976,7 @@ class Translations$editor$toolbar$zh {
 
 // Path: editor.content
 class Translations$editor$content$zh {
-	Translations$editor$content$zh.internal(this._root);
+	Translations$editor$content$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -6749,7 +7012,7 @@ class Translations$editor$content$zh {
 
 // Path: editor.meta
 class Translations$editor$meta$zh {
-	Translations$editor$meta$zh.internal(this._root);
+	Translations$editor$meta$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -6785,21 +7048,21 @@ class Translations$editor$meta$zh {
 
 // Path: reminder.copy
 class Translations$reminder$copy$zh {
-	Translations$reminder$copy$zh.internal(this._root);
+	Translations$reminder$copy$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
 	// Translations
-	late final Translations$reminder$copy$morning$zh morning = Translations$reminder$copy$morning$zh.internal(_root);
-	late final Translations$reminder$copy$noon$zh noon = Translations$reminder$copy$noon$zh.internal(_root);
-	late final Translations$reminder$copy$afternoon$zh afternoon = Translations$reminder$copy$afternoon$zh.internal(_root);
-	late final Translations$reminder$copy$evening$zh evening = Translations$reminder$copy$evening$zh.internal(_root);
-	late final Translations$reminder$copy$night$zh night = Translations$reminder$copy$night$zh.internal(_root);
+	late final Translations$reminder$copy$morning$zh morning = Translations$reminder$copy$morning$zh._(_root);
+	late final Translations$reminder$copy$noon$zh noon = Translations$reminder$copy$noon$zh._(_root);
+	late final Translations$reminder$copy$afternoon$zh afternoon = Translations$reminder$copy$afternoon$zh._(_root);
+	late final Translations$reminder$copy$evening$zh evening = Translations$reminder$copy$evening$zh._(_root);
+	late final Translations$reminder$copy$night$zh night = Translations$reminder$copy$night$zh._(_root);
 }
 
 // Path: reminder.copy.morning
 class Translations$reminder$copy$morning$zh {
-	Translations$reminder$copy$morning$zh.internal(this._root);
+	Translations$reminder$copy$morning$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -6814,7 +7077,7 @@ class Translations$reminder$copy$morning$zh {
 
 // Path: reminder.copy.noon
 class Translations$reminder$copy$noon$zh {
-	Translations$reminder$copy$noon$zh.internal(this._root);
+	Translations$reminder$copy$noon$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -6829,7 +7092,7 @@ class Translations$reminder$copy$noon$zh {
 
 // Path: reminder.copy.afternoon
 class Translations$reminder$copy$afternoon$zh {
-	Translations$reminder$copy$afternoon$zh.internal(this._root);
+	Translations$reminder$copy$afternoon$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -6844,7 +7107,7 @@ class Translations$reminder$copy$afternoon$zh {
 
 // Path: reminder.copy.evening
 class Translations$reminder$copy$evening$zh {
-	Translations$reminder$copy$evening$zh.internal(this._root);
+	Translations$reminder$copy$evening$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -6859,7 +7122,7 @@ class Translations$reminder$copy$evening$zh {
 
 // Path: reminder.copy.night
 class Translations$reminder$copy$night$zh {
-	Translations$reminder$copy$night$zh.internal(this._root);
+	Translations$reminder$copy$night$zh._(this._root);
 
 	final Translations _root; // ignore: unused_field
 

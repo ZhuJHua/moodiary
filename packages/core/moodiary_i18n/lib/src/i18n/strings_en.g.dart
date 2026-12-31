@@ -10,7 +10,7 @@ import 'package:slang/generated.dart';
 import 'strings.g.dart';
 
 // Path: <root>
-class TranslationsEn extends Translations with BaseTranslations<AppLocale, Translations> {
+class TranslationsEn with BaseTranslations<AppLocale, Translations> implements Translations {
 	/// You can call this constructor and build your own translation instance of this locale.
 	/// Constructing via the enum [AppLocale.build] is preferred.
 	TranslationsEn({Map<String, Node>? overrides, PluralResolver? cardinalResolver, PluralResolver? ordinalResolver, TranslationMetadata<AppLocale, Translations>? meta})
@@ -20,8 +20,7 @@ class TranslationsEn extends Translations with BaseTranslations<AppLocale, Trans
 		    overrides: overrides ?? {},
 		    cardinalResolver: cardinalResolver,
 		    ordinalResolver: ordinalResolver,
-		  ),
-		  super(cardinalResolver: cardinalResolver, ordinalResolver: ordinalResolver);
+		  );
 
 	/// Metadata for the translations of <en>.
 	final TranslationMetadata<AppLocale, Translations> _meta;
@@ -36,6 +35,7 @@ class TranslationsEn extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$app$en app = _Translations$app$en._(_root);
 	@override late final _Translations$assistant$en assistant = _Translations$assistant$en._(_root);
 	@override late final _Translations$common$en common = _Translations$common$en._(_root);
+	@override late final _Translations$desktop$en desktop = _Translations$desktop$en._(_root);
 	@override late final _Translations$diary$en diary = _Translations$diary$en._(_root);
 	@override late final _Translations$editor$en editor = _Translations$editor$en._(_root);
 	@override late final _Translations$export$en export = _Translations$export$en._(_root);
@@ -44,6 +44,7 @@ class TranslationsEn extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$mcp$en mcp = _Translations$mcp$en._(_root);
 	@override late final _Translations$media$en media = _Translations$media$en._(_root);
 	@override late final _Translations$migration$en migration = _Translations$migration$en._(_root);
+	@override late final _Translations$picker$en picker = _Translations$picker$en._(_root);
 	@override late final _Translations$reminder$en reminder = _Translations$reminder$en._(_root);
 	@override late final _Translations$share$en share = _Translations$share$en._(_root);
 	@override late final _Translations$storage$en storage = _Translations$storage$en._(_root);
@@ -52,8 +53,8 @@ class TranslationsEn extends Translations with BaseTranslations<AppLocale, Trans
 }
 
 // Path: app
-class _Translations$app$en extends Translations$app$zh {
-	_Translations$app$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$app$en implements Translations$app$zh {
+	_Translations$app$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -279,8 +280,8 @@ class _Translations$app$en extends Translations$app$zh {
 }
 
 // Path: assistant
-class _Translations$assistant$en extends Translations$assistant$zh {
-	_Translations$assistant$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$assistant$en implements Translations$assistant$zh {
+	_Translations$assistant$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -659,8 +660,8 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 }
 
 // Path: common
-class _Translations$common$en extends Translations$common$zh {
-	_Translations$common$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$common$en implements Translations$common$zh {
+	_Translations$common$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -747,9 +748,86 @@ class _Translations$common$en extends Translations$common$zh {
 	);
 }
 
+// Path: desktop
+class _Translations$desktop$en implements Translations$desktop$zh {
+	_Translations$desktop$en._(this._root);
+
+	final TranslationsEn _root; // ignore: unused_field
+
+	// Translations
+	@override String get shortcuts => 'Keyboard shortcuts';
+	@override String get openShortcuts => 'Open keyboard shortcuts';
+	@override String get undoRecycle => 'Undo moving to recycle bin';
+	@override String get generalWindow => 'General and window';
+	@override String get navigationLayout => 'Navigation and layout';
+	@override String get diaryList => 'Diary and list';
+	@override String get editingFormat => 'Editing and formatting';
+	@override String get previousNext => 'Previous / next entry';
+	@override String get lockNow => 'Lock now';
+	@override String get closeWindow => 'Close window';
+	@override String get findPage => 'Find on page';
+	@override String get findReplace => 'Find and replace';
+	@override String get pastePlain => 'Paste as plain text';
+	@override String get searchDiaries => 'Search entries';
+	@override String get viewMenu => 'View';
+	@override String get exportCurrent => 'Export current entry…';
+	@override String get insertImage => 'Insert image…';
+	@override String get recordAudio => 'Record audio…';
+	@override String get insertLink => 'Insert link…';
+	@override String get addTag => 'Add tag…';
+	@override String get copyDiaryText => 'Copy entry text';
+	@override String get moodWeather => 'Set mood and weather';
+	@override String get documentation => 'Documentation';
+	@override String get showDataFinder => 'Show data folder in Finder';
+	@override String get showDataExplorer => 'Show data folder in File Explorer';
+	@override String get repository => 'Source repository';
+	@override String get feedback => 'Report an issue…';
+	@override String get quitAnyway => 'Quit anyway';
+	@override String get unsavedEdits => 'Some diary changes could not be saved. Quitting now will discard them.';
+	@override String get organize => 'Organize';
+	@override String get sidebar => 'Toggle sidebar';
+	@override String get toggleList => 'Toggle list';
+	@override String get toggleMetadata => 'Toggle details';
+	@override String get window => 'Window';
+	@override String get closeBehaviorTitle => 'When closing window';
+	@override String get closeBehaviorQuit => 'Quit application';
+	@override String get closeBehaviorTray => 'Minimize to system tray';
+	@override String get trayShowWindow => 'Show Moodiary';
+	@override String get trayQuit => 'Quit Moodiary';
+	@override String get appMenuTooltip => 'Menu';
+	@override String get toggleFullScreen => 'Toggle full screen';
+	@override String get help => 'Help';
+	@override String get cut => 'Cut';
+	@override String get paste => 'Paste';
+	@override String get settingsMenu => 'Settings…';
+	@override String get savingChanges => 'Saving changes…';
+	@override String get exitTasks => 'Tasks still in progress';
+	@override String get exitMessage => 'Quitting now could lose unsaved changes or interrupt ongoing tasks.';
+	@override String get exitBlocked => 'Moodiary is working on your data';
+	@override String get exitBlockedMessage => 'Interrupting now could damage it. Quit again once it finishes.';
+	@override String get stay => 'Stay here';
+	@override String get pendingChanges => 'Unsaved edits';
+	@override String get exitSync => 'Syncing to the cloud';
+	@override String get exitSyncMessage => 'Quitting stops this sync. Remaining changes will sync next time you open Moodiary.';
+	@override String get wait => 'Wait for completion';
+	@override String get stopQuit => 'Stop and quit';
+	@override String get exitExport => 'Exporting backup';
+	@override String get exportRunning => 'Exporting files';
+	@override String get exitExportMessage => 'Quitting cancels the export. The file will not be saved.';
+	@override String get continueExport => 'Continue export';
+	@override String get cancelQuit => 'Cancel and quit';
+	@override String get exitRestore => 'Restoring backup';
+	@override String get exitRestoreMessage => 'Quitting interrupts the restore. Some data may not be imported.';
+	@override String get exitLan => 'Local transfer in progress';
+	@override String get exitLanMessage => 'Quitting disconnects the devices. You’ll need to restart the transfer.';
+	@override String get interruptQuit => 'Disconnect and quit';
+	@override String get fileMenu => 'File';
+	@override String get editMenu => 'Edit';
+}
+
 // Path: diary
-class _Translations$diary$en extends Translations$diary$zh {
-	_Translations$diary$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$diary$en implements Translations$diary$zh {
+	_Translations$diary$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -1137,8 +1215,8 @@ class _Translations$diary$en extends Translations$diary$zh {
 }
 
 // Path: editor
-class _Translations$editor$en extends Translations$editor$zh {
-	_Translations$editor$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$editor$en implements Translations$editor$zh {
+	_Translations$editor$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -1176,8 +1254,8 @@ class _Translations$editor$en extends Translations$editor$zh {
 }
 
 // Path: export
-class _Translations$export$en extends Translations$export$zh {
-	_Translations$export$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$export$en implements Translations$export$zh {
+	_Translations$export$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -1404,8 +1482,8 @@ class _Translations$export$en extends Translations$export$zh {
 }
 
 // Path: insights
-class _Translations$insights$en extends Translations$insights$zh {
-	_Translations$insights$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$insights$en implements Translations$insights$zh {
+	_Translations$insights$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -1479,8 +1557,8 @@ class _Translations$insights$en extends Translations$insights$zh {
 }
 
 // Path: lock
-class _Translations$lock$en extends Translations$lock$zh {
-	_Translations$lock$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$lock$en implements Translations$lock$zh {
+	_Translations$lock$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -1536,8 +1614,8 @@ class _Translations$lock$en extends Translations$lock$zh {
 }
 
 // Path: mcp
-class _Translations$mcp$en extends Translations$mcp$zh {
-	_Translations$mcp$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$mcp$en implements Translations$mcp$zh {
+	_Translations$mcp$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -1604,8 +1682,8 @@ class _Translations$mcp$en extends Translations$mcp$zh {
 }
 
 // Path: media
-class _Translations$media$en extends Translations$media$zh {
-	_Translations$media$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$media$en implements Translations$media$zh {
+	_Translations$media$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -1709,8 +1787,8 @@ class _Translations$media$en extends Translations$media$zh {
 }
 
 // Path: migration
-class _Translations$migration$en extends Translations$migration$zh {
-	_Translations$migration$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$migration$en implements Translations$migration$zh {
+	_Translations$migration$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -1798,9 +1876,31 @@ class _Translations$migration$en extends Translations$migration$zh {
 	@override String get desktopNote => 'Original data is kept until migration succeeds. If interrupted, migration can continue next time you open Moodiary.';
 }
 
+// Path: picker
+class _Translations$picker$en implements Translations$picker$zh {
+	_Translations$picker$en._(this._root);
+
+	final TranslationsEn _root; // ignore: unused_field
+
+	// Translations
+	@override String get recentAlbum => 'Recent';
+	@override String get done => 'Done';
+	@override String doneCount({required Object count, required Object max}) => 'Done ${count}/${max}';
+	@override String get limitedTip => 'The app can only access selected photos and videos';
+	@override String get limitedManage => 'Manage';
+	@override String get limitedEmptyImages => 'No accessible photos. Tap Manage to select photos to allow access to.';
+	@override String get limitedEmptyVideos => 'No accessible videos. Tap Manage to select videos to allow access to.';
+	@override String get permissionDenied => 'Grant photo library access in Settings';
+	@override String get a11ySelect => 'Select';
+	@override String get a11yUnselect => 'Deselect';
+	@override String get capture => 'Camera';
+	@override String get record => 'Record video';
+	@override String get captureFailed => 'Capture failed';
+}
+
 // Path: reminder
-class _Translations$reminder$en extends Translations$reminder$zh {
-	_Translations$reminder$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$reminder$en implements Translations$reminder$zh {
+	_Translations$reminder$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -1871,8 +1971,8 @@ class _Translations$reminder$en extends Translations$reminder$zh {
 }
 
 // Path: share
-class _Translations$share$en extends Translations$share$zh {
-	_Translations$share$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$share$en implements Translations$share$zh {
+	_Translations$share$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -1901,8 +2001,8 @@ class _Translations$share$en extends Translations$share$zh {
 }
 
 // Path: storage
-class _Translations$storage$en extends Translations$storage$zh {
-	_Translations$storage$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$storage$en implements Translations$storage$zh {
+	_Translations$storage$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -1957,8 +2057,8 @@ class _Translations$storage$en extends Translations$storage$zh {
 }
 
 // Path: sync
-class _Translations$sync$en extends Translations$sync$zh {
-	_Translations$sync$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$sync$en implements Translations$sync$zh {
+	_Translations$sync$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -2488,8 +2588,8 @@ class _Translations$sync$en extends Translations$sync$zh {
 }
 
 // Path: ui
-class _Translations$ui$en extends Translations$ui$zh {
-	_Translations$ui$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$ui$en implements Translations$ui$zh {
+	_Translations$ui$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -2519,8 +2619,8 @@ class _Translations$ui$en extends Translations$ui$zh {
 }
 
 // Path: editor.toolbar
-class _Translations$editor$toolbar$en extends Translations$editor$toolbar$zh {
-	_Translations$editor$toolbar$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$editor$toolbar$en implements Translations$editor$toolbar$zh {
+	_Translations$editor$toolbar$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -2622,8 +2722,8 @@ class _Translations$editor$toolbar$en extends Translations$editor$toolbar$zh {
 }
 
 // Path: editor.content
-class _Translations$editor$content$en extends Translations$editor$content$zh {
-	_Translations$editor$content$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$editor$content$en implements Translations$editor$content$zh {
+	_Translations$editor$content$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -2640,8 +2740,8 @@ class _Translations$editor$content$en extends Translations$editor$content$zh {
 }
 
 // Path: editor.meta
-class _Translations$editor$meta$en extends Translations$editor$meta$zh {
-	_Translations$editor$meta$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$editor$meta$en implements Translations$editor$meta$zh {
+	_Translations$editor$meta$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -2658,8 +2758,8 @@ class _Translations$editor$meta$en extends Translations$editor$meta$zh {
 }
 
 // Path: reminder.copy
-class _Translations$reminder$copy$en extends Translations$reminder$copy$zh {
-	_Translations$reminder$copy$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$reminder$copy$en implements Translations$reminder$copy$zh {
+	_Translations$reminder$copy$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -2672,8 +2772,8 @@ class _Translations$reminder$copy$en extends Translations$reminder$copy$zh {
 }
 
 // Path: reminder.copy.morning
-class _Translations$reminder$copy$morning$en extends Translations$reminder$copy$morning$zh {
-	_Translations$reminder$copy$morning$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$reminder$copy$morning$en implements Translations$reminder$copy$morning$zh {
+	_Translations$reminder$copy$morning$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -2683,8 +2783,8 @@ class _Translations$reminder$copy$morning$en extends Translations$reminder$copy$
 }
 
 // Path: reminder.copy.noon
-class _Translations$reminder$copy$noon$en extends Translations$reminder$copy$noon$zh {
-	_Translations$reminder$copy$noon$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$reminder$copy$noon$en implements Translations$reminder$copy$noon$zh {
+	_Translations$reminder$copy$noon$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -2694,8 +2794,8 @@ class _Translations$reminder$copy$noon$en extends Translations$reminder$copy$noo
 }
 
 // Path: reminder.copy.afternoon
-class _Translations$reminder$copy$afternoon$en extends Translations$reminder$copy$afternoon$zh {
-	_Translations$reminder$copy$afternoon$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$reminder$copy$afternoon$en implements Translations$reminder$copy$afternoon$zh {
+	_Translations$reminder$copy$afternoon$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -2705,8 +2805,8 @@ class _Translations$reminder$copy$afternoon$en extends Translations$reminder$cop
 }
 
 // Path: reminder.copy.evening
-class _Translations$reminder$copy$evening$en extends Translations$reminder$copy$evening$zh {
-	_Translations$reminder$copy$evening$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$reminder$copy$evening$en implements Translations$reminder$copy$evening$zh {
+	_Translations$reminder$copy$evening$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 
@@ -2716,8 +2816,8 @@ class _Translations$reminder$copy$evening$en extends Translations$reminder$copy$
 }
 
 // Path: reminder.copy.night
-class _Translations$reminder$copy$night$en extends Translations$reminder$copy$night$zh {
-	_Translations$reminder$copy$night$en._(TranslationsEn root) : this._root = root, super.internal(root);
+class _Translations$reminder$copy$night$en implements Translations$reminder$copy$night$zh {
+	_Translations$reminder$copy$night$en._(this._root);
 
 	final TranslationsEn _root; // ignore: unused_field
 

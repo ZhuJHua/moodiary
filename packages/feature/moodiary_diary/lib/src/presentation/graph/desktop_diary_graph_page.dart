@@ -121,7 +121,7 @@ class _GraphViewState extends ConsumerState<_GraphView> {
     _view.prepare(widget.graph, widget.layout, context.theme, categories);
     final scene = _view.scene;
     final palette = _view.palette;
-    final t = context.l10n;
+    final l10n = context.l10n;
     final local = widget.center != null;
     final selected = _view.selected;
     final select = _view.select;
@@ -129,15 +129,15 @@ class _GraphViewState extends ConsumerState<_GraphView> {
     void cycle(int step) => select(((selected ?? 0) + step) % scene.nodeCount);
     final back = MButton(
       variant: .neutral,
-      label: t.diary.graphBack,
+      label: l10n.diary.graphBack,
       icon: const Icon(LucideIcons.chevronLeft, size: 14),
       onPressed: widget.back,
     );
     final segments = MSegmentedControl<bool>(
       selected: local,
       options: [
-        MSegmentOption(value: false, label: t.diary.graphGlobal),
-        MSegmentOption(value: true, label: t.diary.graphEgo),
+        MSegmentOption(value: false, label: l10n.diary.graphGlobal),
+        MSegmentOption(value: true, label: l10n.diary.graphEgo),
       ],
       onChanged: (v) {
         if (!v) {
@@ -150,25 +150,25 @@ class _GraphViewState extends ConsumerState<_GraphView> {
     final time = MSelect<GraphTimeFilter>(
       value: _view.time,
       options: [
-        MSelectOption(value: GraphTimeFilter.all, label: t.diary.rangeAll),
+        MSelectOption(value: GraphTimeFilter.all, label: l10n.diary.rangeAll),
         MSelectOption(
           value: GraphTimeFilter.last30,
-          label: t.diary.rangeLast30,
+          label: l10n.diary.rangeLast30,
         ),
         MSelectOption(
           value: GraphTimeFilter.thisYear,
-          label: t.diary.rangeThisYear,
+          label: l10n.diary.rangeThisYear,
         ),
         MSelectOption(
           value: GraphTimeFilter.last365,
-          label: t.diary.graphTimeLast365,
+          label: l10n.diary.graphTimeLast365,
         ),
       ],
       onChanged: (v) => _view.filter(_view.categoryId, v),
     );
     final options = Builder(
       builder: (anchor) => MIconButton(
-        tooltip: t.diary.graphView,
+        tooltip: l10n.diary.graphView,
         tone: .plain,
         icon: const Icon(LucideIcons.slidersHorizontal, size: 16),
         onPressed: () => showGraphOptions(anchor, _view, showTime: false),
@@ -186,7 +186,7 @@ class _GraphViewState extends ConsumerState<_GraphView> {
           time,
           options,
           MChip(
-            label: t.diary.categoryAll,
+            label: l10n.diary.categoryAll,
             selected: _view.categoryId == null,
             onTap: () => _view.filter(null, _view.time),
           ),
@@ -204,10 +204,12 @@ class _GraphViewState extends ConsumerState<_GraphView> {
       if (widget.graph.isEmpty) {
         return MEmptyState(
           icon: LucideIcons.chartNetwork,
-          title: local ? t.diary.graphNoLocalLinks : t.diary.graphEmptyTitle,
-          description: t.diary.graphEmptyDesc,
+          title: local
+              ? l10n.diary.graphNoLocalLinks
+              : l10n.diary.graphEmptyTitle,
+          description: l10n.diary.graphEmptyDesc,
           action: MButton(
-            label: t.diary.graphEmptyAction,
+            label: l10n.diary.graphEmptyAction,
             variant: .tonal,
             onPressed: widget.create,
           ),
@@ -259,14 +261,14 @@ class _GraphViewState extends ConsumerState<_GraphView> {
               spacing: 8,
               children: [
                 Text(
-                  t.diary.graphCount(
+                  l10n.diary.graphCount(
                     nodes: scene.nodeCount,
                     edges: scene.edgeCount,
                   ),
                   style: context.theme.typography.bodySmall.textMuted,
                 ),
-                _legend(t.diary.graphOutgoing, palette.outgoing),
-                _legend(t.diary.graphIncoming, palette.incoming),
+                _legend(l10n.diary.graphOutgoing, palette.outgoing),
+                _legend(l10n.diary.graphIncoming, palette.incoming),
               ],
             ),
           ),
@@ -278,17 +280,17 @@ class _GraphViewState extends ConsumerState<_GraphView> {
                 mainAxisSize: .min,
                 children: [
                   MIconButton(
-                    tooltip: t.media.zoomOut,
+                    tooltip: l10n.media.zoomOut,
                     icon: const Icon(LucideIcons.minus, size: 14),
                     onPressed: () => _view.canvas.zoom(.8),
                   ),
                   MButton(
                     variant: .plain,
-                    label: t.diary.graphFit,
+                    label: l10n.diary.graphFit,
                     onPressed: _view.canvas.fit,
                   ),
                   MIconButton(
-                    tooltip: t.media.zoomIn,
+                    tooltip: l10n.media.zoomIn,
                     icon: const Icon(LucideIcons.plus, size: 14),
                     onPressed: () => _view.canvas.zoom(1.25),
                   ),
@@ -410,7 +412,7 @@ class _InspectorState extends ConsumerState<_Inspector> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n,
+    final l10n = context.l10n,
         theme = context.theme,
         c = theme.colors,
         typo = theme.typography;
@@ -429,7 +431,7 @@ class _InspectorState extends ConsumerState<_Inspector> {
           if (heading.isNotEmpty) return heading;
           final first =
               row?.contentPreview.trim().split('\n').first ?? n.preview ?? '';
-          return first.isEmpty ? t.common.untitled : first;
+          return first.isEmpty ? l10n.common.untitled : first;
         }
 
         final entry = snapshot.data?[node.id];
@@ -506,26 +508,26 @@ class _InspectorState extends ConsumerState<_Inspector> {
               ),
             ],
             if (snapshot.hasError)
-              Text(t.common.loadFailed, style: typo.bodySmall.textMuted),
+              Text(l10n.common.loadFailed, style: typo.bodySmall.textMuted),
             const SizedBox(height: 16),
             MButton(
               variant: .tonal,
-              label: t.diary.graphOpenDiary,
+              label: l10n.diary.graphOpenDiary,
               onPressed: widget.open,
             ),
-            ...links(t.diary.graphOutgoing, c.chartOutgoing, outgoing),
-            ...links(t.diary.graphIncoming, c.chartIncoming, incoming),
+            ...links(l10n.diary.graphOutgoing, c.chartOutgoing, outgoing),
+            ...links(l10n.diary.graphIncoming, c.chartIncoming, incoming),
           ],
         );
         return CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
               child: DesktopPaneHeader(
-                title: t.diary.graphPreview,
+                title: l10n.diary.graphPreview,
                 actions: [
                   MButton(
                     variant: .neutral,
-                    label: t.diary.graphSetAsCenter,
+                    label: l10n.diary.graphSetAsCenter,
                     icon: const Icon(LucideIcons.focus, size: 14),
                     onPressed: scene.centerIndex == widget.index
                         ? null

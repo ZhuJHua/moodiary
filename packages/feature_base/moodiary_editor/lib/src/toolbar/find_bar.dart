@@ -67,7 +67,7 @@ class _EditorFindBarState extends State<EditorFindBar> {
   );
 
   Widget _bar(BuildContext context, bool replacing) {
-    final t = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     final theme = context.theme;
     final colors = theme.colors;
     final pointer = theme.density.mode == .pointer;
@@ -131,7 +131,7 @@ class _EditorFindBarState extends State<EditorFindBar> {
                   child: MField(
                     controller: _query,
                     focusNode: _queryFocus,
-                    hintText: t.findHint,
+                    hintText: l10n.editor.toolbar.findHint,
                     autofocus: true,
                     minHeight: pointer ? 30 : null,
                     leading: pointer
@@ -153,7 +153,7 @@ class _EditorFindBarState extends State<EditorFindBar> {
                           Padding(
                             padding: const .symmetric(horizontal: 8),
                             child: Text(
-                              t.matchCount(
+                              l10n.editor.toolbar.matchCount(
                                 current: search.current,
                                 total: total,
                               ),
@@ -166,12 +166,12 @@ class _EditorFindBarState extends State<EditorFindBar> {
                           ),
                         ToolbarIconButton(
                           icon: LucideIcons.chevronUp,
-                          tooltip: t.previousMatch,
+                          tooltip: l10n.editor.toolbar.previousMatch,
                           onTap: total > 0 ? () => c.exec(.searchPrev) : null,
                         ),
                         ToolbarIconButton(
                           icon: LucideIcons.chevronDown,
-                          tooltip: t.nextMatch,
+                          tooltip: l10n.editor.toolbar.nextMatch,
                           onTap: total > 0 ? () => c.exec(.searchNext) : null,
                         ),
                       ],
@@ -181,13 +181,13 @@ class _EditorFindBarState extends State<EditorFindBar> {
                 if (widget.editable)
                   ToolbarIconButton(
                     icon: LucideIcons.replace,
-                    tooltip: t.toggleReplace,
+                    tooltip: l10n.editor.toolbar.toggleReplace,
                     tone: replacing ? .on : .plain,
                     onTap: c.toggleReplace,
                   ),
                 ToolbarIconButton(
                   icon: LucideIcons.x,
-                  tooltip: t.closeFind,
+                  tooltip: l10n.editor.toolbar.closeFind,
                   onTap: c.closeSearch,
                 ),
               ],
@@ -200,7 +200,7 @@ class _EditorFindBarState extends State<EditorFindBar> {
                     child: MField(
                       controller: _replacement,
                       focusNode: _replaceFocus,
-                      hintText: t.replaceHint,
+                      hintText: l10n.editor.toolbar.replaceHint,
                       minHeight: pointer ? 30 : null,
                       textInputAction: .done,
                       onSubmitted: (_) =>
@@ -210,14 +210,14 @@ class _EditorFindBarState extends State<EditorFindBar> {
                   MButton(
                     variant: pointer ? .neutral : .plain,
                     size: pointer ? .sm : .md,
-                    label: t.replace,
+                    label: l10n.editor.toolbar.replace,
                     onPressed: () =>
                         c.exec(.replace, {'text': _replacement.text}),
                   ),
                   MButton(
                     variant: pointer ? .neutral : .plain,
                     size: pointer ? .sm : .md,
-                    label: t.replaceAll,
+                    label: l10n.editor.toolbar.replaceAll,
                     onPressed: () =>
                         c.exec(.replaceAll, {'text': _replacement.text}),
                   ),

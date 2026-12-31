@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/picker/asset_picker.dart';
-import 'package:moodiary_mobile/app/picker/i18n/localizations.dart';
 import 'package:moodiary_mobile/app/picker/picker_delegate.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
@@ -86,10 +85,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final done = find.widgetWithText(MButton, pickerL10n.done);
+      final done = find.widgetWithText(MButton, l10n.picker.done);
       if (previous) {
         expect(
-          find.text(pickerL10n.doneCount(count: 1, max: maximum)),
+          find.text(l10n.picker.doneCount(count: 1, max: maximum)),
           findsOneWidget,
         );
         provider.unSelectAsset(asset);
@@ -145,12 +144,12 @@ void main() {
       expect(
         find.text(
           type == RequestType.video
-              ? pickerL10n.limitedEmptyVideos
-              : pickerL10n.limitedEmptyImages,
+              ? l10n.picker.limitedEmptyVideos
+              : l10n.picker.limitedEmptyImages,
         ),
         findsOneWidget,
       );
-      final manage = find.widgetWithText(MButton, pickerL10n.limitedManage);
+      final manage = find.widgetWithText(MButton, l10n.picker.limitedManage);
       expect(manage.hitTestable(), findsOneWidget);
       await tester.tap(manage);
       await tester.pumpAndSettle();

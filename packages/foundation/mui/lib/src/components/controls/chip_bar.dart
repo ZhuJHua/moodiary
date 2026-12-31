@@ -73,7 +73,7 @@ class _MChipBarState<T> extends State<MChipBar<T>> {
 
   Widget _arrow(bool forward, Color color) {
     final right = forward == (Directionality.of(context) == TextDirection.ltr);
-    final strings = MuiLocalizations.of(context, allowFallback: true);
+    final strings = context.muiL10n;
     final density = context.theme.density;
     return PositionedDirectional(
       start: forward ? null : 0,

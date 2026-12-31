@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
-import 'package:moodiary_desktop/app/i18n/localizations.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
@@ -21,10 +20,7 @@ class DesktopGeneralSettingsPage extends ConsumerWidget {
           children: [
             MListTile.select<Language>(
               title: context.l10n.app.appLanguage,
-              value: Language.values.firstWhere(
-                (e) => e.languageCode == code,
-                orElse: () => .system,
-              ),
+              value: Language.fromCode(code),
               options: [
                 for (final lang in Language.values)
                   MSelectOption(value: lang, label: lang.label(context)),
@@ -35,21 +31,21 @@ class DesktopGeneralSettingsPage extends ConsumerWidget {
         ),
         if (theme.platform == TargetPlatform.windows)
           MSliverSettingGroup(
-            title: context.desktopL10n.window,
+            title: context.l10n.desktop.window,
             children: [
               MListTile.select<bool>(
-                title: context.desktopL10n.closeBehaviorTitle,
+                title: context.l10n.desktop.closeBehaviorTitle,
                 value: ref.watch(
                   kvValueProvider(MoodiaryKVs.desktopCloseToTray),
                 ),
                 options: [
                   MSelectOption(
                     value: false,
-                    label: context.desktopL10n.closeBehaviorQuit,
+                    label: context.l10n.desktop.closeBehaviorQuit,
                   ),
                   MSelectOption(
                     value: true,
-                    label: context.desktopL10n.closeBehaviorTray,
+                    label: context.l10n.desktop.closeBehaviorTray,
                   ),
                 ],
                 onChanged: MoodiaryKVs.desktopCloseToTray.set,

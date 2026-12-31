@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_desktop/app/i18n/localizations.dart';
 import 'package:moodiary_desktop/app/settings/desktop_settings_view.dart';
 import 'package:moodiary_desktop/app/shell/commands.dart';
 import 'package:moodiary_desktop/app/shell/desktop_scope.dart';
@@ -547,7 +546,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text(desktopL10n.organize), findsOneWidget);
+    expect(find.text(l10n.desktop.organize), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.text('12'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
@@ -1790,15 +1789,15 @@ void main() {
     );
     await tester.tap(find.byIcon(LucideIcons.panelLeft));
     await tester.pumpAndSettle();
-    expect(find.text(desktopL10n.organize), findsOneWidget);
+    expect(find.text(l10n.desktop.organize), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.text(desktopL10n.organize), findsNothing);
+    expect(find.text(l10n.desktop.organize), findsNothing);
     await toggle(LogicalKeyboardKey.keyB);
-    expect(find.text(desktopL10n.organize), findsOneWidget);
+    expect(find.text(l10n.desktop.organize), findsOneWidget);
     await tester.tap(find.text(l10n.diary.diaries).hitTestable());
     await tester.pumpAndSettle();
-    expect(find.text(desktopL10n.organize), findsNothing);
+    expect(find.text(l10n.desktop.organize), findsNothing);
     await tester.tap(find.byType(DesktopDiaryTile).first);
     await tester.pumpAndSettle();
     final editor = find.byType(DesktopEditorPane);
@@ -2149,7 +2148,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text(desktopL10n.cancelQuit));
+      await tester.tap(find.text(l10n.desktop.cancelQuit));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(barrier.blocked.value, isTrue);
@@ -2533,7 +2532,7 @@ void main() {
         final quit = barrier.request();
         pause.complete();
         await tester.pumpAndSettle();
-        expect(find.text(desktopL10n.unsavedEdits), findsOneWidget);
+        expect(find.text(l10n.desktop.unsavedEdits), findsOneWidget);
         await tester.tap(find.text(l10n.common.cancel));
         await tester.pumpAndSettle();
         expect(await quit, ExitDecision.cancel);
@@ -3882,7 +3881,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Trash 1'), findsNothing);
     expect(find.text('Trash 2'), findsWidgets);
-    expect(find.text(desktopL10n.unsavedEdits), findsOneWidget);
+    expect(find.text(l10n.desktop.unsavedEdits), findsOneWidget);
     await tester.tap(find.text(l10n.common.cancel));
     await tester.pumpAndSettle();
     expect(await quit, ExitDecision.cancel);
@@ -4122,7 +4121,7 @@ void main() {
       final bar = tester.widget<PlatformMenuBar>(find.byType(PlatformMenuBar));
       final diary = bar.menus[4] as PlatformMenu;
       diary.menus
-          .singleWhere((item) => item.label == desktopL10n.exportCurrent)
+          .singleWhere((item) => item.label == l10n.desktop.exportCurrent)
           .onSelected!();
       await tester.pump();
       expect(shared, 'd1');

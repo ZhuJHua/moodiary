@@ -13,7 +13,7 @@ class MobileFormatPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     final typo = context.theme.typography;
     Widget heading(int level, double size) => MSegment(
       selected: state.block.headingLevel == level,
@@ -56,8 +56,11 @@ class MobileFormatPanel extends StatelessWidget {
             MSegment(
               selected: state.block == .paragraph,
               onTap: () => exec(.setParagraph),
-              semanticLabel: t.paragraph,
-              child: MSegmentText(t.paragraph, style: typo.labelLarge.text),
+              semanticLabel: l10n.editor.toolbar.paragraph,
+              child: MSegmentText(
+                l10n.editor.toolbar.paragraph,
+                style: typo.labelLarge.text,
+              ),
             ),
             heading(1, 19),
             heading(2, 17),
@@ -73,18 +76,28 @@ class MobileFormatPanel extends StatelessWidget {
                 flex: 4,
                 child: MSegmentGroup(
                   children: [
-                    mark(.bold, LucideIcons.bold, t.bold, .toggleBold),
-                    mark(.italic, LucideIcons.italic, t.italic, .toggleItalic),
+                    mark(
+                      .bold,
+                      LucideIcons.bold,
+                      l10n.editor.toolbar.bold,
+                      .toggleBold,
+                    ),
+                    mark(
+                      .italic,
+                      LucideIcons.italic,
+                      l10n.editor.toolbar.italic,
+                      .toggleItalic,
+                    ),
                     mark(
                       .underline,
                       LucideIcons.underline,
-                      t.underline,
+                      l10n.editor.toolbar.underline,
                       .toggleUnderline,
                     ),
                     mark(
                       .strike,
                       LucideIcons.strikethrough,
-                      t.strike,
+                      l10n.editor.toolbar.strike,
                       .toggleStrike,
                     ),
                   ],
@@ -97,10 +110,15 @@ class MobileFormatPanel extends StatelessWidget {
                     mark(
                       .highlight,
                       LucideIcons.highlighter,
-                      t.highlight,
+                      l10n.editor.toolbar.highlight,
                       .toggleHighlight,
                     ),
-                    mark(.code, LucideIcons.code, t.inlineCode, .toggleCode),
+                    mark(
+                      .code,
+                      LucideIcons.code,
+                      l10n.editor.toolbar.inlineCode,
+                      .toggleCode,
+                    ),
                   ],
                 ),
               ),
@@ -119,19 +137,19 @@ class MobileFormatPanel extends StatelessWidget {
                     list(
                       .bullet,
                       LucideIcons.list,
-                      t.bulletList,
+                      l10n.editor.toolbar.bulletList,
                       .toggleBulletList,
                     ),
                     list(
                       .ordered,
                       LucideIcons.listOrdered,
-                      t.orderedList,
+                      l10n.editor.toolbar.orderedList,
                       .toggleOrderedList,
                     ),
                     list(
                       .task,
                       LucideIcons.listTodo,
-                      t.taskList,
+                      l10n.editor.toolbar.taskList,
                       .toggleTaskList,
                     ),
                   ],
@@ -143,19 +161,19 @@ class MobileFormatPanel extends StatelessWidget {
                   children: [
                     MSegment(
                       onTap: state.canOutdent ? () => exec(.outdent) : null,
-                      semanticLabel: t.outdent,
+                      semanticLabel: l10n.editor.toolbar.outdent,
                       child: _IconLabel(
                         icon: LucideIcons.listIndentDecrease,
-                        label: t.outdent,
+                        label: l10n.editor.toolbar.outdent,
                         vertical: true,
                       ),
                     ),
                     MSegment(
                       onTap: state.canIndent ? () => exec(.indent) : null,
-                      semanticLabel: t.indent,
+                      semanticLabel: l10n.editor.toolbar.indent,
                       child: _IconLabel(
                         icon: LucideIcons.listIndentIncrease,
-                        label: t.indent,
+                        label: l10n.editor.toolbar.indent,
                         vertical: true,
                       ),
                     ),
@@ -177,19 +195,19 @@ class MobileFormatPanel extends StatelessWidget {
                     MSegment(
                       selected: state.block == .blockquote,
                       onTap: () => exec(.toggleBlockquote),
-                      semanticLabel: t.quote,
+                      semanticLabel: l10n.editor.toolbar.quote,
                       child: _IconLabel(
                         icon: LucideIcons.textQuote,
-                        label: t.quote,
+                        label: l10n.editor.toolbar.quote,
                       ),
                     ),
                     MSegment(
                       selected: state.block == .codeBlock,
                       onTap: () => exec(.toggleCodeBlock),
-                      semanticLabel: t.codeBlock,
+                      semanticLabel: l10n.editor.toolbar.codeBlock,
                       child: _IconLabel(
                         icon: LucideIcons.squareCode,
-                        label: t.codeBlock,
+                        label: l10n.editor.toolbar.codeBlock,
                       ),
                     ),
                   ],
@@ -202,7 +220,7 @@ class MobileFormatPanel extends StatelessWidget {
                       : null,
                   child: _IconLabel(
                     icon: LucideIcons.removeFormatting,
-                    label: t.clearFormat,
+                    label: l10n.editor.toolbar.clearFormat,
                   ),
                 ),
               ),

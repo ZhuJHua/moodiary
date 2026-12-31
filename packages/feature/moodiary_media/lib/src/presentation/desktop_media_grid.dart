@@ -171,13 +171,13 @@ class _GridState extends State<_Grid> {
 
   Widget header(BuildContext context, int group) {
     final host = widget.host;
-    final t = context.l10n;
+    final l10n = context.l10n;
     final typo = context.theme.typography;
     final day = widget.page.items.sublist(starts[group], starts[group + 1]);
     final partial = host.incomplete(flat.dates[group]);
     final selectable = day.where((i) => host.eligible.contains(i.id));
     final n = selectable.where((i) => host.checked.contains(i.id)).length;
-    final count = widget.type.count(t, day.length);
+    final count = widget.type.count(l10n, day.length);
     return Row(
       spacing: 10,
       children: [
@@ -190,7 +190,9 @@ class _GridState extends State<_Grid> {
           ),
         ),
         Text(
-          host.multi && n > 0 ? t.media.selected(items: '$n / $count') : count,
+          host.multi && n > 0
+              ? l10n.media.selected(items: '$n / $count')
+              : count,
           style: typo.bodySmall.textMuted.tabular,
         ),
         if (host.multi) ...[
@@ -198,8 +200,8 @@ class _GridState extends State<_Grid> {
             size: .sm,
             variant: .link,
             label: !partial && n > 0 && n == selectable.length
-                ? t.media.clearDay
-                : t.media.selectDay,
+                ? l10n.media.clearDay
+                : l10n.media.selectDay,
             onPressed: host.checking || (selectable.isEmpty && !partial)
                 ? null
                 : () => host.toggleGroup(day: flat.dates[group]),
@@ -353,7 +355,7 @@ class _TileState extends ConsumerState<_Tile> {
   Widget row(BuildContext context, AsyncValue<LocalMedia?> local) {
     final item = widget.item;
     final host = widget.host;
-    final t = context.l10n;
+    final l10n = context.l10n;
     final typo = context.theme.typography;
     final isAudio = widget.type == .audio;
     final source = ref.watch(mediaSourceProvider(item.diaryId)).value;
@@ -375,7 +377,7 @@ class _TileState extends ConsumerState<_Tile> {
               shape: .circle,
               diameter: 32,
               tone: p.playing ? .filled : .tonal,
-              tooltip: p.playing ? t.ui.pause : t.ui.play,
+              tooltip: p.playing ? l10n.ui.pause : l10n.ui.play,
               icon: Icon(
                 p.playing ? LucideIcons.pause : LucideIcons.play,
                 size: 15,
@@ -441,19 +443,19 @@ class _TileState extends ConsumerState<_Tile> {
                       children: [
                         MIconButton(
                           icon: const Icon(LucideIcons.externalLink),
-                          tooltip: t.media.openWith,
+                          tooltip: l10n.media.openWith,
                           onPressed: () => host.openWith(item),
                         ),
                         MIconButton(
                           icon: const Icon(LucideIcons.download),
-                          tooltip: t.media.download,
+                          tooltip: l10n.media.download,
                           onPressed: () => host.exportOne(item),
                         ),
                       ],
                     )
                   : Text(
                       waiting
-                          ? t.media.waitingSync
+                          ? l10n.media.waitingSync
                           : info == null
                           ? ''
                           : !isAudio

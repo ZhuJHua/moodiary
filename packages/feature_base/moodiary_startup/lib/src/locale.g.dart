@@ -8,13 +8,20 @@ part of 'locale.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// The app language: the stored choice, or the best match for the system's
+/// preferred languages. Keeps the process-wide [AppLocaleController] in step.
 
 @ProviderFor(appLocale)
 final appLocaleProvider = AppLocaleProvider._();
 
+/// The app language: the stored choice, or the best match for the system's
+/// preferred languages. Keeps the process-wide [AppLocaleController] in step.
+
 final class AppLocaleProvider
     extends $FunctionalProvider<AppLocale, AppLocale, AppLocale>
     with $Provider<AppLocale> {
+  /// The app language: the stored choice, or the best match for the system's
+  /// preferred languages. Keeps the process-wide [AppLocaleController] in step.
   AppLocaleProvider._()
     : super(
         from: null,
@@ -48,4 +55,4 @@ final class AppLocaleProvider
   }
 }
 
-String _$appLocaleHash() => r'3d62a90d8c6774b3a8a836ae7f09f041f0081bef';
+String _$appLocaleHash() => r'303854fe4b29a4a815d98cb7e0636d332d2581c6';

@@ -38,7 +38,7 @@ class MAppBar extends StatelessWidget implements PreferredSizeWidget {
     final route = ModalRoute.of(context);
     if (route == null || !route.impliesAppBarDismissal) return null;
     final close = route is PageRoute && route.fullscreenDialog;
-    final strings = MuiLocalizations.of(context, allowFallback: true);
+    final strings = context.muiL10n;
     final label = close ? strings.close : strings.back;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return MIconButton(

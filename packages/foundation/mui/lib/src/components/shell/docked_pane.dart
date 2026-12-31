@@ -183,9 +183,7 @@ class _MDockedPaneState extends State<MDockedPane>
     final start = widget.side == MDockedPaneSide.start;
     final onLeft = start != rtl;
     final dividerStroke = MDivider.strokeOf(context);
-    final splitterLabel =
-        widget.semanticLabel ??
-        MuiLocalizations.of(context, allowFallback: true).resizePane;
+    final splitterLabel = widget.semanticLabel ?? context.muiL10n.resizePane;
 
     return LayoutBuilder(
       builder: (context, constraints) {

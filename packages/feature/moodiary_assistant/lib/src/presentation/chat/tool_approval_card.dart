@@ -198,15 +198,15 @@ class _PendingApprovalCardState extends ConsumerState<PendingApprovalCard> {
   Future<ToolApprovalPreview>? _preview;
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n;
-    if (widget.request != _request || t != _translations) {
+    final l10n = context.l10n;
+    if (widget.request != _request || l10n != _translations) {
       _request = widget.request;
-      _translations = t;
-      _preview = buildToolApprovalPreview(ref, widget.request, t).catchError(
+      _translations = l10n;
+      _preview = buildToolApprovalPreview(ref, widget.request, l10n).catchError(
         (Object _) => ToolApprovalPreview(
           subtitle: '',
           lines: const [],
-          confirmLabel: t.common.ok,
+          confirmLabel: l10n.common.ok,
         ),
       );
     }

@@ -53,7 +53,7 @@ class _MetaOptions extends StatelessWidget {
     final config = host._configuration,
         meta = host._meta,
         colors = context.theme.colors,
-        labels = context.l10n.editor.meta;
+        l10n = context.l10n;
     void choose(VoidCallback action) => Navigator.of(context).pop(action);
     Widget divider() => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -214,7 +214,7 @@ class _MetaOptions extends StatelessWidget {
         grid(_jsonList(meta['moods']), mood: true),
         divider(),
         item(
-          labels.moodClear,
+          l10n.editor.meta.moodClear,
           LucideIcons.circleDashed,
           () => config.onChangeMood?.call(''),
           dim: true,
@@ -281,12 +281,12 @@ class _MetaOptions extends StatelessWidget {
       if (children.isNotEmpty) children.add(divider());
       children.addAll([
         item(
-          meta['positionNewPlaceLabel'] as String? ?? labels.place,
+          meta['positionNewPlaceLabel'] as String? ?? l10n.editor.meta.place,
           LucideIcons.plus,
           () => config.onNewPlace?.call(),
         ),
         item(
-          meta['positionManageLabel'] as String? ?? labels.place,
+          meta['positionManageLabel'] as String? ?? l10n.editor.meta.place,
           LucideIcons.settings,
           () => config.onManagePlaces?.call(),
           dim: true,
@@ -312,10 +312,10 @@ class _MetaOptions extends StatelessWidget {
     return Semantics(
       namesRoute: true,
       label: switch (kind) {
-        'mood' => labels.mood,
-        'weather' => labels.weather,
-        'place' => labels.place,
-        _ => labels.removeTag,
+        'mood' => l10n.editor.meta.mood,
+        'weather' => l10n.editor.meta.weather,
+        'place' => l10n.editor.meta.place,
+        _ => l10n.editor.meta.removeTag,
       },
       child: MSurface.floating(
         key: ValueKey('meta-$kind'),

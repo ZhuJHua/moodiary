@@ -105,14 +105,13 @@ abstract final class AssistantToolRegistry {
   static String summaryOf(AssistantToolCall call) {
     final data = toolCallData(call);
     final cached = data.summary;
-    final translations = l10n;
-    if (cached != null && identical(cached.translations, translations)) {
+    if (cached != null && identical(cached.translations, l10n)) {
       return cached.text;
     }
     final text =
         byId(call.name)?._summary(data.input, call.result, data.output) ??
         call.result;
-    data.summary = (translations: translations, text: text);
+    data.summary = (translations: l10n, text: text);
     return text;
   }
 

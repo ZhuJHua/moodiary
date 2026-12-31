@@ -33,7 +33,7 @@ class AssistantConversationController extends ChangeNotifier {
     required this.memories,
     this.semanticEnabled,
     this._citedDiaryId,
-    required this.translations,
+    required this.l10n,
     this.onTurnStarted,
   }) : chat = AssistantChatController(repository: chats);
   final ChatRepository chats;
@@ -41,7 +41,7 @@ class AssistantConversationController extends ChangeNotifier {
   final AssistantModelSelection selection;
   final MemoryRepository memories;
   final bool Function()? semanticEnabled;
-  Translations translations;
+  Translations l10n;
   final VoidCallback? onTurnStarted;
   bool _disposed = false;
   int get generation => _generation;
@@ -215,8 +215,7 @@ class AssistantConversationController extends ChangeNotifier {
         return message;
       }
     }
-    return _sessionBackend?.notReadyMessage ??
-        translations.assistant.localUnavailable;
+    return _sessionBackend?.notReadyMessage ?? l10n.assistant.localUnavailable;
   }
 
   // The selection can fall back to another backend while the chat is open.
@@ -492,7 +491,7 @@ class AssistantConversationController extends ChangeNotifier {
         !_disclaimerAccepted) {
       return false;
     }
-    final imageLabel = translations.assistant.imageMessageLabel;
+    final imageLabel = l10n.assistant.imageMessageLabel;
     final gen = ++_generation;
     _staleReplyIds = [];
 
@@ -648,7 +647,6 @@ class AssistantConversationController extends ChangeNotifier {
   }) async {
     onTurnStarted?.call();
     if (selection.backend?.traits.serial == true) _cancelBackground();
-    final l10n = translations;
     final AssistantModelSelection(
       :provider,
       :backend,

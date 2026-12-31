@@ -171,7 +171,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
     memories: ref.read(memoryRepositoryProvider),
     semanticEnabled: () => ref.read(semanticSearchProvider) != null,
     citedDiaryId: widget.initialSessionId == null ? widget.citedDiaryId : null,
-    translations: context.l10n,
+    l10n: context.l10n,
     onTurnStarted: () => _listKey.currentState?.pinToBottom(),
   );
   bool _initialized = false;
@@ -206,7 +206,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _conversation.translations = context.l10n;
+    _conversation.l10n = context.l10n;
     if (_initialized) return;
     _initialized = true;
     _conversation.addListener(_changed);
@@ -305,15 +305,15 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
     scroll: _chatScroll,
     onPointerDown: _dismissComposer,
   );
-  Widget? _statusBanner(Translations t) => conversationStatus(
-    t,
+  Widget? _statusBanner(Translations l10n) => conversationStatus(
+    l10n,
     _conversation,
     openSettings: _openSettings,
     fillKey: _fillKey,
     pickModel: _pickModel,
   );
-  Widget _buildModelChip(Translations t) =>
-      conversationModelChip(t, _conversation, _pickModel);
+  Widget _buildModelChip(Translations l10n) =>
+      conversationModelChip(l10n, _conversation, _pickModel);
   @override
   void didUpdateWidget(_DesktopChat oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -457,7 +457,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
   Future<void> _switch(ChatSession? next, {String? citation}) async {
     if (!_fits && !widget.collapsed) widget.toggle();
     if (next != null && next.id == _conversation.session?.id) return;
-    final a = context.l10n.assistant;
+    final l10n = context.l10n;
     if (_conversation.sending ||
         _inputController.text.isNotEmpty ||
         _conversation.pendingFiles.isNotEmpty ||
@@ -465,9 +465,13 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
         _conversation.citedDiaryId != null) {
       final proceed = await MAlert.confirm(
         context,
-        title: _conversation.sending ? a.stopAndSwitch : a.discardDraft,
-        message: _conversation.sending ? a.partialReply : a.discardHint,
-        confirmLabel: _conversation.sending ? a.stop : null,
+        title: _conversation.sending
+            ? l10n.assistant.stopAndSwitch
+            : l10n.assistant.discardDraft,
+        message: _conversation.sending
+            ? l10n.assistant.partialReply
+            : l10n.assistant.discardHint,
+        confirmLabel: _conversation.sending ? l10n.assistant.stop : null,
         isDestructive: true,
       );
       if (!mounted || !proceed) return;
@@ -488,12 +492,12 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
   }
 
   Future<void> _delete(ChatSession session) async {
-    final t = context.l10n;
+    final l10n = context.l10n;
     final confirmed = await MAlert.confirm(
       context,
-      title: t.assistant.deleteChat,
-      message: sessionTitle(session, t),
-      confirmLabel: t.common.delete,
+      title: l10n.assistant.deleteChat,
+      message: sessionTitle(session, l10n),
+      confirmLabel: l10n.common.delete,
       isDestructive: true,
     );
     if (!mounted || !confirmed) return;
@@ -542,19 +546,19 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
   );
 
   Widget _rail() {
-    final t = context.l10n;
+    final l10n = context.l10n;
     final selected = _conversation.session?.id;
     final groups = sessionHistoryGroups(widget.sessions, now: DateTime.now());
     return Column(
       children: [
         DesktopPaneHeader(
-          title: t.assistant.chats,
+          title: l10n.assistant.chats,
           actions: [
             _newChat(),
             MIconButton(
               size: .sm,
               icon: const Icon(LucideIcons.panelLeftClose, size: 16),
-              tooltip: t.assistant.toggleChats,
+              tooltip: l10n.assistant.toggleChats,
               shortcut: _shortcut(LogicalKeyboardKey.backslash),
               onPressed: widget.toggle,
             ),
@@ -569,7 +573,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
                 for (final session in group.sessions)
                   _SessionRow(
                     key: ValueKey(session.id),
-                    title: sessionTitle(session, t),
+                    title: sessionTitle(session, l10n),
                     selected: session.id == selected,
                     streaming:
                         session.id == selected &&
@@ -604,11 +608,11 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
     final starter = ref.watch(localAssistantProvider) == null
         ? null
         : widget.host.localStarter;
-    final a = context.l10n.assistant;
+    final l10n = context.l10n;
     return Column(
       children: [
         DesktopPaneHeader(
-          title: a.settingFunctionAIAssistant,
+          title: l10n.assistant.settingFunctionAIAssistant,
           actions: [_settingsButton()],
         ),
         Expanded(
@@ -620,19 +624,19 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
                   icon: starter == null
                       ? LucideIcons.cloudOff
                       : LucideIcons.sparkles,
-                  title: a.noModelConnected,
-                  description: a.connectHint,
+                  title: l10n.assistant.noModelConnected,
+                  description: l10n.assistant.connectHint,
                   action: starter == null
                       ? Column(
                           mainAxisSize: .min,
                           spacing: 16,
                           children: [
                             MButton(
-                              label: a.connectModel,
+                              label: l10n.assistant.connectModel,
                               onPressed: _providersPage,
                             ),
                             Text(
-                              a.keyPrivacy,
+                              l10n.assistant.keyPrivacy,
                               textAlign: .center,
                               style:
                                   context.theme.typography.labelSmall.textMuted,
@@ -647,10 +651,10 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
                               children: [
                                 starter,
                                 MListTile(
-                                  title: a.localCloud,
-                                  subtitle: a.localKey,
+                                  title: l10n.assistant.localCloud,
+                                  subtitle: l10n.assistant.localKey,
                                   trailing: MButton(
-                                    label: a.localConnect,
+                                    label: l10n.assistant.localConnect,
                                     variant: .tonal,
                                     size: .sm,
                                     onPressed: _providersPage,
@@ -659,7 +663,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
                               ],
                             ),
                             MButton(
-                              label: a.localOthers,
+                              label: l10n.assistant.localOthers,
                               variant: .plain,
                               size: .sm,
                               onPressed: () => widget.host.openSettings(
@@ -679,7 +683,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n;
+    final l10n = context.l10n;
     ref.listen(assistantBackendsProvider, (_, next) {
       unawaited(_conversation.updateBackends(next));
     });
@@ -720,13 +724,13 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
         child: Column(
           children: [
             DesktopPaneHeader(
-              title: _titleText(t),
+              title: _titleText(l10n),
               leading: [
                 if (widget.collapsed) ...[
                   MIconButton(
                     size: .sm,
                     icon: const Icon(LucideIcons.panelLeftOpen, size: 16),
-                    tooltip: t.assistant.toggleChats,
+                    tooltip: l10n.assistant.toggleChats,
                     shortcut: _shortcut(LogicalKeyboardKey.backslash),
                     onPressed: widget.toggle,
                   ),
@@ -738,7 +742,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
                   entries: [
                     MMenuEntry(
                       value: 'compact',
-                      label: t.assistant.menuCompactNow,
+                      label: l10n.assistant.menuCompactNow,
                       icon: LucideIcons.foldVertical,
                       enabled:
                           _disclaimerAccepted &&
@@ -752,7 +756,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
                     const MMenuDivider(),
                     MMenuEntry(
                       value: 'settings',
-                      label: t.assistant.menuSettings,
+                      label: l10n.assistant.menuSettings,
                       icon: LucideIcons.settings2,
                       onSelected: _openSettings,
                     ),
@@ -832,7 +836,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
   }
 
   Widget _greeting() {
-    final t = context.l10n;
+    final l10n = context.l10n;
     final type = context.theme.typography;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -840,8 +844,8 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
         crossAxisAlignment: .start,
         spacing: 6,
         children: [
-          Text(assistantGreeting(t), style: type.titleLarge.emphasized.text),
-          Text(t.assistant.emptySubtitle, style: type.bodyMedium.textMuted),
+          Text(assistantGreeting(l10n), style: type.titleLarge.emphasized.text),
+          Text(l10n.assistant.emptySubtitle, style: type.bodyMedium.textMuted),
         ],
       ),
     );
@@ -853,8 +857,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
   }
 
   Widget _editor() {
-    final t = context.l10n;
-    final a = t.assistant;
+    final l10n = context.l10n;
     final theme = context.theme;
     final enabled =
         !_conversation.sessionBlocked &&
@@ -875,7 +878,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
       showClear: false,
       submitOnEnter: true,
       onSubmitted: (_) => _send(),
-      hintText: a.inputHint,
+      hintText: l10n.assistant.inputHint,
       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
     );
 
@@ -923,7 +926,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
           },
         );
       },
-      child: _buildModelChip(t),
+      child: _buildModelChip(l10n),
     );
 
     final permissionChip = Builder(
@@ -955,7 +958,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
                 ),
                 Flexible(
                   child: Text(
-                    permissionModeLabel(t, _conversation.permissionMode),
+                    permissionModeLabel(l10n, _conversation.permissionMode),
                     style: theme.typography.labelSmall.textMuted,
                     maxLines: 1,
                     overflow: .ellipsis,
@@ -1024,14 +1027,14 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
                     Builder(
                       builder: (anchor) => MIconButton(
                         icon: const Icon(LucideIcons.plus, size: 16),
-                        tooltip: a.addContextTitle,
+                        tooltip: l10n.assistant.addContextTitle,
                         onPressed: enabled && !_conversation.sending
                             ? () {
                                 if (_picker.isShowing) _picker.hide();
                                 unawaited(
                                   showAddContextMenu(
                                     anchor,
-                                    l10n: t,
+                                    l10n: l10n,
                                     onPickFile: _pickFiles,
                                   ),
                                 );
@@ -1059,7 +1062,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
                     return MCircleButton(
                       size: 32,
                       icon: const Icon(LucideIcons.square, size: 13),
-                      tooltip: a.stop,
+                      tooltip: l10n.assistant.stop,
                       tone: .filled,
                       onPressed: _stop,
                     );
@@ -1074,7 +1077,7 @@ class _DesktopChatState extends ConsumerState<_DesktopChat> {
                   return MCircleButton(
                     size: 32,
                     icon: const Icon(LucideIcons.arrowUp, size: 16),
-                    tooltip: a.send,
+                    tooltip: l10n.assistant.send,
                     tone: sendable ? .filled : .tonal,
                     onPressed: sendable ? _send : null,
                   );

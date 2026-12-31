@@ -54,14 +54,14 @@ class _DesktopMarkdownImportPageState
     String? path,
     Iterable<String> additional = const [],
   ]) async {
-    final t = context.l10n;
+    final l10n = context.l10n;
     try {
       final count = path == null
           ? await controller.pickFile(ref.read(filePickerProvider))
           : await controller.scan(path, additional: additional);
-      if (count == 0) toast.info(message: t.export.importEmpty);
+      if (count == 0) toast.info(message: l10n.export.importEmpty);
     } catch (e) {
-      toast.error(message: t.export.importRunFailed(error: '$e'));
+      toast.error(message: l10n.export.importRunFailed(error: '$e'));
     }
   }
 
@@ -292,13 +292,13 @@ class _DesktopMarkdownImportPageState
     );
   }
 
-  Widget _entry(Translations t, MarkdownEntryFile entry, int index) {
+  Widget _entry(Translations l10n, MarkdownEntryFile entry, int index) {
     final meta = controller.metadata.elementAtOrNull(index);
     final detail = meta == null
         ? ''
         : [
             ?meta.category,
-            ?meta.mood?.labelOf(t),
+            ?meta.mood?.labelOf(l10n),
             ?meta.position?.name,
             ...meta.tags,
             if (meta.time == null &&
@@ -357,13 +357,13 @@ class _DesktopMarkdownImportPageState
     );
   }
 
-  Widget _progressBar((int, int) progress, Translations t) {
+  Widget _progressBar((int, int) progress, Translations l10n) {
     final (done, total) = progress;
     return Row(
       spacing: 16,
       children: [
         Text(
-          t.export.importProgress(done: done, total: total),
+          l10n.export.importProgress(done: done, total: total),
           style: context.theme.typography.bodyMedium.emphasized.text,
         ),
         Expanded(child: MProgressBar(value: total == 0 ? null : done / total)),
@@ -371,7 +371,7 @@ class _DesktopMarkdownImportPageState
     );
   }
 
-  List<Widget> _done(Translations t, MarkdownImportReport report) {
+  List<Widget> _done(Translations l10n, MarkdownImportReport report) {
     final type = context.theme.typography;
     final colors = context.theme.colors;
     final complete = !report.cancelled && report.failed == 0;
@@ -423,7 +423,7 @@ class _DesktopMarkdownImportPageState
                                   base: base,
                                   skipped: report.skipped,
                                 )
-                        : controller.summary(report, t),
+                        : controller.summary(report, l10n),
                     style: complete
                         ? type.bodySmall.textMuted
                         : type.bodyMedium.dangerText,

@@ -315,11 +315,7 @@ class _MPinFieldState extends State<MPinField>
       MuiRadius.forHeight(widget.cellHeight),
     );
     final label =
-        widget.semanticLabel ??
-        MuiLocalizations.of(
-          context,
-          allowFallback: true,
-        ).pinCode(count: widget.length);
+        widget.semanticLabel ?? context.muiL10n.pinCode(count: widget.length);
 
     final cells = Directionality(
       textDirection: TextDirection.ltr,

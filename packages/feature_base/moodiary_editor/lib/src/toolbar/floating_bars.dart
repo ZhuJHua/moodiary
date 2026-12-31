@@ -82,7 +82,7 @@ class LinkBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     final colors = context.theme.colors;
     const buttonInset = 4.0;
     return FloatingCard(
@@ -110,25 +110,25 @@ class LinkBar extends StatelessWidget {
                 ),
                 ToolbarIconButton(
                   icon: LucideIcons.externalLink,
-                  tooltip: t.openLink,
+                  tooltip: l10n.editor.toolbar.openLink,
                   borderRadius: buttonRadius,
                   onTap: onOpen,
                 ),
                 ToolbarIconButton(
                   icon: LucideIcons.copy,
-                  tooltip: t.copyLink,
+                  tooltip: l10n.editor.toolbar.copyLink,
                   borderRadius: buttonRadius,
                   onTap: onCopy,
                 ),
                 ToolbarIconButton(
                   icon: LucideIcons.pencil,
-                  tooltip: t.editLink,
+                  tooltip: l10n.editor.toolbar.editLink,
                   borderRadius: buttonRadius,
                   onTap: onEdit,
                 ),
                 ToolbarIconButton(
                   icon: LucideIcons.unlink,
-                  tooltip: t.removeLink,
+                  tooltip: l10n.editor.toolbar.removeLink,
                   borderRadius: buttonRadius,
                   onTap: onRemove,
                 ),
@@ -206,16 +206,20 @@ class _WidthPickerState extends State<WidthPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     final typo = context.theme.typography;
     final colors = context.theme.colors;
     final shown = _draft ?? widget.current;
     Widget segment(int? percent) {
-      final label = percent == null ? t.original : '$percent%';
+      final label = percent == null
+          ? l10n.editor.toolbar.original
+          : '$percent%';
       return MSegment(
         selected: shown == percent,
         onTap: () => _pick(percent),
-        semanticLabel: percent == null ? t.originalSize : label,
+        semanticLabel: percent == null
+            ? l10n.editor.toolbar.originalSize
+            : label,
         child: MSegmentText(label, style: typo.labelLarge.text),
       );
     }
@@ -229,7 +233,7 @@ class _WidthPickerState extends State<WidthPicker> {
         final value = shown ?? _maxPercent;
         return Semantics(
           slider: true,
-          label: t.width,
+          label: l10n.editor.toolbar.width,
           value: '$value%',
           increasedValue: '${min(value + 1, _maxPercent)}%',
           decreasedValue: '${max(value - 1, _minPercent)}%',
@@ -271,8 +275,8 @@ class _WidthPickerState extends State<WidthPicker> {
         crossAxisAlignment: .stretch,
         children: [
           PopoverHeader(
-            title: t.width,
-            value: shown == null ? t.originalSize : '$shown%',
+            title: l10n.editor.toolbar.width,
+            value: shown == null ? l10n.editor.toolbar.originalSize : '$shown%',
           ),
           const SizedBox(height: 4),
           slider,
@@ -313,7 +317,7 @@ class TableMenuBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     const cardPadding = 4.0;
     return FloatingCard(
       padding: const .all(cardPadding),
@@ -329,13 +333,13 @@ class TableMenuBar extends StatelessWidget {
             children: [
               ToolbarLabelButton(
                 icon: LucideIcons.panelTop,
-                label: t.tableHeaderRow,
+                label: l10n.editor.toolbar.tableHeaderRow,
                 borderRadius: buttonRadius,
                 onTap: onToggleHeader,
               ),
               ToolbarLabelButton(
                 icon: LucideIcons.trash2,
-                label: t.tableDelete,
+                label: l10n.editor.toolbar.tableDelete,
                 borderRadius: buttonRadius,
                 onTap: onDelete,
               ),

@@ -51,12 +51,14 @@ class DesktopEditorToolbar extends StatelessWidget {
 
   Future<void> _insert(BuildContext anchor) async {
     final wasWriting = writing;
-    final t = anchor.l10n.editor.toolbar;
+    final l10n = anchor.l10n;
     final platform = anchor.theme.platform;
     MMenuEntry<InsertItem> item(InsertItem value) => MMenuEntry(
       value: value,
       icon: value.icon,
-      label: value == .gallery ? t.image : value.label(anchor),
+      label: value == .gallery
+          ? l10n.editor.toolbar.image
+          : value.label(anchor),
       trailingText: value == .diaryLink ? '[[' : null,
       shortcut: switch (value) {
         .gallery => MKeys.primary(
@@ -77,14 +79,14 @@ class DesktopEditorToolbar extends StatelessWidget {
       final picked = await MMenu.show<InsertItem>(
         anchor,
         entries: [
-          MMenuHeader(t.mediaAndFiles),
+          MMenuHeader(l10n.editor.toolbar.mediaAndFiles),
           item(.gallery),
           item(.video),
           item(.record),
           item(.audio),
           item(.attachment),
           const MMenuDivider(),
-          MMenuHeader(t.blocks),
+          MMenuHeader(l10n.editor.toolbar.blocks),
           item(.diaryLink),
           if (!controller.state.value.inTable) item(.table),
           item(.codeBlock),
@@ -315,7 +317,7 @@ class DesktopEditorToolbar extends StatelessWidget {
     final theme = context.theme;
     final colors = theme.colors;
     final typography = theme.typography;
-    final toolbar = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     final radius = BorderRadius.circular(MuiRadius.forHeight(_buttonSize));
 
     return ExcludeFocus(
@@ -477,7 +479,7 @@ class DesktopEditorToolbar extends StatelessWidget {
                       }
 
                       final blockLabel = state.block.headingLevel == null
-                          ? toolbar.paragraph
+                          ? l10n.editor.toolbar.paragraph
                           : 'H${state.block.headingLevel}';
 
                       double textWidth(String text) => TextPainter.computeWidth(
@@ -501,7 +503,7 @@ class DesktopEditorToolbar extends StatelessWidget {
                           2 * _padding +
                           _chevronGap +
                           _chevronSize;
-                      final insertLabel = textWidth(toolbar.insert);
+                      final insertLabel = textWidth(l10n.editor.toolbar.insert);
                       final available =
                           box.maxWidth - paragraph - divider - buttonSlot;
                       final room = available - buttonSlot - _gap;
@@ -517,7 +519,7 @@ class DesktopEditorToolbar extends StatelessWidget {
                           ? const <Widget>[]
                           : <Widget>[
                               button(
-                                tooltip: toolbar.find,
+                                tooltip: l10n.editor.toolbar.find,
                                 shortcut: primary(LogicalKeyboardKey.keyF),
                                 active: findOpen,
                                 onPressed: findOpen
@@ -563,7 +565,7 @@ class DesktopEditorToolbar extends StatelessWidget {
                         children: [
                           if (!compact) ...[
                             button(
-                              tooltip: toolbar.undo,
+                              tooltip: l10n.editor.toolbar.undo,
                               shortcut: primary(LogicalKeyboardKey.keyZ),
                               active: false,
                               onPressed: editing && state.canUndo
@@ -572,7 +574,7 @@ class DesktopEditorToolbar extends StatelessWidget {
                               child: const Icon(LucideIcons.undo2),
                             ),
                             button(
-                              tooltip: toolbar.redo,
+                              tooltip: l10n.editor.toolbar.redo,
                               shortcut: primary(
                                 LogicalKeyboardKey.keyZ,
                                 shift: true,
@@ -611,14 +613,15 @@ class DesktopEditorToolbar extends StatelessWidget {
                           _divider,
                           Builder(
                             builder: (anchor) => button(
-                              tooltip: toolbar.insert,
+                              tooltip: l10n.editor.toolbar.insert,
                               active: openMenu == .insert,
                               onPressed: editing ? () => _insert(anchor) : null,
                               child: Row(
                                 spacing: _padding,
                                 children: [
                                   const Icon(LucideIcons.plus, size: _plusSize),
-                                  if (showInsertLabel) Text(toolbar.insert),
+                                  if (showInsertLabel)
+                                    Text(l10n.editor.toolbar.insert),
                                 ],
                               ),
                             ),

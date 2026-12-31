@@ -54,7 +54,7 @@ class AccentPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final colors = theme.colors;
-    final l10n = context.l10n.app;
+    final l10n = context.l10n;
     final isDark = theme.isDark;
 
     final body = Column(
@@ -79,7 +79,9 @@ class AccentPreview extends StatelessWidget {
               variant: .tonal,
               size: .sm,
               icon: Icon(isDark ? LucideIcons.sun : LucideIcons.moon, size: 14),
-              label: isDark ? l10n.accentPreviewLight : l10n.accentPreviewDark,
+              label: isDark
+                  ? l10n.app.accentPreviewLight
+                  : l10n.app.accentPreviewDark,
               onPressed: onToggleBrightness,
             ),
           ],
@@ -95,16 +97,16 @@ class AccentPreview extends StatelessWidget {
                   MButton(
                     variant: .filled,
                     size: .sm,
-                    label: l10n.accentPreviewAction,
+                    label: l10n.app.accentPreviewAction,
                     onPressed: () {},
                   ),
                   MChip(
-                    label: l10n.accentPreviewTag,
+                    label: l10n.app.accentPreviewTag,
                     selected: true,
                     onTap: () {},
                   ),
                   MChip(
-                    label: l10n.accentPreviewTagMuted,
+                    label: l10n.app.accentPreviewTagMuted,
                     selected: false,
                     onTap: () {},
                   ),
@@ -129,7 +131,7 @@ class AccentPreview extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          l10n.accentPreviewProgress,
+                          l10n.app.accentPreviewProgress,
                           style: theme.typography.labelSmall.textMuted,
                         ),
                       ),

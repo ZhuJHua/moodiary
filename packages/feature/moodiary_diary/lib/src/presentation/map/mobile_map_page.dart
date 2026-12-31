@@ -296,7 +296,7 @@ class _MobileMapPageState extends ConsumerState<MobileMapPage>
       );
     }
 
-    final l10n = context.l10n.diary;
+    final l10n = context.l10n;
     final source = MapTileSource.of(_source.value);
     final tiandituKey = keyAsync.value ?? '';
     final hasMap = mapAvailable(source, tiandituKey);
@@ -312,7 +312,7 @@ class _MobileMapPageState extends ConsumerState<MobileMapPage>
 
     final cover = switch (source) {
       null => MapCover(
-        message: l10n.mapChooseSource,
+        message: l10n.diary.mapChooseSource,
         actions: [
           for (final s in MapTileSource.values)
             MButton(
@@ -323,12 +323,12 @@ class _MobileMapPageState extends ConsumerState<MobileMapPage>
         ],
       ),
       _ when !hasMap && keyAsync.hasValue => MapCover(
-        message: l10n.mapTiandituNoKey,
+        message: l10n.diary.mapTiandituNoKey,
         actions: [
           Builder(
             builder: (buttonContext) => MButton(
               variant: .tonal,
-              label: l10n.mapSource,
+              label: l10n.diary.mapSource,
               onPressed: () => showMapSourcePicker(buttonContext),
             ),
           ),
@@ -347,7 +347,7 @@ class _MobileMapPageState extends ConsumerState<MobileMapPage>
             Padding(
               padding: const .fromLTRB(20, 16, 20, 0),
               child: Text(
-                l10n.mapPlaces,
+                l10n.diary.mapPlaces,
                 style: context.theme.typography.titleSmall.emphasized.text,
               ),
             ),
@@ -491,7 +491,7 @@ class _CardControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n.diary;
+    final l10n = context.l10n;
     return Positioned(
       top: 10,
       right: 10,
@@ -513,7 +513,7 @@ class _CardControls extends StatelessWidget {
                         tone: .overlay,
                         elevated: true,
                         size: 36,
-                        tooltip: l10n.mapFitAll,
+                        tooltip: l10n.diary.mapFitAll,
                         icon: const Icon(LucideIcons.scan),
                         onPressed: onReset,
                       ),
@@ -524,7 +524,7 @@ class _CardControls extends StatelessWidget {
               tone: .overlay,
               elevated: true,
               size: 36,
-              tooltip: l10n.mapExpand,
+              tooltip: l10n.diary.mapExpand,
               icon: const Icon(LucideIcons.maximize2),
               onPressed: onExpand,
             ),
@@ -550,7 +550,7 @@ class _ExpandedControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n.diary;
+    final l10n = context.l10n;
     return Positioned(
       top: MediaQuery.paddingOf(context).top + 8,
       left: 16,
@@ -576,12 +576,12 @@ class _ExpandedControls extends StatelessWidget {
                   items: [
                     MCircleButtonItem(
                       icon: const Icon(LucideIcons.scan),
-                      tooltip: l10n.mapFitAll,
+                      tooltip: l10n.diary.mapFitAll,
                       onPressed: onFitAll,
                     ),
                     MCircleButtonItem(
                       icon: const Icon(LucideIcons.layers),
-                      tooltip: l10n.mapSource,
+                      tooltip: l10n.diary.mapSource,
                       onPressed: () => showMapSourcePicker(buttonContext),
                     ),
                   ],

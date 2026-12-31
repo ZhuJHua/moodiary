@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:moodiary_desktop/app/i18n/localizations.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:mui/mui.dart';
@@ -13,7 +12,6 @@ typedef DesktopTrayState = ({
   bool syncReady,
   bool syncRunning,
   Translations l10n,
-  DesktopTranslations desktopL10n,
 });
 
 class DesktopTrayController {
@@ -82,7 +80,6 @@ class DesktopTrayController {
   void _updateMenu(DesktopTrayState state) {
     final interactive = state.interactive;
     final l10n = state.l10n;
-    final desktopL10n = state.desktopL10n;
     final menu = na.Menu.create()!;
     void addItem(String label, VoidCallback onTap, {bool enabled = true}) {
       final item = na.MenuItem.createWithLabelAndType(label, .normal)!
@@ -93,7 +90,7 @@ class DesktopTrayController {
       menu.addItem(item);
     }
 
-    addItem(desktopL10n.trayShowWindow, _showWindow);
+    addItem(l10n.desktop.trayShowWindow, _showWindow);
     addItem(l10n.app.homePageAddDiaryButton, () {
       _showWindow();
       _newDiary();
@@ -108,16 +105,16 @@ class DesktopTrayController {
         );
       }
       if (state.appLockEnabled) {
-        addItem(desktopL10n.lockNow, _lockApp, enabled: interactive);
+        addItem(l10n.desktop.lockNow, _lockApp, enabled: interactive);
       }
       menu.addSeparator();
     }
-    addItem(desktopL10n.settingsMenu, () {
+    addItem(l10n.desktop.settingsMenu, () {
       _showWindow();
       _openSettings();
     }, enabled: interactive);
     menu.addSeparator();
-    addItem(desktopL10n.trayQuit, _requestExit);
+    addItem(l10n.desktop.trayQuit, _requestExit);
 
     // An open menu must close before its native handle goes away.
     _tray!

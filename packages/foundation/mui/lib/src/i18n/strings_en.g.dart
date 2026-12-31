@@ -10,7 +10,7 @@ import 'package:slang/generated.dart';
 import 'strings.g.dart';
 
 // Path: <root>
-class MuiLocalizationsDataEn extends MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData> {
+class MuiLocalizationsDataEn with BaseTranslations<MuiLocale, MuiLocalizationsData> implements MuiLocalizationsData {
 	/// You can call this constructor and build your own translation instance of this locale.
 	/// Constructing via the enum [MuiLocale.build] is preferred.
 	MuiLocalizationsDataEn({Map<String, Node>? overrides, PluralResolver? cardinalResolver, PluralResolver? ordinalResolver, TranslationMetadata<MuiLocale, MuiLocalizationsData>? meta})
@@ -20,8 +20,7 @@ class MuiLocalizationsDataEn extends MuiLocalizationsData with BaseTranslations<
 		    overrides: overrides ?? {},
 		    cardinalResolver: cardinalResolver,
 		    ordinalResolver: ordinalResolver,
-		  ),
-		  super(cardinalResolver: cardinalResolver, ordinalResolver: ordinalResolver);
+		  );
 
 	/// Metadata for the translations of <en>.
 	final TranslationMetadata<MuiLocale, MuiLocalizationsData> _meta;

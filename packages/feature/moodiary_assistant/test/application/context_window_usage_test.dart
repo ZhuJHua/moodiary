@@ -246,7 +246,7 @@ void main() {
         chats: chats,
         selection: AssistantModelSelection(backends, presetRepo),
         memories: memories,
-        translations: AppLocale.zh.translations,
+        l10n: AppLocale.zh.translations,
       );
       addTearDown(controller.dispose);
       return controller;

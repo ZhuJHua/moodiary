@@ -357,12 +357,10 @@ void main() {
       }
     }
 
-    final t = l10n.editor.toolbar;
-
     await mount(null);
     expect(thumb(), '100%');
-    expect(find.text(t.originalSize), findsOneWidget);
-    await tester.tap(find.text(t.original));
+    expect(find.text(l10n.editor.toolbar.originalSize), findsOneWidget);
+    await tester.tap(find.text(l10n.editor.toolbar.original));
     await tester.tap(find.text('50%'));
     expect(picks, [50]);
 
@@ -399,7 +397,7 @@ void main() {
     await tester.pump();
     expect(picks, [50, 61, 75, 62]);
 
-    await tester.tap(find.text(t.original));
+    await tester.tap(find.text(l10n.editor.toolbar.original));
     expect(picks, [50, 61, 75, 62, null]);
 
     await mount(100);

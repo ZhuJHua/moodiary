@@ -122,10 +122,7 @@ Future<T?> showPopoverRoute<T>(
       defaultDuration: enterDuration,
       defaultReverseDuration: exitDuration,
       onBarrierTap: onBarrierTap,
-      barrierLabel: MuiLocalizations.of(
-        context,
-        allowFallback: true,
-      ).modalBarrierDismissLabel,
+      barrierLabel: context.muiL10n.modalBarrierDismissLabel,
       pageBuilder: (context, animation, _) => _PopoverHost(
         anchorRect: _subScreenAnchor(context, anchorRect),
         side: side,

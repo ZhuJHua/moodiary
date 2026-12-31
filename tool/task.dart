@@ -290,10 +290,8 @@ Future<void> _genRust() async {
 }
 
 const _slangPkgDirs = [
-  'packages/foundation/mui',
   'packages/core/moodiary_i18n',
-  'mobile',
-  'desktop',
+  'packages/foundation/mui',
 ];
 
 const _pigeonPkgDirs = [

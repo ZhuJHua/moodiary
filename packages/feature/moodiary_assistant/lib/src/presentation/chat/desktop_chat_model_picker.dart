@@ -128,7 +128,7 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
 
   Widget _row(ProviderModels group, ModelOption option, bool missing) {
     final theme = context.theme;
-    final a = context.l10n.assistant;
+    final l10n = context.l10n;
     final selected =
         group.provider.id == picker.providerId && option.id == picker.modelId;
     final enabled = group.hasKey && !option.deprecated && !missing;
@@ -143,17 +143,17 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
     final tags = [
       ?option.size,
       if (preset?.toolCall ?? custom?.toolCall ?? group.provider.toolCall)
-        a.tool,
+        l10n.assistant.tool,
       if (preset?.reasoning ?? custom?.reasoning ?? group.provider.reasoning)
-        a.modelProviderBadgeReasoning,
+        l10n.assistant.modelProviderBadgeReasoning,
       if (preset?.acceptsImage ??
           custom?.attachment ??
           group.provider.attachment)
-        a.modelProviderBadgeVision,
+        l10n.assistant.modelProviderBadgeVision,
       ?formatOptionalContextTokens(contextLimit),
       if (preset != null) ?formatPrice(preset.inputCost, preset.outputCost),
-      if (missing) a.modelNotInCatalog,
-      if (option.deprecated) a.modelDeprecated,
+      if (missing) l10n.assistant.modelNotInCatalog,
+      if (option.deprecated) l10n.assistant.modelDeprecated,
     ];
     return Opacity(
       key: selected ? _currentKey : null,
@@ -221,7 +221,7 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final a = context.l10n.assistant;
+    final l10n = context.l10n;
     final type = context.theme.typography;
     final groups = picker.visibleGroups(widget.providerId, widget.modelId);
     return Padding(
@@ -246,7 +246,7 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
             child: MField(
               controller: _search,
               autofocus: true,
-              hintText: a.modelProviderSearchModelHint,
+              hintText: l10n.assistant.modelProviderSearchModelHint,
               leading: const Icon(LucideIcons.search, size: 14),
               onChanged: picker.search,
               onSubmitted: (_) {
@@ -286,7 +286,7 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
                     Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(
-                        a.modelProviderNoModelMatch,
+                        l10n.assistant.modelProviderNoModelMatch,
                         style: type.bodySmall.textMuted,
                       ),
                     ),
@@ -310,11 +310,11 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
               Expanded(
                 child: Text(
                   widget.pinned
-                      ? a.localOnly
+                      ? l10n.assistant.localOnly
                       : widget.localOnly
-                      ? a.localModels
+                      ? l10n.assistant.localModels
                       : picker.catalogUpdatedAt > 0
-                      ? a.modelCatalogUpdatedAt(
+                      ? l10n.assistant.modelCatalogUpdatedAt(
                           time: formatEditorDateTime(
                             context,
                             DateTime.fromMillisecondsSinceEpoch(
@@ -322,7 +322,7 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
                             ),
                           ),
                         )
-                      : a.llmPickerDataSource,
+                      : l10n.assistant.llmPickerDataSource,
                   style: type.labelSmall.textMuted,
                   maxLines: widget.pinned ? 3 : 1,
                   overflow: .ellipsis,
@@ -330,7 +330,7 @@ class _DesktopPickerState extends State<DesktopChatModelPicker> {
               ),
               MButton(
                 label:
-                    '${widget.localOnly ? a.localModels : a.modelProviderManage} →',
+                    '${widget.localOnly ? l10n.assistant.localModels : l10n.assistant.modelProviderManage} →',
                 variant: .link,
                 size: .sm,
                 onPressed: widget.onManageProviders,

@@ -116,14 +116,14 @@ class _DesktopModelTile extends StatelessWidget {
   final bool selected;
   @override
   Widget build(BuildContext context) {
-    final a = context.l10n.assistant;
+    final l10n = context.l10n;
     final type = context.theme.typography;
     final preset = option.preset;
     final details = [
       if (preset != null) ...[
-        if (preset.toolCall) a.tool,
-        if (preset.reasoning) a.modelProviderBadgeReasoning,
-        if (preset.acceptsImage) a.modelProviderBadgeVision,
+        if (preset.toolCall) l10n.assistant.tool,
+        if (preset.reasoning) l10n.assistant.modelProviderBadgeReasoning,
+        if (preset.acceptsImage) l10n.assistant.modelProviderBadgeVision,
         ?formatOptionalContextTokens(preset.contextLimit),
         ?formatPrice(preset.inputCost, preset.outputCost),
       ],
@@ -153,7 +153,10 @@ class _DesktopModelTile extends StatelessWidget {
         ),
         subtitle: details.isEmpty ? null : details,
         trailing: option.deprecated
-            ? Text(a.modelDeprecated, style: type.bodySmall.textMuted)
+            ? Text(
+                l10n.assistant.modelDeprecated,
+                style: type.bodySmall.textMuted,
+              )
             : selected
             ? const Icon(LucideIcons.check, size: 16)
             : null,

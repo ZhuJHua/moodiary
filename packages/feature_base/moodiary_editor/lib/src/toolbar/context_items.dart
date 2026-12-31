@@ -29,7 +29,7 @@ ToolbarContext buildToolbarContext(
   required VoidCallback onRenameMedia,
 }) {
   final s = state;
-  final t = context.l10n.editor.toolbar;
+  final l10n = context.l10n;
   Widget button(
     IconData icon,
     String tooltip,
@@ -44,20 +44,32 @@ ToolbarContext buildToolbarContext(
   );
   Widget width() => button(
     LucideIcons.moveHorizontal,
-    t.width,
+    l10n.editor.toolbar.width,
     () => onTogglePopover(.width),
     pressed: popover == .width,
   );
   final moveAndDelete = [
-    button(LucideIcons.arrowUp, t.moveUp, () => exec(.moveBlockUp)),
-    button(LucideIcons.arrowDown, t.moveDown, () => exec(.moveBlockDown)),
-    button(LucideIcons.trash2, t.delete, () => exec(.deleteBlock)),
+    button(
+      LucideIcons.arrowUp,
+      l10n.editor.toolbar.moveUp,
+      () => exec(.moveBlockUp),
+    ),
+    button(
+      LucideIcons.arrowDown,
+      l10n.editor.toolbar.moveDown,
+      () => exec(.moveBlockDown),
+    ),
+    button(
+      LucideIcons.trash2,
+      l10n.editor.toolbar.delete,
+      () => exec(.deleteBlock),
+    ),
   ];
   Widget nameChip(IconData icon, String placeholder) => ToolbarNameChip(
     icon: icon,
     name: s.node?.attrs['name'] as String?,
     placeholder: placeholder,
-    tooltip: t.rename,
+    tooltip: l10n.editor.toolbar.rename,
     onTap: onRenameMedia,
   );
   const none = (kind: ToolbarContextKind.none, items: <Widget>[]);
@@ -66,22 +78,37 @@ ToolbarContext buildToolbarContext(
   }
   final block = switch (s.nodeType) {
     .image => [
-      nameChip(LucideIcons.image, t.image),
-      button(LucideIcons.maximize2, t.view, () => exec(.previewImage)),
+      nameChip(LucideIcons.image, l10n.editor.toolbar.image),
+      button(
+        LucideIcons.maximize2,
+        l10n.editor.toolbar.view,
+        () => exec(.previewImage),
+      ),
       width(),
       ...moveAndDelete,
     ],
-    .video => [nameChip(LucideIcons.video, t.video), width(), ...moveAndDelete],
-    .audio => [nameChip(LucideIcons.music, t.audio), ...moveAndDelete],
+    .video => [
+      nameChip(LucideIcons.video, l10n.editor.toolbar.video),
+      width(),
+      ...moveAndDelete,
+    ],
+    .audio => [
+      nameChip(LucideIcons.music, l10n.editor.toolbar.audio),
+      ...moveAndDelete,
+    ],
     .attachment => [
-      nameChip(LucideIcons.paperclip, t.attachment),
-      button(LucideIcons.externalLink, t.open, () => exec(.openAttachment)),
+      nameChip(LucideIcons.paperclip, l10n.editor.toolbar.attachment),
+      button(
+        LucideIcons.externalLink,
+        l10n.editor.toolbar.open,
+        () => exec(.openAttachment),
+      ),
       ...moveAndDelete,
     ],
     .horizontalRule => [
       ToolbarLabelButton(
         icon: LucideIcons.chevronDown,
-        label: t.style,
+        label: l10n.editor.toolbar.style,
         pressed: popover == .divider,
         onTap: () => onTogglePopover(.divider),
       ),
@@ -97,27 +124,27 @@ ToolbarContext buildToolbarContext(
       items: [
         button(
           LucideIcons.betweenHorizontalEnd,
-          t.tableAddRow,
+          l10n.editor.toolbar.tableAddRow,
           () => exec(.tableAddRowAfter),
         ),
         button(
           LucideIcons.listX,
-          t.tableDeleteRow,
+          l10n.editor.toolbar.tableDeleteRow,
           () => exec(.tableDeleteRow),
         ),
         button(
           LucideIcons.betweenVerticalEnd,
-          t.tableAddColumn,
+          l10n.editor.toolbar.tableAddColumn,
           () => exec(.tableAddColumnAfter),
         ),
         button(
           LucideIcons.squareMinus,
-          t.tableDeleteColumn,
+          l10n.editor.toolbar.tableDeleteColumn,
           () => exec(.tableDeleteColumn),
         ),
         button(
           LucideIcons.tableProperties,
-          t.tableMenu,
+          l10n.editor.toolbar.tableMenu,
           () => onTogglePopover(.table),
           pressed: popover == .table,
         ),
@@ -130,12 +157,12 @@ ToolbarContext buildToolbarContext(
       items: [
         button(
           LucideIcons.listIndentDecrease,
-          t.outdent,
+          l10n.editor.toolbar.outdent,
           s.canOutdent ? () => exec(.outdent) : null,
         ),
         button(
           LucideIcons.listIndentIncrease,
-          t.indent,
+          l10n.editor.toolbar.indent,
           s.canIndent ? () => exec(.indent) : null,
         ),
       ],
@@ -145,8 +172,16 @@ ToolbarContext buildToolbarContext(
     return (
       kind: .code,
       items: [
-        button(LucideIcons.copy, t.copyCode, () => exec(.copyCode)),
-        button(LucideIcons.arrowDownToLine, t.exitCode, () => exec(.exitCode)),
+        button(
+          LucideIcons.copy,
+          l10n.editor.toolbar.copyCode,
+          () => exec(.copyCode),
+        ),
+        button(
+          LucideIcons.arrowDownToLine,
+          l10n.editor.toolbar.exitCode,
+          () => exec(.exitCode),
+        ),
       ],
     );
   }

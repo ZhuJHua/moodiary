@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show Intl;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 
 void main() {
@@ -49,27 +50,25 @@ void main() {
     );
   });
 
-  test('AppLocaleController switches synchronously and resolves locales', () {
-    expect(AppLocaleController.supportedLocales, const [
-      Locale('zh'),
-      Locale('en'),
-    ]);
-    expect(AppLocale.zh.flutterLocale, const Locale('zh'));
-    expect(AppLocale.en.flutterLocale, const Locale('en'));
-
+  test('switching the locale moves the top-level strings and intl', () {
     AppLocaleController.setLocale(AppLocale.en);
-    expect(AppLocaleController.currentLocale, AppLocale.en);
     expect(l10n.common.done, 'Done');
+    expect(Intl.defaultLocale, 'en');
+  });
 
-    expect(AppLocaleController.forLocale(const Locale('zh')).common.done, '完成');
-    expect(
-      AppLocaleController.forLocale(const Locale('en')).common.done,
-      'Done',
+  test('system languages resolve in preference order, else English', () {
+    AppLocale resolve(List<Locale> preferred) =>
+        GlobalAppLocalizations.resolve(preferred);
+    const hant = Locale.fromSubtags(
+      languageCode: 'zh',
+      scriptCode: 'Hant',
+      countryCode: 'TW',
     );
-    expect(
-      AppLocaleController.forLocale(const Locale('fr')).common.done,
-      'Done',
-    );
+    expect(resolve(const [hant]), AppLocale.zh);
+    expect(resolve(const [Locale('en', 'GB'), hant]), AppLocale.en);
+    expect(resolve(const [Locale('fr', 'FR'), hant]), AppLocale.zh);
+    expect(resolve(const [Locale('fr', 'FR')]), AppLocale.en);
+    expect(resolve(const []), AppLocale.en);
   });
 
   test('Chinese plurals do not trigger slang fallback print', () {

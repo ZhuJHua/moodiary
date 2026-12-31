@@ -31,7 +31,7 @@ class MobileEditorToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
-    final t = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     final grouped = contextItems.isNotEmpty && !contextKind.replacesTools;
     final row = EdgeFadeScroll(
       key: ValueKey(contextKind),
@@ -70,7 +70,9 @@ class MobileEditorToolbar extends StatelessWidget {
               icon: keyboardShown
                   ? LucideIcons.chevronDown
                   : LucideIcons.keyboard,
-              tooltip: keyboardShown ? t.hideKeyboard : t.showKeyboard,
+              tooltip: keyboardShown
+                  ? l10n.editor.toolbar.hideKeyboard
+                  : l10n.editor.toolbar.showKeyboard,
               onTap: onKeyboardToggle,
             ),
           ],

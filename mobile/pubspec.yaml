@@ -19,7 +19,6 @@ dependencies:
   freezed_annotation: 3.1.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   gap: 3.1.0 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   image_picker: 1.2.4
-  intl: 0.20.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   license_hook: 0.0.1
   moodiary_assistant: 0.0.1
   moodiary_components: 0.0.1
@@ -50,7 +49,6 @@ dependencies:
   provider: 6.1.5+1
   riverpod_annotation: 4.0.8 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   screen_brightness: 2.1.11
-  slang: 4.19.2 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   url_launcher: 6.3.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   vector_graphics: 1.3.1
   volume_controller: 3.7.1
@@ -63,6 +61,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   freezed: 4.0.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
+  intl: 0.20.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   moodiary_lint: 0.0.1
   riverpod_generator: 4.0.10 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
 

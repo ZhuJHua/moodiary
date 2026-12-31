@@ -40,7 +40,8 @@ Future<void> runAppStartup(Ref ref) async {
       VersionMigrator.migrateThemeAccent(kv);
     }
     await AppLockPin.load();
-    _initLocaleSafely();
+    // Strings and dates are read before the first frame, e.g. by reminders.
+    ref.read(appLocaleProvider);
 
     // Phase 3: database and storage hooks, legacy gate, theme, app and data.
     await Future.wait<void>([
@@ -81,18 +82,6 @@ Future<void> _runStorageReadyHooks(
 ) async {
   for (final contribution in contributions) {
     if (contribution.onStorageReady case final start?) await start(ref);
-  }
-}
-
-void _initLocaleSafely() {
-  try {
-    applyStoredLanguage();
-  } catch (error, stack) {
-    logger.e(
-      'locale init failed, staying on base',
-      error: error,
-      stackTrace: stack,
-    );
   }
 }
 

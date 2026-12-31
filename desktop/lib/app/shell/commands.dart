@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:moodiary_components/moodiary_components.dart';
-import 'package:moodiary_desktop/app/i18n/localizations.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
@@ -237,10 +236,10 @@ class DesktopCommandsState extends State<DesktopCommands> {
       if (!widget.settingsOpen && widget.dismissDrawer != null)
         const SingleActivator(LogicalKeyboardKey.escape): widget.dismissDrawer!,
     };
-    final general = _ShortcutGroup(context.desktopL10n.generalWindow);
-    final navigation = _ShortcutGroup(context.desktopL10n.navigationLayout);
-    final diary = _ShortcutGroup(context.desktopL10n.diaryList);
-    final editing = _ShortcutGroup(context.desktopL10n.editingFormat);
+    final general = _ShortcutGroup(context.l10n.desktop.generalWindow);
+    final navigation = _ShortcutGroup(context.l10n.desktop.navigationLayout);
+    final diary = _ShortcutGroup(context.l10n.desktop.diaryList);
+    final editing = _ShortcutGroup(context.l10n.desktop.editingFormat);
     final groups = [general, navigation, diary, editing];
 
     PlatformMenuItem item(
@@ -264,7 +263,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
 
       if (shortcut != null) {
         group?.add(
-          toggleHelp ? context.desktopL10n.openShortcuts : label,
+          toggleHelp ? context.l10n.desktop.openShortcuts : label,
           shortcut,
         );
         if (available && action != null && early) _bindings[shortcut] = invoke;
@@ -322,7 +321,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
         widget.editor == null ? null : () => widget.editor?.call(command);
     const keyboard = SelectionChangedCause.keyboard;
     final search = item(
-      context.desktopL10n.searchDiaries,
+      context.l10n.desktop.searchDiaries,
       widget.search,
       shortcut: key(LogicalKeyboardKey.keyK),
       group: general,
@@ -342,7 +341,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
       early: false,
     );
     final settings = item(
-      context.desktopL10n.settingsMenu,
+      context.l10n.desktop.settingsMenu,
       () => widget.settings(null),
       shortcut: key(LogicalKeyboardKey.comma),
       group: general,
@@ -350,7 +349,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
     );
     _lockShortcut = key(LogicalKeyboardKey.keyL, shift: true);
     final lock = item(
-      context.desktopL10n.lockNow,
+      context.l10n.desktop.lockNow,
       widget.lock,
       shortcut: _lockShortcut,
       throughModal: true,
@@ -366,13 +365,13 @@ class DesktopCommandsState extends State<DesktopCommands> {
       inSettings: true,
     );
     final close = item(
-      context.desktopL10n.closeWindow,
+      context.l10n.desktop.closeWindow,
       widget.close,
       shortcut: key(LogicalKeyboardKey.keyW),
       group: general,
     );
     final help = item(
-      context.desktopL10n.shortcuts,
+      context.l10n.desktop.shortcuts,
       () => _toggleHelp(groups),
       toggleHelp: true,
       shortcut: key(LogicalKeyboardKey.slash),
@@ -396,7 +395,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
       ],
     );
     final file = PlatformMenu(
-      label: context.desktopL10n.fileMenu,
+      label: context.l10n.desktop.fileMenu,
       menus: [
         create,
         sync,
@@ -434,7 +433,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
       ],
     );
     final editMenu = PlatformMenu(
-      label: context.desktopL10n.editMenu,
+      label: context.l10n.desktop.editMenu,
       menus: [
         edit(
           context.l10n.common.undo,
@@ -450,7 +449,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
         PlatformMenuItemGroup(
           members: [
             edit(
-              context.desktopL10n.cut,
+              context.l10n.desktop.cut,
               LogicalKeyboardKey.keyX,
               const CopySelectionTextIntent.cut(keyboard),
             ),
@@ -460,12 +459,12 @@ class DesktopCommandsState extends State<DesktopCommands> {
               CopySelectionTextIntent.copy,
             ),
             edit(
-              context.desktopL10n.paste,
+              context.l10n.desktop.paste,
               LogicalKeyboardKey.keyV,
               const PasteTextIntent(keyboard),
             ),
             edit(
-              context.desktopL10n.pastePlain,
+              context.l10n.desktop.pastePlain,
               LogicalKeyboardKey.keyV,
               const PasteTextIntent(keyboard),
               shift: true,
@@ -480,13 +479,13 @@ class DesktopCommandsState extends State<DesktopCommands> {
           ],
         ),
         item(
-          context.desktopL10n.findPage,
+          context.l10n.desktop.findPage,
           widget.find ?? editor(.find) ?? widget.search,
           shortcut: key(LogicalKeyboardKey.keyF),
           group: editing,
         ),
         item(
-          context.desktopL10n.findReplace,
+          context.l10n.desktop.findReplace,
           editor(.replace),
           shortcut: key(LogicalKeyboardKey.keyF, alt: true),
           group: isWindows ? null : editing,
@@ -496,9 +495,9 @@ class DesktopCommandsState extends State<DesktopCommands> {
     );
     if (isWindows) {
       final ctrlH = key(LogicalKeyboardKey.keyH);
-      item(context.desktopL10n.findReplace, editor(.replace), shortcut: ctrlH);
+      item(context.l10n.desktop.findReplace, editor(.replace), shortcut: ctrlH);
       editing.add(
-        context.desktopL10n.findReplace,
+        context.l10n.desktop.findReplace,
         ctrlH,
         key(LogicalKeyboardKey.keyF, alt: true),
       );
@@ -509,22 +508,22 @@ class DesktopCommandsState extends State<DesktopCommands> {
       );
     }
     final view = PlatformMenu(
-      label: context.desktopL10n.viewMenu,
+      label: context.l10n.desktop.viewMenu,
       menus: [
         item(
-          context.desktopL10n.sidebar,
+          context.l10n.desktop.sidebar,
           widget.toggleSidebar,
           shortcut: key(LogicalKeyboardKey.keyB, shift: true),
           group: navigation,
         ),
         item(
-          context.desktopL10n.toggleList,
+          context.l10n.desktop.toggleList,
           widget.toggleList,
           shortcut: key(LogicalKeyboardKey.backslash),
           group: navigation,
         ),
         item(
-          context.desktopL10n.toggleMetadata,
+          context.l10n.desktop.toggleMetadata,
           widget.toggleMetadata,
           shortcut: key(LogicalKeyboardKey.keyI, shift: true),
           group: navigation,
@@ -555,7 +554,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
         ),
         if (isWindows)
           item(
-            context.desktopL10n.toggleFullScreen,
+            context.l10n.desktop.toggleFullScreen,
             widget.toggleFullScreen,
             shortcut: const SingleActivator(LogicalKeyboardKey.f11),
             group: general,
@@ -587,36 +586,36 @@ class DesktopCommandsState extends State<DesktopCommands> {
       _bindings[today] = widget.calendarToday!;
     }
     diary.add(
-      context.desktopL10n.previousNext,
+      context.l10n.desktop.previousNext,
       const SingleActivator(LogicalKeyboardKey.arrowUp),
       const SingleActivator(LogicalKeyboardKey.arrowDown),
     );
     const linkTrigger = '[[';
-    final link = item(context.desktopL10n.insertLink, editor(.link));
+    final link = item(context.l10n.desktop.insertLink, editor(.link));
     final entries = PlatformMenu(
       label: context.l10n.diary.diaries,
       menus: [
         item(
-          context.desktopL10n.insertImage,
+          context.l10n.desktop.insertImage,
           editor(.image),
           shortcut: key(LogicalKeyboardKey.keyP, shift: true),
           group: editing,
         ),
-        item(context.desktopL10n.recordAudio, editor(.record)),
+        item(context.l10n.desktop.recordAudio, editor(.record)),
         link,
         PlatformMenuItemGroup(
           members: [
-            item(context.desktopL10n.moodWeather, editor(.metadata)),
+            item(context.l10n.desktop.moodWeather, editor(.metadata)),
             item(
-              context.desktopL10n.addTag,
+              context.l10n.desktop.addTag,
               editor(.tags),
               shortcut: key(LogicalKeyboardKey.keyT, shift: true),
               group: diary,
             ),
           ],
         ),
-        item(context.desktopL10n.copyDiaryText, editor(.copy)),
-        item(context.desktopL10n.exportCurrent, editor(.export)),
+        item(context.l10n.desktop.copyDiaryText, editor(.copy)),
+        item(context.l10n.desktop.exportCurrent, editor(.export)),
         // The native menu must leave text deletion shortcuts to the editor.
         item(context.l10n.diary.recycleDiary, widget.recycle),
       ],
@@ -625,25 +624,25 @@ class DesktopCommandsState extends State<DesktopCommands> {
       context.l10n.diary.recycleDiary,
       MKeys.delete(platform: platform),
     );
-    diary.add(context.desktopL10n.undoRecycle, key(LogicalKeyboardKey.keyZ));
-    editing.rows.add((context.desktopL10n.recordAudio, null, const []));
+    diary.add(context.l10n.desktop.undoRecycle, key(LogicalKeyboardKey.keyZ));
+    editing.rows.add((context.l10n.desktop.recordAudio, null, const []));
     editing.rows.add((link.label, linkTrigger, const []));
-    final toolbar = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     for (final (label, k, shift, alt) in [
-      (toolbar.bold, LogicalKeyboardKey.keyB, false, false),
-      (toolbar.italic, LogicalKeyboardKey.keyI, false, false),
-      (toolbar.underline, LogicalKeyboardKey.keyU, false, false),
-      (toolbar.highlight, LogicalKeyboardKey.keyH, true, false),
-      (toolbar.inlineCode, LogicalKeyboardKey.keyE, false, false),
-      (toolbar.codeBlock, LogicalKeyboardKey.keyC, false, true),
-      (toolbar.orderedList, LogicalKeyboardKey.digit7, true, false),
-      (toolbar.bulletList, LogicalKeyboardKey.digit8, true, false),
-      (toolbar.task, LogicalKeyboardKey.digit9, true, false),
+      (l10n.editor.toolbar.bold, LogicalKeyboardKey.keyB, false, false),
+      (l10n.editor.toolbar.italic, LogicalKeyboardKey.keyI, false, false),
+      (l10n.editor.toolbar.underline, LogicalKeyboardKey.keyU, false, false),
+      (l10n.editor.toolbar.highlight, LogicalKeyboardKey.keyH, true, false),
+      (l10n.editor.toolbar.inlineCode, LogicalKeyboardKey.keyE, false, false),
+      (l10n.editor.toolbar.codeBlock, LogicalKeyboardKey.keyC, false, true),
+      (l10n.editor.toolbar.orderedList, LogicalKeyboardKey.digit7, true, false),
+      (l10n.editor.toolbar.bulletList, LogicalKeyboardKey.digit8, true, false),
+      (l10n.editor.toolbar.task, LogicalKeyboardKey.digit9, true, false),
     ]) {
       editing.add(label, key(k, shift: shift, alt: alt));
     }
     final window = PlatformMenu(
-      label: context.desktopL10n.window,
+      label: context.l10n.desktop.window,
       menus: const [
         PlatformProvidedMenuItem(type: .minimizeWindow),
         PlatformProvidedMenuItem(type: .zoomWindow),
@@ -653,18 +652,18 @@ class DesktopCommandsState extends State<DesktopCommands> {
     );
     const repo = 'https://github.com/ZhuJHua/moodiary';
     final support = PlatformMenu(
-      label: context.desktopL10n.help,
+      label: context.l10n.desktop.help,
       menus: [
         help,
         item(
-          context.desktopL10n.documentation,
+          context.l10n.desktop.documentation,
           () => _launch(Uri.parse('https://docs.moodiary.net/')),
           shortcut: const SingleActivator(LogicalKeyboardKey.f1),
         ),
         item(
           isWindows
-              ? context.desktopL10n.showDataExplorer
-              : context.desktopL10n.showDataFinder,
+              ? context.l10n.desktop.showDataExplorer
+              : context.l10n.desktop.showDataFinder,
           () => _launch(
             Uri.directory(PlatformService.get().applicationSupportPath),
           ),
@@ -673,9 +672,9 @@ class DesktopCommandsState extends State<DesktopCommands> {
           context.l10n.sync.logEntry,
           () => widget.settings(SyncLogRoute.path),
         ),
-        item(context.desktopL10n.repository, () => _launch(Uri.parse(repo))),
+        item(context.l10n.desktop.repository, () => _launch(Uri.parse(repo))),
         item(
-          context.desktopL10n.feedback,
+          context.l10n.desktop.feedback,
           () => _launch(Uri.parse('$repo/issues/new')),
         ),
       ],
@@ -685,7 +684,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
       view,
       support,
       PlatformMenuItemGroup(members: [settings, if (widget.lock != null) lock]),
-      item(context.desktopL10n.trayQuit, widget.quit),
+      item(context.l10n.desktop.trayQuit, widget.quit),
     ];
     final menus = [app, file, editMenu, view, entries, window, support];
     if (_hasPlatformMenu) {

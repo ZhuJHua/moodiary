@@ -5,7 +5,6 @@ import 'package:moodiary_lock/moodiary_lock.dart';
 import 'package:moodiary_mobile/app/build_badge.dart';
 import 'package:moodiary_mobile/app/di/app_startup.dart';
 import 'package:moodiary_mobile/app/di/overrides.dart';
-import 'package:moodiary_mobile/app/picker/i18n/localizations.dart';
 import 'package:moodiary_mobile/app/router/router.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
@@ -83,11 +82,8 @@ class Moodiary extends ConsumerWidget {
       },
       theme: settings.resolveTheme(context),
       locale: appLocale.flutterLocale,
-      localizationsDelegates: const [
-        GlobalAppLocalizations.delegate,
-        GlobalPickerLocalizations.delegate,
-      ],
-      supportedLocales: AppLocaleController.supportedLocales,
+      localizationsDelegates: const [GlobalAppLocalizations.delegate],
+      supportedLocales: GlobalAppLocalizations.supportedLocales,
     );
   }
 }

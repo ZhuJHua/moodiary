@@ -21,20 +21,20 @@ enum InsertItem {
   const InsertItem(this.icon, {this.media = false});
 
   String label(BuildContext context) {
-    final t = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     return switch (this) {
-      gallery => t.gallery,
-      camera => t.camera,
-      video => t.video,
-      record => t.record,
-      audio => t.audio,
-      attachment => t.attachment,
-      table => t.table,
-      divider => t.divider,
-      quote => t.quote,
-      codeBlock => t.codeBlock,
-      task => t.task,
-      diaryLink => t.diaryLink,
+      gallery => l10n.editor.toolbar.gallery,
+      camera => l10n.editor.toolbar.camera,
+      video => l10n.editor.toolbar.video,
+      record => l10n.editor.toolbar.record,
+      audio => l10n.editor.toolbar.audio,
+      attachment => l10n.editor.toolbar.attachment,
+      table => l10n.editor.toolbar.table,
+      divider => l10n.editor.toolbar.divider,
+      quote => l10n.editor.toolbar.quote,
+      codeBlock => l10n.editor.toolbar.codeBlock,
+      task => l10n.editor.toolbar.task,
+      diaryLink => l10n.editor.toolbar.diaryLink,
     };
   }
 }

@@ -1,4 +1,4 @@
-import 'package:moodiary_mobile/app/picker/i18n/localizations.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
 class CaptureTile extends StatelessWidget {
@@ -10,7 +10,7 @@ class CaptureTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final pickerL10n = context.pickerL10n;
+    final l10n = context.l10n;
     return MInkWell(
       onTap: onTap,
       child: ColoredBox(
@@ -25,7 +25,7 @@ class CaptureTile extends StatelessWidget {
               color: theme.colors.textMuted,
             ),
             Text(
-              video ? pickerL10n.record : pickerL10n.capture,
+              video ? l10n.picker.record : l10n.picker.capture,
               style: theme.typography.labelSmall.textMuted,
             ),
           ],

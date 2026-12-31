@@ -66,15 +66,15 @@ class _DesktopProviderListState
     );
 
     final theme = context.theme;
-    final a = context.l10n.assistant;
+    final l10n = context.l10n;
     final active = defaultProviderOf(configured, activeId);
     final dividerIndent = MListTile.leadingTextInsetOf(context);
     return DesktopSettingsPage(
-      title: a.modelProviderTitle,
+      title: l10n.assistant.modelProviderTitle,
       parents: [context.l10n.app.servicesAssistant],
       action: MButton(
         variant: .tonal,
-        label: a.modelProviderAdd,
+        label: l10n.assistant.modelProviderAdd,
         icon: const Icon(LucideIcons.plus, size: 16),
         onPressed: () => const AssistantProviderPickerRoute().push(context),
       ),
@@ -84,7 +84,7 @@ class _DesktopProviderListState
             child: MListGroup(
               children: [
                 MListTile.select<LlmProvider>(
-                  title: a.defaultProvider,
+                  title: l10n.assistant.defaultProvider,
                   value: active,
                   options: [
                     for (final p in configured)
@@ -96,7 +96,7 @@ class _DesktopProviderListState
                   ],
                   onChanged: actions.setDefault,
                 ),
-                MListHeader(title: a.providers),
+                MListHeader(title: l10n.assistant.providers),
               ],
             ),
           ),
@@ -106,8 +106,9 @@ class _DesktopProviderListState
             children: [
               MListTile(
                 leading: const Icon(LucideIcons.laptop, size: 18),
-                title: a.localModels,
-                subtitle: installed?.defaultModel ?? a.localNoChatModel,
+                title: l10n.assistant.localModels,
+                subtitle:
+                    installed?.defaultModel ?? l10n.assistant.localNoChatModel,
                 trailing: const Icon(LucideIcons.chevronRight),
                 onTap: () => const LocalModelsRoute().push(context),
               ),
@@ -120,7 +121,7 @@ class _DesktopProviderListState
             hasScrollBody: false,
             child: MEmptyState(
               icon: LucideIcons.cloudOff,
-              title: a.modelProviderEmptyTitle,
+              title: l10n.assistant.modelProviderEmptyTitle,
             ),
           )
         else if (providers.isNotEmpty) ...[
@@ -159,7 +160,7 @@ class _DesktopProviderListState
                   contextMenu: [
                     MMenuEntry(
                       value: 'edit',
-                      label: a.diaryEdit,
+                      label: l10n.assistant.diaryEdit,
                       icon: LucideIcons.squarePen,
                       onSelected: edit,
                     ),
@@ -188,7 +189,7 @@ class _DesktopProviderListState
                   secondaryTrailing: withKey.contains(p.id)
                       ? null
                       : Text(
-                          a.modelProviderNoKey,
+                          l10n.assistant.modelProviderNoKey,
                           style: theme.typography.bodySmall.dangerText,
                         ),
                   trailing: Row(

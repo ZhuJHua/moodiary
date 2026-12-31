@@ -55,15 +55,15 @@ class _DesktopFormatExportPageState
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n;
+    final l10n = context.l10n;
     final count = controller.scopeCount;
     final previewScope = controller.previewScope;
     final blocked = controller.needsFont
         ? context.l10n.export.pickFontFirst
         : null;
     return DesktopSettingsPage(
-      title: exportTitle(t, widget.format),
-      parents: [t.export.pageTitle],
+      title: exportTitle(l10n, widget.format),
+      parents: [l10n.export.pageTitle],
       slivers: [
         SliverIgnorePointer(
           ignoring: controller.running,
@@ -90,7 +90,7 @@ class _DesktopFormatExportPageState
       ],
       footer: DesktopSettingsFooter(
         summary: controller.progress != null
-            ? sections.progressBar(context, controller.progress!, t)
+            ? sections.progressBar(context, controller.progress!, l10n)
             : blocked == null
             ? null
             : Text(
@@ -101,14 +101,14 @@ class _DesktopFormatExportPageState
           if (controller.running)
             MButton(
               variant: .neutral,
-              label: t.common.cancel,
+              label: l10n.common.cancel,
               onPressed: controller.cancelRun,
             )
           else ...[
             if (controller.isImage)
               MButton(
                 variant: .neutral,
-                label: t.export.previewSample,
+                label: l10n.export.previewSample,
                 onPressed: previewScope == null
                     ? null
                     : () => Navigator.of(context).push(
@@ -122,10 +122,10 @@ class _DesktopFormatExportPageState
               ),
             MButton(
               label: count == null
-                  ? t.export.counting
+                  ? l10n.export.counting
                   : count == 0
-                  ? t.export.scopeEmpty
-                  : t.export.runButton(count: count),
+                  ? l10n.export.scopeEmpty
+                  : l10n.export.runButton(count: count),
               onPressed: count == null || count == 0 || blocked != null
                   ? null
                   : _run,

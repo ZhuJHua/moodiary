@@ -84,20 +84,20 @@ class _MoodiaryEditorState extends ConsumerState<MoodiaryEditor>
   void _offerRestore(ft.TiptapPasteConversion conversion) {
     _closeRestore();
     if (!mounted) return;
-    final labels = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     final box = context.findRenderObject() as RenderBox;
     final bottom = box.localToGlobal(box.size.bottomLeft(Offset.zero)).dy;
     _restoreState = host.editor.state;
     _dismissRestore = MSnackbar.show(
       context,
       message: switch (conversion) {
-        .markdown => labels.pasteFormatted,
-        .richText => labels.pasteKeptFormat,
+        .markdown => l10n.editor.toolbar.pasteFormatted,
+        .richText => l10n.editor.toolbar.pasteKeptFormat,
       },
       action: MSnackbarAction(
         label: switch (conversion) {
-          .markdown => labels.restoreOriginal,
-          .richText => labels.pasteUsePlain,
+          .markdown => l10n.editor.toolbar.restoreOriginal,
+          .richText => l10n.editor.toolbar.pasteUsePlain,
         },
         onPressed: host.editor.restorePastedText,
       ),

@@ -107,13 +107,14 @@ class _McpTile extends ConsumerWidget {
     McpServerState state, {
     required bool enabled,
   }) {
-    final l10n = context.l10n.mcp;
-    if (!enabled) return l10n.statusStopped;
+    final l10n = context.l10n;
+    if (!enabled) return l10n.mcp.statusStopped;
     return switch (state.status) {
-      .running => state.endpoints.firstOrNull?.toString() ?? l10n.statusRunning,
-      .starting => l10n.statusStarting,
-      .failed => l10n.statusFailedTitle,
-      .stopped => l10n.statusStopped,
+      .running =>
+        state.endpoints.firstOrNull?.toString() ?? l10n.mcp.statusRunning,
+      .starting => l10n.mcp.statusStarting,
+      .failed => l10n.mcp.statusFailedTitle,
+      .stopped => l10n.mcp.statusStopped,
     };
   }
 }
@@ -253,11 +254,7 @@ class _MoreSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final langCode = ref.watch(kvValueProvider(MoodiaryKVs.language));
-    final lang = Language.values.firstWhere(
-      (e) => e.languageCode == langCode,
-      orElse: () => Language.system,
-    );
+    final code = ref.watch(kvValueProvider(MoodiaryKVs.language));
     return MSliverSettingGroup(
       title: context.l10n.app.sectionMore,
       children: [
@@ -270,7 +267,7 @@ class _MoreSection extends ConsumerWidget {
         MListTile.select<Language>(
           title: context.l10n.app.language,
           leading: _lead(context, LucideIcons.languages),
-          value: lang,
+          value: Language.fromCode(code),
           options: [
             for (final language in Language.values)
               MSelectOption(value: language, label: language.label(context)),

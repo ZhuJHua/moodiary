@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_desktop/app/i18n/localizations.dart';
 import 'package:moodiary_desktop/app/shell/commands.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
 import 'package:moodiary_files/moodiary_files.dart';
@@ -237,8 +236,8 @@ void main() {
         final decision = barrier.request();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        expect(find.text(desktopL10n.exportRunning), findsOneWidget);
-        await tester.tap(find.text(desktopL10n.continueExport));
+        expect(find.text(l10n.desktop.exportRunning), findsOneWidget);
+        await tester.tap(find.text(l10n.desktop.continueExport));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         expect(await decision, ExitDecision.cancel);
@@ -247,7 +246,7 @@ void main() {
         final quit = barrier.request().then((decision) => result = decision);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        await tester.tap(find.text(desktopL10n.cancelQuit));
+        await tester.tap(find.text(l10n.desktop.cancelQuit));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         expect(result, isNull);
@@ -403,7 +402,7 @@ void main() {
                   .menus;
               final app = menus.first as PlatformMenu;
               app.menus
-                  .firstWhere((i) => i.label == desktopL10n.lockNow)
+                  .firstWhere((i) => i.label == l10n.desktop.lockNow)
                   .onSelected!();
               await tester.pumpAndSettle();
               expect(find.text('locked'), findsOneWidget);
