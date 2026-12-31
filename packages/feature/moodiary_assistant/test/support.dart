@@ -202,19 +202,15 @@ Future<void> mountAssistantApp(
         if (device != null) localAssistantProvider.overrideWithValue(device),
         ...extraOverrides,
       ],
-      child: TranslationProvider(
-        child: MuiTestApp(
-          navigatorKey: withToast ? navKey : null,
-          builder: withToast
-              ? (_, child) => MToastHost(navigatorKey: navKey, child: child!)
-              : null,
-          density: mobile
-              ? const MuiDensity.touch()
-              : const MuiDensity.pointer(),
-          platform: platform,
-          brightness: brightness,
-          home: home,
-        ),
+      child: MuiTestApp(
+        navigatorKey: withToast ? navKey : null,
+        builder: withToast
+            ? (_, child) => MToastHost(navigatorKey: navKey, child: child!)
+            : null,
+        density: mobile ? const MuiDensity.touch() : const MuiDensity.pointer(),
+        platform: platform,
+        brightness: brightness,
+        home: home,
       ),
     ),
   );

@@ -55,15 +55,13 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             retry: (_, _) => null,
-            child: TranslationProvider(
-              child: MuiTestApp.router(routerConfig: router),
-            ),
+            child: MuiTestApp.router(routerConfig: router),
           ),
         );
         await tester.pumpAndSettle();
         MoodiaryKVs.dbEngineMigrated.set(true);
         MoodiaryKVs.legacyAbandonJournal.remove();
-        await tester.tap(find.text(l10n.editor.migrationRetry));
+        await tester.tap(find.text(l10n.migration.retry));
         await tester.pump();
         expect(resumes, 1);
         if (pauseLock) {

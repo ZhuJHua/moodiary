@@ -237,8 +237,6 @@ Future<GoRouter> _openDiary(
 }
 
 void main() {
-  setUpAll(setupPluralResolvers);
-
   setUp(() {
     KVStore.installForTesting(MemoryKVStorage());
     SecureKVStore.installForTesting(MemorySecureKVStorage());

@@ -121,9 +121,9 @@ class McpKeepAlive implements BackgroundKeepAliveEvents {
       _keepAliveRunning = shouldRun;
       await BackgroundKeepAliveApi().setKeepAlive(
         shouldRun,
-        l10n.app.mcpKeepAliveNotificationText,
-        l10n.app.mcpKeepAliveStop,
-        l10n.app.mcpKeepAliveChannelName,
+        l10n.mcp.keepAliveNotificationText,
+        l10n.mcp.keepAliveStop,
+        l10n.mcp.keepAliveChannelName,
       );
     } catch (e, s) {
       _keepAliveRunning = null;

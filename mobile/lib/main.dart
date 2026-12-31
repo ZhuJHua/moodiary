@@ -41,9 +41,7 @@ class AppStartupWidget extends StatelessWidget {
     errorBuilder: (error, stack) => BuildBadge(
       child: BootFailurePage(error: error, stackTrace: stack),
     ),
-    child: MGlassApp(
-      child: BuildBadge(child: TranslationProvider(child: const Moodiary())),
-    ),
+    child: const MGlassApp(child: BuildBadge(child: Moodiary())),
   );
 }
 
@@ -58,32 +56,38 @@ class Moodiary extends ConsumerWidget {
       kvValueProvider(MoodiaryKVs.hapticsEnabled),
     );
     final router = ref.watch(appRouterProvider);
-    return MuiApp.router(
-      onGenerateTitle: (context) => context.l10n.common.appName,
-      routerConfig: router,
-      hapticsEnabled: hapticsEnabled,
-      builder: (context, child) {
-        return MGlassPrivacyOverlay(
-          isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
-          child: MoodPaletteScope(
-            palette: MoodPalette.fromName(palette),
-            child: ReminderNavigation(
-              router: router,
-              child: AppLockObserver(
-                router: router,
-                child: RouteToastHost(
-                  homeBottomInset: MGlassNavBar.barExtent,
+    return SystemLocaleObserver(
+      child: ValueListenableBuilder<AppLocale>(
+        valueListenable: AppLocaleController.listenable,
+        builder: (context, appLocale, _) => MuiApp.router(
+          onGenerateTitle: (context) => context.l10n.common.appName,
+          routerConfig: router,
+          hapticsEnabled: hapticsEnabled,
+          builder: (context, child) {
+            return MGlassPrivacyOverlay(
+              isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
+              child: MoodPaletteScope(
+                palette: MoodPalette.fromName(palette),
+                child: ReminderNavigation(
                   router: router,
-                  child: child!,
+                  child: AppLockObserver(
+                    router: router,
+                    child: RouteToastHost(
+                      homeBottomInset: MGlassNavBar.barExtent,
+                      router: router,
+                      child: child!,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        );
-      },
-      theme: settings.resolveTheme(context),
-      locale: TranslationProvider.of(context).flutterLocale,
-      supportedLocales: AppLocaleUtils.supportedLocales,
+            );
+          },
+          theme: settings.resolveTheme(context),
+          locale: appLocale.flutterLocale,
+          localizationsDelegates: const [GlobalAppLocalizations.delegate],
+          supportedLocales: AppLocaleUtils.supportedLocales,
+        ),
+      ),
     );
   }
 }

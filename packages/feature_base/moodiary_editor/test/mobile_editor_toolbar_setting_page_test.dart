@@ -22,13 +22,11 @@ void main() {
   ) async {
     for (final supported in [true, false]) {
       await tester.pumpWidget(
-        TranslationProvider(
-          child: MuiTestApp(
-            home: MobileInsertPanel(
-              inTable: false,
-              canTakePhoto: supported,
-              onInsert: (_) {},
-            ),
+        MuiTestApp(
+          home: MobileInsertPanel(
+            inTable: false,
+            canTakePhoto: supported,
+            onInsert: (_) {},
           ),
         ),
       );
@@ -53,9 +51,7 @@ void main() {
               NativeFilePicker(onImagesSkipped: (_) {}),
             ),
           ],
-          child: TranslationProvider(
-            child: const MuiTestApp(home: MobileEditorToolbarSettingPage()),
-          ),
+          child: const MuiTestApp(home: MobileEditorToolbarSettingPage()),
         ),
       );
       await tester.pumpAndSettle();

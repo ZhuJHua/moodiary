@@ -136,8 +136,7 @@ bool _triggersFullTest(String path) =>
     path == '.fvmrc' ||
     path == '.github/workflows/quality.yml' ||
     path.startsWith('third_party/') ||
-    path.startsWith('tool/') ||
-    path.startsWith('i18n/');
+    path.startsWith('tool/');
 
 Future<List<String>?> _affectedPackages(
   String ref,
@@ -174,6 +173,10 @@ Future<List<String>?> _affectedPackages(
 
   final direct = <String>{};
   for (final f in changed) {
+    if (f.startsWith('i18n/')) {
+      direct.add('moodiary_i18n');
+      continue;
+    }
     for (final e in dirs.entries) {
       // Covered by cargo; Dart tests never load the native library.
       if (f.startsWith('${e.value}/rust/')) continue;

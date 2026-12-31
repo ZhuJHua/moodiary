@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/testing.dart';
 
 void main() {
@@ -30,20 +29,18 @@ void main() {
     var readOnly = true;
     late StateSetter setReadOnly;
     await tester.pumpWidget(
-      TranslationProvider(
-        child: MuiTestApp(
-          home: MScaffold(
-            body: StatefulBuilder(
-              builder: (context, setState) {
-                setReadOnly = setState;
-                return MoodiaryEditor(
-                  initialContent: content,
-                  readOnly: readOnly,
-                  mediaResolver: (_, {poster = false}) => null,
-                  onImageTap: (_, _, _) => opened++,
-                );
-              },
-            ),
+      MuiTestApp(
+        home: MScaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              setReadOnly = setState;
+              return MoodiaryEditor(
+                initialContent: content,
+                readOnly: readOnly,
+                mediaResolver: (_, {poster = false}) => null,
+                onImageTap: (_, _, _) => opened++,
+              );
+            },
           ),
         ),
       ),

@@ -150,7 +150,9 @@ class MarkdownWriter {
       if (description != null) {
         if (o.media == .placeholder) {
           final (label, name) = description;
-          final text = name == null || name.isEmpty ? label : '$label：$name';
+          final text = name == null || name.isEmpty
+              ? label
+              : l10n.export.mediaTitled(label: label, name: name);
           _writeIndented(buf, _escape(text), indent);
           buf.writeln();
         }
@@ -207,9 +209,10 @@ class MarkdownWriter {
         final target = o.mediaMode == .relative
             ? '${o.assetsDir}/$kind/$filename'
             : filename;
+        final titled = _escape(name ?? filename);
         _writeIndented(
           buf,
-          '[$label：${_escape(name ?? filename)}]($target)',
+          '[${l10n.export.mediaTitled(label: label, name: titled)}]($target)',
           indent,
         );
         buf.writeln();

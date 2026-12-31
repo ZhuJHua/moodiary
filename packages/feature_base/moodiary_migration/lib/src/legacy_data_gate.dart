@@ -63,7 +63,9 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
     try {
       await controller.deliver(widget.deliver);
     } catch (_) {
-      if (mounted) toast.error(message: context.l10n.editor.legacyShareFailed);
+      if (mounted) {
+        toast.error(message: context.l10n.migration.legacyShareFailed);
+      }
     }
   }
 
@@ -72,13 +74,15 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
     await controller.abandon(
       () => MAlert.confirm(
         context,
-        title: context.l10n.editor.legacyAbandonConfirm,
+        title: context.l10n.migration.legacyAbandonConfirm,
         message: saved
-            ? context.l10n.editor.legacyAbandonSaved
-            : context.l10n.editor.legacyAbandonWarning,
-        confirmLabel: context.l10n.editor.legacyAbandonConfirm,
+            ? context.l10n.migration.legacyAbandonSaved
+            : context.l10n.migration.legacyAbandonWarning,
+        confirmLabel: context.l10n.migration.legacyAbandonConfirm,
         isDestructive: true,
-        acknowledgeLabel: saved ? null : context.l10n.editor.legacyUnderstand,
+        acknowledgeLabel: saved
+            ? null
+            : context.l10n.migration.legacyUnderstand,
       ),
       widget.resumeStartup,
     );
@@ -100,7 +104,7 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
       );
     }
     if (mounted) {
-      toast.error(message: context.l10n.editor.legacyOpenFailed);
+      toast.error(message: context.l10n.migration.legacyOpenFailed);
     }
   }
 
@@ -120,12 +124,12 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
     final abandon = MButton(
       variant: .outlined,
       foregroundColor: error,
-      label: l10n.editor.legacyAbandon,
+      label: l10n.migration.legacyAbandon,
       onPressed: controller.busy ? null : _abandon,
     );
     final exit = MButton(
       variant: .plain,
-      label: l10n.editor.migrationExit,
+      label: l10n.migration.exit,
       onPressed: controller.busy ? null : widget.quit,
     );
     final children = switch (controller.phase) {
@@ -133,21 +137,21 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
         MigrationHeader(
           icon: LucideIcons.circleAlert,
           color: context.theme.colors.danger.text,
-          title: l10n.editor.legacyTitle,
+          title: l10n.migration.legacyTitle,
           subtitle: version == null
-              ? l10n.editor.legacyIntroUnknown
-              : l10n.editor.legacyIntro(version: version),
+              ? l10n.migration.legacyIntroUnknown
+              : l10n.migration.legacyIntro(version: version),
         ),
         if (controller.summary case final summary?)
           MigrationCard(
             children: [
               MigrationSummaryRow(
-                label: l10n.editor.legacyDatabaseSize,
+                label: l10n.migration.legacyDatabaseSize,
                 value: _bytes(summary.databaseBytes),
               ),
               MigrationSummaryRow(
-                label: l10n.editor.legacyMedia,
-                value: l10n.editor.legacyMediaSummary(
+                label: l10n.migration.legacyMedia,
+                value: l10n.migration.legacyMediaSummary(
                   count: summary.mediaCount,
                   size: _bytes(summary.mediaBytes),
                 ),
@@ -157,7 +161,7 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
         else
           const MProgressBar(),
         MButton(
-          label: l10n.editor.legacyExport,
+          label: l10n.migration.legacyExport,
           onPressed: controller.busy ? null : controller.export,
         ),
         abandon,
@@ -167,8 +171,8 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
         MigrationHeader(
           icon: LucideIcons.database,
           color: context.theme.colors.accentText,
-          title: l10n.editor.legacyExporting,
-          subtitle: l10n.editor.legacyProgress(
+          title: l10n.migration.legacyExporting,
+          subtitle: l10n.migration.legacyProgress(
             done: controller.completed,
             total: controller.total,
           ),
@@ -178,7 +182,7 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
               ? null
               : controller.completed / controller.total,
         ),
-        MigrationFootnote(text: l10n.editor.legacyKeepOpen),
+        MigrationFootnote(text: l10n.migration.legacyKeepOpen),
         MButton(
           variant: .plain,
           label: l10n.common.cancel,
@@ -189,8 +193,8 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
         MigrationHeader(
           icon: LucideIcons.fileText,
           color: context.theme.colors.accentText,
-          title: l10n.editor.legacyGenerated,
-          subtitle: l10n.editor.legacyGeneratedNote,
+          title: l10n.migration.legacyGenerated,
+          subtitle: l10n.migration.legacyGeneratedNote,
         ),
         MigrationCard(
           children: [
@@ -204,17 +208,17 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
         // After sharing, "I've saved it" becomes the primary action.
         if (controller.shared) ...[
           MButton(
-            label: l10n.editor.legacyShareConfirmed,
+            label: l10n.migration.legacyShareConfirmed,
             onPressed: controller.busy ? null : controller.markSaved,
           ),
           MButton(
             variant: .outlined,
-            label: l10n.editor.legacyShare,
+            label: l10n.migration.legacyShare,
             onPressed: controller.busy ? null : _share,
           ),
         ] else
           MButton(
-            label: l10n.editor.legacyShare,
+            label: l10n.migration.legacyShare,
             onPressed: controller.busy ? null : _share,
           ),
         abandon,
@@ -223,27 +227,27 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
         MigrationHeader(
           icon: LucideIcons.circleCheck,
           color: context.theme.colors.accentText,
-          title: l10n.editor.legacySaved,
-          subtitle: l10n.editor.legacySharedVerified(name: archiveName),
+          title: l10n.migration.legacySaved,
+          subtitle: l10n.migration.legacySharedVerified(name: archiveName),
         ),
         MigrationCard(
           children: [
             for (final step in [
-              l10n.editor.legacyRecoverOne,
-              l10n.editor.legacyRecoverTwo,
-              l10n.editor.legacyRecoverThree,
-              l10n.editor.legacyRecoverFour,
+              l10n.migration.legacyRecoverOne,
+              l10n.migration.legacyRecoverTwo,
+              l10n.migration.legacyRecoverThree,
+              l10n.migration.legacyRecoverFour,
             ])
               MigrationStepRow(icon: LucideIcons.fileText, title: step),
           ],
         ),
         MButton(
           variant: .outlined,
-          label: l10n.editor.legacyOpenReleases,
+          label: l10n.migration.legacyOpenReleases,
           onPressed: _openReleases,
         ),
         MButton(
-          label: l10n.editor.legacyFinishExit,
+          label: l10n.migration.legacyFinishExit,
           onPressed: controller.busy ? null : widget.quit,
         ),
         abandon,
@@ -252,16 +256,16 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
         MigrationHeader(
           icon: LucideIcons.circleAlert,
           color: context.theme.colors.danger.text,
-          title: l10n.editor.legacyExportFailed,
+          title: l10n.migration.legacyExportFailed,
           subtitle: switch (controller.error) {
-            LegacyExportInsufficientSpace() => l10n.editor.legacySpaceError,
+            LegacyExportInsufficientSpace() => l10n.migration.legacySpaceError,
             LegacyExportFileTooLarge(:final path) =>
-              l10n.editor.legacyLargeFile(name: p.basename(path)),
-            _ => l10n.editor.legacyExportError,
+              l10n.migration.legacyLargeFile(name: p.basename(path)),
+            _ => l10n.migration.legacyExportError,
           },
         ),
         MButton(
-          label: l10n.editor.migrationRetry,
+          label: l10n.migration.retry,
           onPressed: controller.busy ? null : controller.export,
         ),
         abandon,
@@ -271,11 +275,11 @@ class _LegacyDataGateState extends ConsumerState<LegacyDataGate> {
         MigrationHeader(
           icon: LucideIcons.circleAlert,
           color: context.theme.colors.danger.text,
-          title: l10n.editor.legacyProbeFailed,
-          subtitle: l10n.editor.legacyProbeNote,
+          title: l10n.migration.legacyProbeFailed,
+          subtitle: l10n.migration.legacyProbeNote,
         ),
         MButton(
-          label: l10n.editor.migrationRetry,
+          label: l10n.migration.retry,
           onPressed: controller.busy
               ? null
               : () => controller.retryGuard(widget.resumeStartup),

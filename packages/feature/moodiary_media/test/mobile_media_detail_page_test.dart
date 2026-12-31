@@ -83,11 +83,9 @@ Future<void> _show(
         audioDurationProvider('stored.m4a')
             .overrideWith((_) async => const Duration(seconds: 222)),
       ],
-      child: TranslationProvider(
-        child: MuiTestApp.router(
-          routerConfig: router,
-          textScaler: TextScaler.linear(scale),
-        ),
+      child: MuiTestApp.router(
+        routerConfig: router,
+        textScaler: TextScaler.linear(scale),
       ),
     ),
   );
@@ -104,8 +102,6 @@ Future<void> _show(
 }
 
 void main() {
-  setUpAll(setupPluralResolvers);
-
   testWidgets('a failed media refresh keeps the list mounted and can retry', (
     tester,
   ) async {
@@ -183,11 +179,7 @@ void main() {
     );
     addTearDown(router.dispose);
     await tester.pumpWidget(
-      ProviderScope(
-        child: TranslationProvider(
-          child: MuiTestApp.router(routerConfig: router),
-        ),
-      ),
+      ProviderScope(child: MuiTestApp.router(routerConfig: router)),
     );
     await tester.pumpAndSettle();
     expect(find.text('unavailable.pdf'), findsOneWidget);
@@ -200,13 +192,11 @@ void main() {
   ) async {
     final seeks = <double>[];
     await tester.pumpWidget(
-      TranslationProvider(
-        child: MuiTestApp(
-          home: Center(
-            child: SizedBox(
-              width: 200,
-              child: MAudioScrubBar(fraction: 0, onSeek: seeks.add),
-            ),
+      MuiTestApp(
+        home: Center(
+          child: SizedBox(
+            width: 200,
+            child: MAudioScrubBar(fraction: 0, onSeek: seeks.add),
           ),
         ),
       ),

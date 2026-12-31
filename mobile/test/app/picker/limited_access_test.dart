@@ -46,10 +46,11 @@ class _PhotoLibrary extends PhotoManagerPlugin {
 void main() {
   late _PhotoLibrary library;
 
-  setUp(() async {
+  setUp(() {
     library = _PhotoLibrary();
     PhotoManager.withPlugin(library);
-    await LocaleSettings.setLocale(AppLocale.en);
+    AppLocaleController.setLocale(AppLocale.en);
+    addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
   });
 
   tearDown(() {
@@ -67,9 +68,7 @@ void main() {
         selectedAssets: [if (previous) asset],
       );
       addTearDown(provider.dispose);
-      await tester.pumpWidget(
-        TranslationProvider(child: const MuiTestApp(home: Text('home'))),
-      );
+      await tester.pumpWidget(const MuiTestApp(home: Text('home')));
       final home = tester.element(find.text('home'));
       final delegate = MoodiaryPickerDelegate(
         provider: provider,
@@ -115,23 +114,21 @@ void main() {
         platform: .android,
       );
       await tester.pumpWidget(
-        TranslationProvider(
-          child: MuiTestApp(
-            locale: const Locale('en'),
-            theme: skin,
-            home: MScaffold(
-              body: Builder(
-                builder: (context) => MButton(
-                  variant: .plain,
-                  onPressed: () async {
-                    if (type == RequestType.video) {
-                      await MAssetPicker.pickVideo(context);
-                    } else {
-                      await MAssetPicker.pickImages(context);
-                    }
-                  },
-                  label: 'Open',
-                ),
+        MuiTestApp(
+          locale: const Locale('en'),
+          theme: skin,
+          home: MScaffold(
+            body: Builder(
+              builder: (context) => MButton(
+                variant: .plain,
+                onPressed: () async {
+                  if (type == RequestType.video) {
+                    await MAssetPicker.pickVideo(context);
+                  } else {
+                    await MAssetPicker.pickImages(context);
+                  }
+                },
+                label: 'Open',
               ),
             ),
           ),

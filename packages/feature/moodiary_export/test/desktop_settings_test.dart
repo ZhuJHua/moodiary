@@ -88,7 +88,6 @@ void main() {
   );
   final archive = _ZipApi();
   setUpAll(() {
-    setupPluralResolvers();
     if (!native) {
       press.FastPressLib.initMock(api: _PressApi());
       zip.FastZipLib.initMock(api: archive);
@@ -133,9 +132,7 @@ void main() {
           ),
           heifDecoderProvider.overrideWithValue(_Decoder()),
         ],
-        child: TranslationProvider(
-          child: MuiTestApp(density: const MuiDensity.pointer(), home: child),
-        ),
+        child: MuiTestApp(density: const MuiDensity.pointer(), home: child),
       ),
     );
     if (settle) await tester.pumpAndSettle();

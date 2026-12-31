@@ -406,21 +406,18 @@ class _CalendarState extends State<_Calendar> {
             start!,
             includeYear: start!.year != today.year,
           );
-          subtitleText = valid ? strings.selectedSingleDay : null;
         } else {
           final showYear =
               start!.year != today.year || end!.year != start!.year;
           titleText =
               '${_compactDate(start!, includeYear: showYear)} – ${_compactDate(end!, includeYear: showYear)}';
-          final count =
-              DateTime.utc(end!.year, end!.month, end!.day)
-                  .difference(
-                    DateTime.utc(start!.year, start!.month, start!.day),
-                  )
-                  .inDays +
-              1;
-          subtitleText = valid ? strings.selectedDays(count: count) : null;
         }
+        final days =
+            DateTime.utc(end!.year, end!.month, end!.day)
+                .difference(DateTime.utc(start!.year, start!.month, start!.day))
+                .inDays +
+            1;
+        subtitleText = valid ? strings.selectedDays(count: days) : null;
       } else if (start != null) {
         titleText = _compactDate(
           start!,

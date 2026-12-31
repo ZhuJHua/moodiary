@@ -36,6 +36,20 @@ void main() {
         ),
         Language.english,
       );
+      expect(
+        resolveSystemLanguage(
+          platformLanguageCode: 'C.UTF-8',
+          systemLocaleTag: 'zh_CN',
+        ),
+        Language.chinese,
+      );
+      expect(
+        resolveSystemLanguage(
+          platformLanguageCode: 'fr',
+          systemLocaleTag: 'zh-Hans-CN',
+        ),
+        Language.english,
+      );
     });
   });
 }

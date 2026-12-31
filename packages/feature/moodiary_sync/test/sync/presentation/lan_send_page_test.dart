@@ -11,7 +11,7 @@ import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
 Widget _app(Widget home) {
-  return TranslationProvider(child: MuiTestApp(home: home));
+  return MuiTestApp(home: home);
 }
 
 void main() {

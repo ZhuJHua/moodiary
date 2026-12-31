@@ -24,9 +24,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
-        child: TranslationProvider(
-          child: const MuiTestApp(home: MobileServicesPage()),
-        ),
+        child: const MuiTestApp(home: MobileServicesPage()),
       ),
     );
     await tester.pumpAndSettle();

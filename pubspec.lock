@@ -2003,7 +2003,7 @@ packages:
     source: sdk
     version: "0.0.0"
   slang:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: slang
       sha256: "6091c2b4cd9f663080ede24fde6bcb9ee43f9fad1f9eaa66e2801eee47684e24"
@@ -2492,7 +2492,7 @@ packages:
     source: hosted
     version: "7.0.1"
   yaml:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: yaml
       sha256: f67cdd8e07d3c6329146aaef1ba043542b3134c12489f553ca9a7435d1068aea

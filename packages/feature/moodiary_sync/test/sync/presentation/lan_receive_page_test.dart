@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_http/moodiary_http.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_sync/src/data/lan/lan_protocol.dart';
 import 'package:moodiary_sync/src/data/lan/lan_receiver.dart';
 import 'package:moodiary_sync/src/data/sync.dart';
@@ -73,23 +72,21 @@ void main() {
                   ),
                 ),
               ],
-              child: TranslationProvider(
-                child: MuiTestApp(
-                  density: desktop
-                      ? const MuiDensity.pointer()
-                      : const MuiDensity.touch(),
-                  home: TransferScope(
-                    register: (kind, {cancel, progress}) {
-                      expectSync(kind, TransferKind.receive);
-                      registrations++;
-                      return () {
-                        finishes++;
-                      };
-                    },
-                    child: desktop
-                        ? const DesktopLanReceivePage()
-                        : const MobileLanReceivePage(),
-                  ),
+              child: MuiTestApp(
+                density: desktop
+                    ? const MuiDensity.pointer()
+                    : const MuiDensity.touch(),
+                home: TransferScope(
+                  register: (kind, {cancel, progress}) {
+                    expectSync(kind, TransferKind.receive);
+                    registrations++;
+                    return () {
+                      finishes++;
+                    };
+                  },
+                  child: desktop
+                      ? const DesktopLanReceivePage()
+                      : const MobileLanReceivePage(),
                 ),
               ),
             ),

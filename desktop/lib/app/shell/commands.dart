@@ -395,7 +395,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
       ],
     );
     final file = PlatformMenu(
-      label: context.l10n.media.typeFile,
+      label: context.l10n.desktop.fileMenu,
       menus: [
         create,
         sync,
@@ -433,7 +433,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
       ],
     );
     final editMenu = PlatformMenu(
-      label: context.l10n.diary.edit,
+      label: context.l10n.desktop.editMenu,
       menus: [
         edit(
           context.l10n.common.undo,

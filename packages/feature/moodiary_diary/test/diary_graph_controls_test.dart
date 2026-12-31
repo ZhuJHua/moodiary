@@ -25,8 +25,10 @@ class _Diaries extends Fake implements DiaryRepository {
 }
 
 void main() {
-  setUpAll(() => LocaleSettings.setLocale(AppLocale.en));
-  tearDownAll(() => LocaleSettings.setLocale(AppLocale.zh));
+  setUp(() {
+    AppLocaleController.setLocale(AppLocale.en);
+    addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
+  });
   testWidgets(
     'filtering follows the selected diary through reindexing and cancels the old layout',
     (tester) async {

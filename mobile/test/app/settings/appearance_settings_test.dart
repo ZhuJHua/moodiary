@@ -36,12 +36,11 @@ class _Store extends IKVStorage {
 
 void main() {
   late AppLocale previousLocale;
-  setUpAll(() async {
-    previousLocale = LocaleSettings.currentLocale;
-    setupPluralResolvers();
-    await LocaleSettings.setLocale(AppLocale.en);
+  setUpAll(() {
+    previousLocale = AppLocaleController.currentLocale;
+    AppLocaleController.setLocale(AppLocale.en);
   });
-  tearDownAll(() => LocaleSettings.setLocale(previousLocale));
+  tearDownAll(() => AppLocaleController.setLocale(previousLocale));
   late _Store store;
 
   setUp(() {
@@ -90,15 +89,18 @@ void main() {
             ),
           ),
         ],
-        child: TranslationProvider(
-          child: Consumer(
+        child: ValueListenableBuilder<AppLocale>(
+          valueListenable: AppLocaleController.listenable,
+          builder: (context, appLocale, _) => Consumer(
             builder: (context, ref, _) {
               final theme = ref.watch(appSettingsControllerProvider);
               return MuiApp.router(
                 theme: theme.themeMode == .dark
                     ? theme.darkTheme
                     : theme.lightTheme,
-                locale: TranslationProvider.of(context).flutterLocale,
+                locale: appLocale.flutterLocale,
+                localizationsDelegates: const [GlobalAppLocalizations.delegate],
+                supportedLocales: AppLocaleUtils.supportedLocales,
                 routerConfig: router,
               );
             },
@@ -193,7 +195,7 @@ void main() {
     expect(store.writes, [
       (MoodiaryKVs.language.name, Language.chinese.languageCode),
     ]);
-    expect(LocaleSettings.currentLocale.languageCode, 'zh');
+    expect(AppLocaleController.currentLocale.languageCode, 'zh');
     expect(Intl.defaultLocale, 'zh');
 
     await openSelect(tester, l10n.app.language);
@@ -203,10 +205,20 @@ void main() {
       MoodiaryKVs.language.name,
       Language.system.languageCode,
     ));
-    final expected = Intl.systemLocale.split('_').first == 'zh' ? 'zh' : 'en';
-    expect(LocaleSettings.currentLocale.languageCode, expected);
+    final systemPrimary =
+        [
+              tester.binding.platformDispatcher.locale.languageCode,
+              Intl.systemLocale,
+            ]
+            .map((s) => s.split(RegExp('[._-]')).first.toLowerCase())
+            .firstWhere(
+              (s) => s.isNotEmpty && s != 'und' && s != 'c' && s != 'posix',
+              orElse: () => 'en',
+            );
+    final expected = systemPrimary == 'zh' ? 'zh' : 'en';
+    expect(AppLocaleController.currentLocale.languageCode, expected);
 
-    await LocaleSettings.setLocale(AppLocale.en);
+    AppLocaleController.setLocale(AppLocale.en);
     await tester.pumpAndSettle();
   });
 }

@@ -1,0 +1,45 @@
+title: Storage
+used: Used
+reclaimable: Can free
+media: '@:common.media'
+cache: Cache
+database: Diary data
+model: Local models
+other: '@:common.other'
+font: Fonts
+file: Files
+recommended: Recommended
+careful: Review first
+unusedMedia: Unused media
+legacy: Old database backup
+irreversible: "Can't be undone"
+counting: Counting
+scanning: 'Counting · {area}'
+fileCount:
+  one: 1 file
+  other: '{count} files'
+complete: Counted
+cleanable: 'Can clean {size}'
+clean: 'Free {size}'
+nothingSelected: Nothing selected
+allClean: All clean
+freed: 'Freed {size}'
+confirmTitle:
+  one: Clean 1 item?
+  other: 'Clean {count} items?'
+total: Total
+warning: '{names} will be permanently deleted'
+cancel: '@:common.cancel'
+confirm: Clean
+syncing: Syncing
+failed: Could not count storage
+retry: '@:common.retry'
+cleanFailed: Could not clean. Try again.
+listSeparator: '@:common.listSep'
+showInFinder: Show in Finder
+showInExplorer: Show in File Explorer
+dataDirectory: 'Data folder: {path}'
+scanFiles: 'Files scanned · {count}'
+scanPending: Scanning local data. Choose items to clean when the scan finishes.
+checkMedia: Checking media references…
+selectedSummary: '{count} selected · Estimated savings {size}'

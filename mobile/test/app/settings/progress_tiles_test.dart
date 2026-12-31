@@ -78,12 +78,10 @@ Future<NavigatorState> _pumpTile(
         diaryRepositoryProvider.overrideWithValue(repo),
         heifDecoderProvider.overrideWithValue(_Decoder()),
       ],
-      child: TranslationProvider(
-        child: MuiTestApp(
-          navigatorKey: key,
-          builder: (_, child) => MToastHost(navigatorKey: key, child: child!),
-          home: MScaffold(body: tile),
-        ),
+      child: MuiTestApp(
+        navigatorKey: key,
+        builder: (_, child) => MToastHost(navigatorKey: key, child: child!),
+        home: MScaffold(body: tile),
       ),
     ),
   );

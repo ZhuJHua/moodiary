@@ -14,14 +14,15 @@ import 'package:mui/testing.dart';
 import '../sync_test_harness.dart';
 
 void main() {
-  setUp(() async {
+  setUp(() {
     KVStore.installForTesting(MemoryKVStorage());
     SecureKVStore.installForTesting(MemorySecureKVStorage());
+    AppLocaleController.setLocale(AppLocale.en);
     addTearDown(() {
+      AppLocaleController.setLocale(AppLocale.zh);
       SecureKVStore.resetForTesting();
       KVStore.resetForTesting();
     });
-    await LocaleSettings.setLocale(AppLocale.en);
   });
 
   test(
@@ -111,9 +112,7 @@ Future<void> _pumpConsole(WidgetTester tester, SyncLogger logger) async {
           ),
         ),
       ],
-      child: TranslationProvider(
-        child: const MuiTestApp(home: MobileSyncLogPage()),
-      ),
+      child: const MuiTestApp(home: MobileSyncLogPage()),
     ),
   );
 }

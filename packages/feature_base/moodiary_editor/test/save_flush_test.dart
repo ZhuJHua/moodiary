@@ -1,13 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_editor/moodiary_editor.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
-Widget _app(Widget child) => TranslationProvider(
-  child: MuiTestApp(home: MScaffold(body: child)),
-);
+Widget _app(Widget child) => MuiTestApp(home: MScaffold(body: child));
 
 void main() {
   final schema = ft.Schema.standard();

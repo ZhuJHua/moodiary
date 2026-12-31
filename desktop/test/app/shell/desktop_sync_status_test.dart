@@ -11,7 +11,6 @@ import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
 void main() {
-  setUpAll(setupPluralResolvers);
   testWidgets(
     'keyboard popover shows diary counts and never attributes global history to the selected backend',
     (tester) async {
@@ -28,13 +27,11 @@ void main() {
               (_) => Stream.value(true),
             ),
           ],
-          child: TranslationProvider(
-            child: MuiTestApp(
-              density: const MuiDensity.pointer(),
-              home: Align(
-                alignment: .topRight,
-                child: DesktopSyncStatusButton(onSettings: (_) {}),
-              ),
+          child: MuiTestApp(
+            density: const MuiDensity.pointer(),
+            home: Align(
+              alignment: .topRight,
+              child: DesktopSyncStatusButton(onSettings: (_) {}),
             ),
           ),
         ),
@@ -89,14 +86,12 @@ void main() {
             ),
             hasLocalDekProvider.overrideWith((_) async => true),
           ],
-          child: TranslationProvider(
-            child: MuiTestApp(
-              density: const MuiDensity.pointer(),
-              home: Align(
-                alignment: .topRight,
-                child: DesktopSyncStatusButton(
-                  onSettings: (path) => openedPath = path,
-                ),
+          child: MuiTestApp(
+            density: const MuiDensity.pointer(),
+            home: Align(
+              alignment: .topRight,
+              child: DesktopSyncStatusButton(
+                onSettings: (path) => openedPath = path,
               ),
             ),
           ),

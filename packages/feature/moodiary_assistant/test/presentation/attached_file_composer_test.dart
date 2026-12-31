@@ -95,13 +95,8 @@ void main() {
   late _FakeFilePicker picker;
   late LlmProvider cloudProvider;
 
-  setUpAll(() async {
-    await setupPluralResolvers();
-    await LocaleSettings.setLocale(AppLocale.zh);
-  });
-
   setUp(() async {
-    LocaleSettings.setLocaleSync(AppLocale.zh);
+    AppLocaleController.setLocale(AppLocale.zh);
     final secure = MemorySecureKVStorage();
     KVStore.installForTesting(MemoryKVStorage());
     SecureKVStore.installForTesting(secure);

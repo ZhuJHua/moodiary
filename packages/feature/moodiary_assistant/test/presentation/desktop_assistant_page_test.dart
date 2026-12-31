@@ -165,7 +165,6 @@ void main() {
     toolCall: true,
     attachment: true,
   );
-  setUpAll(setupPluralResolvers);
   setUp(() {
     final secure = MemorySecureKVStorage();
     KVStore.installForTesting(MemoryKVStorage());
@@ -229,16 +228,14 @@ void main() {
           assistantServiceProvider.overrideWithValue(service),
           localAssistantProvider.overrideWithValue(device),
         ],
-        child: TranslationProvider(
-          child: mobileHome != null
-              ? MuiTestApp(home: mobileHome)
-              : active == null
-              ? app(true)
-              : ValueListenableBuilder<bool>(
-                  valueListenable: active,
-                  builder: (_, isActive, _) => app(isActive),
-                ),
-        ),
+        child: mobileHome != null
+            ? MuiTestApp(home: mobileHome)
+            : active == null
+            ? app(true)
+            : ValueListenableBuilder<bool>(
+                valueListenable: active,
+                builder: (_, isActive, _) => app(isActive),
+              ),
       ),
     );
     if (settle) await tester.pumpAndSettle();
@@ -772,17 +769,15 @@ void main() {
               (ref) => watchListenable(ref, localBackend),
             ),
           ],
-          child: TranslationProvider(
-            child: ValueListenableBuilder(
-              valueListenable: target,
-              builder: (_, activeSession, _) => MuiTestApp(
-                density: const MuiDensity.pointer(),
-                platform: .macOS,
-                home: DesktopAssistantPage(
-                  session: activeSession,
-                  openSettings: (path, {providerId}) => settings = path,
-                  openDiary: (_) {},
-                ),
+          child: ValueListenableBuilder(
+            valueListenable: target,
+            builder: (_, activeSession, _) => MuiTestApp(
+              density: const MuiDensity.pointer(),
+              platform: .macOS,
+              home: DesktopAssistantPage(
+                session: activeSession,
+                openSettings: (path, {providerId}) => settings = path,
+                openDiary: (_) {},
               ),
             ),
           ),
@@ -852,14 +847,12 @@ void main() {
               (ref) => watchListenable(ref, localBackend),
             ),
           ],
-          child: TranslationProvider(
-            child: MuiTestApp(
-              density: const MuiDensity.pointer(),
-              platform: .macOS,
-              home: DesktopAssistantPage(
-                openSettings: (path, {providerId}) => settings = path,
-                openDiary: (_) {},
-              ),
+          child: MuiTestApp(
+            density: const MuiDensity.pointer(),
+            platform: .macOS,
+            home: DesktopAssistantPage(
+              openSettings: (path, {providerId}) => settings = path,
+              openDiary: (_) {},
             ),
           ),
         ),

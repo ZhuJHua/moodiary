@@ -195,9 +195,9 @@ void main() {
     expect(nativeCalls.map((arguments) => arguments.first), [true, false]);
     expect(nativeCalls.first, [
       true,
-      l10n.app.mcpKeepAliveNotificationText,
-      l10n.app.mcpKeepAliveStop,
-      l10n.app.mcpKeepAliveChannelName,
+      l10n.mcp.keepAliveNotificationText,
+      l10n.mcp.keepAliveStop,
+      l10n.mcp.keepAliveChannelName,
     ]);
   });
 

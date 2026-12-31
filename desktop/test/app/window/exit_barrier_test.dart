@@ -95,12 +95,10 @@ void main() {
     final barrier = ExitBarrier(flush: () => pending.future, reveal: () {})
       ..navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
-      TranslationProvider(
-        child: MuiTestApp(
-          density: const MuiDensity.pointer(),
-          navigatorKey: barrier.navigatorKey,
-          home: const SizedBox.expand(),
-        ),
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        navigatorKey: barrier.navigatorKey,
+        home: const SizedBox.expand(),
       ),
     );
     final result = barrier.request();
@@ -122,16 +120,14 @@ void main() {
     final barrier = ExitBarrier(flush: () async => saved, reveal: () {})
       ..navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
-      TranslationProvider(
-        child: MuiTestApp(
-          platform: .macOS,
-          density: const MuiDensity.pointer(),
-          navigatorKey: barrier.navigatorKey,
-          navigatorObservers: [
-            MBlockingTaskObserver(coversTasks: barrier.coversTasks),
-          ],
-          home: const SizedBox.expand(),
-        ),
+      MuiTestApp(
+        platform: .macOS,
+        density: const MuiDensity.pointer(),
+        navigatorKey: barrier.navigatorKey,
+        navigatorObservers: [
+          MBlockingTaskObserver(coversTasks: barrier.coversTasks),
+        ],
+        home: const SizedBox.expand(),
       ),
     );
     Future<void> check(String title, String confirm, String cancel) async {
@@ -209,15 +205,13 @@ void main() {
           ..navigatorKey = GlobalKey<NavigatorState>()
           ..cloudWriteInProgress = () => busy;
     await tester.pumpWidget(
-      TranslationProvider(
-        child: MuiTestApp(
-          density: const MuiDensity.pointer(),
-          navigatorKey: barrier.navigatorKey,
-          navigatorObservers: [
-            MBlockingTaskObserver(coversTasks: barrier.coversTasks),
-          ],
-          home: const SizedBox.expand(),
-        ),
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        navigatorKey: barrier.navigatorKey,
+        navigatorObservers: [
+          MBlockingTaskObserver(coversTasks: barrier.coversTasks),
+        ],
+        home: const SizedBox.expand(),
       ),
     );
     final task = MBlockingTask.run(
@@ -252,12 +246,10 @@ void main() {
     final key = GlobalKey<NavigatorState>();
     window.exitBarrier.navigatorKey = key;
     await tester.pumpWidget(
-      TranslationProvider(
-        child: MuiTestApp(
-          density: const MuiDensity.pointer(),
-          navigatorKey: key,
-          home: const SizedBox.expand(),
-        ),
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        navigatorKey: key,
+        home: const SizedBox.expand(),
       ),
     );
     final terminate = window.handleTerminateRequest();
@@ -287,15 +279,12 @@ void main() {
     barrier.navigatorKey = GlobalKey<NavigatorState>();
     var edits = 0;
     await tester.pumpWidget(
-      TranslationProvider(
-        child: MuiTestApp(
-          density: const MuiDensity.pointer(),
-          navigatorKey: barrier.navigatorKey,
-          builder: (_, child) =>
-              ExitInputGuard(barrier: barrier, child: child!),
-          home: Center(
-            child: MButton(label: 'Edit', onPressed: () => edits++),
-          ),
+      MuiTestApp(
+        density: const MuiDensity.pointer(),
+        navigatorKey: barrier.navigatorKey,
+        builder: (_, child) => ExitInputGuard(barrier: barrier, child: child!),
+        home: Center(
+          child: MButton(label: 'Edit', onPressed: () => edits++),
         ),
       ),
     );
@@ -414,18 +403,16 @@ void main() {
         reveal: () => reveals++,
       )..navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
-        TranslationProvider(
-          child: MuiTestApp(
-            density: const MuiDensity.pointer(),
-            navigatorKey: barrier.navigatorKey,
-            builder: (_, child) =>
-                ExitInputGuard(barrier: barrier, child: child!),
-            home: Focus(
-              focusNode: focus,
-              autofocus: true,
-              child: Center(
-                child: MButton(label: 'Edit', onPressed: () => taps++),
-              ),
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          navigatorKey: barrier.navigatorKey,
+          builder: (_, child) =>
+              ExitInputGuard(barrier: barrier, child: child!),
+          home: Focus(
+            focusNode: focus,
+            autofocus: true,
+            child: Center(
+              child: MButton(label: 'Edit', onPressed: () => taps++),
             ),
           ),
         ),

@@ -1,7 +1,6 @@
 import 'package:fast_image/fast_image.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
@@ -41,7 +40,7 @@ Future<void> runAppStartup(Ref ref) async {
       VersionMigrator.migrateThemeAccent(kv);
     }
     await AppLockPin.load();
-    await _initLocaleSafely();
+    _initLocaleSafely();
 
     // Phase 3: database and storage hooks, legacy gate, theme, app and data.
     await Future.wait<void>([
@@ -85,10 +84,9 @@ Future<void> _runStorageReadyHooks(
   }
 }
 
-Future<void> _initLocaleSafely() async {
+void _initLocaleSafely() {
   try {
-    await setupPluralResolvers();
-    await applyStoredLanguage();
+    applyStoredLanguage();
   } catch (error, stack) {
     logger.e(
       'locale init failed, staying on base',

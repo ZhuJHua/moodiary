@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_router/moodiary_router.dart';
 import 'package:mui/testing.dart';
@@ -15,8 +14,6 @@ void main() {
   late MoodiaryDatabase db;
   late TagRepository tags;
   late DiaryRepository diaries;
-
-  setUpAll(setupPluralResolvers);
 
   setUp(() async {
     db = MoodiaryDatabase.forTesting(NativeDatabase.memory());

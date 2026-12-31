@@ -473,7 +473,6 @@ class _StubDashboard extends DashboardController {
 }
 
 void main() {
-  setUpAll(setupPluralResolvers);
   setUp(() {
     KVStore.installForTesting(MemoryKVStorage());
     SecureKVStore.installForTesting(MemorySecureKVStorage());
@@ -509,13 +508,11 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [localModelsProvider.overrideWithValue(null)],
-        child: TranslationProvider(
-          child: MuiTestApp(
-            density: const MuiDensity.pointer(),
-            platform: platform,
-            brightness: brightness,
-            home: child,
-          ),
+        child: MuiTestApp(
+          density: const MuiDensity.pointer(),
+          platform: platform,
+          brightness: brightness,
+          home: child,
         ),
       ),
     );
@@ -1582,16 +1579,14 @@ void main() {
           ),
           syncBackendReadyProvider.overrideWith((_) async => false),
         ],
-        child: TranslationProvider(
-          child: MuiTestApp.router(
-            routerConfig: router,
-            builder: (_, child) => MuiTheme(
-              data: buildMuiTheme(
-                brightness: .light,
-                density: const MuiDensity.pointer(),
-              ),
-              child: DesktopWorkspace(router: router, child: child!),
+        child: MuiTestApp.router(
+          routerConfig: router,
+          builder: (_, child) => MuiTheme(
+            data: buildMuiTheme(
+              brightness: .light,
+              density: const MuiDensity.pointer(),
             ),
+            child: DesktopWorkspace(router: router, child: child!),
           ),
         ),
       ),
@@ -1745,17 +1740,15 @@ void main() {
           ),
           autoSyncNextPollAtProvider.overrideWithValue(nextPoll),
         ],
-        child: TranslationProvider(
-          child: MuiApp.router(
-            theme: buildMuiTheme(
-              brightness: brightness,
-              contrastLevel: contrast,
-              density: const MuiDensity.pointer(),
-            ),
-            routerConfig: router,
-            builder: (_, child) =>
-                DesktopWorkspace(router: router, child: child!),
+        child: MuiApp.router(
+          theme: buildMuiTheme(
+            brightness: brightness,
+            contrastLevel: contrast,
+            density: const MuiDensity.pointer(),
           ),
+          routerConfig: router,
+          builder: (_, child) =>
+              DesktopWorkspace(router: router, child: child!),
         ),
       ),
     );
@@ -2583,7 +2576,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Garden'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.picker.done).last);
+      await tester.tap(find.text(l10n.common.done).last);
       await tester.pumpAndSettle();
       expect(writes, 2);
       final barrier = desktopWindow.exitBarrier;
@@ -2748,7 +2741,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.text('Garden'));
           await tester.pumpAndSettle();
-          await tester.tap(find.text(l10n.picker.done).last);
+          await tester.tap(find.text(l10n.common.done).last);
           await tester.pumpAndSettle();
           expect(delayed.started, isTrue);
           await tester.tap(find.text('Second'), warnIfMissed: false);
@@ -4442,7 +4435,7 @@ void main() {
     expect(controller.attempts, 2);
     for (final message in [
       l10n.sync.errKeyConflict,
-      l10n.sync.errRemoteDecrypted,
+      'Remote encryption disabled',
     ]) {
       controller.update(
         SyncStatus(

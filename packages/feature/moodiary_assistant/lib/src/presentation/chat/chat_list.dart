@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/rendering.dart';
 import 'package:moodiary_assistant/src/application/chat_controller.dart';
 import 'package:moodiary_assistant/src/application/chat_items.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 
 typedef AssistantItemBuilder = Widget Function(
@@ -510,24 +509,16 @@ class AssistantChatListState extends State<AssistantChatList> {
 
   Widget _measureWidget(int index) {
     final item = _newestFirst[index];
-    Widget content = _ItemScope(
-      id: item.id,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: _align(context, item, _newestFirst.length - 1 - index),
+    return _ChatListScope(
+      state: this,
+      child: _ItemScope(
+        id: item.id,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _align(context, item, _newestFirst.length - 1 - index),
+        ),
       ),
     );
-    final locale = context
-        .getInheritedWidgetOfExactType<
-          InheritedLocaleData<AppLocale, Translations>
-        >();
-    if (locale != null) {
-      content = InheritedLocaleData<AppLocale, Translations>(
-        translations: locale.translations,
-        child: content,
-      );
-    }
-    return _ChatListScope(state: this, child: content);
   }
 
   ScrollPosition? get _position => widget.scrollController.hasClients

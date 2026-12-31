@@ -206,7 +206,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
         context.l10n.app.servicesAssistant,
         LucideIcons.sparkles,
       ),
-      McpRoute.path: (context.l10n.app.mcpPageTitle, LucideIcons.plug),
+      McpRoute.path: (context.l10n.mcp.pageTitle, LucideIcons.plug),
       ServicesRoute.path: (context.l10n.app.services, LucideIcons.waypoints),
       BackupSyncRoute.path: (
         context.l10n.app.settingsSyncAndBackup,

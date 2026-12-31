@@ -203,15 +203,13 @@ void main() {
           syncLoggerProvider.overrideWithValue(logger),
           syncControllerProvider.overrideWith(() => controller),
         ],
-        child: TranslationProvider(
-          child: MuiTestApp(
-            home: Consumer(
-              builder: (ctx, widgetRef, _) {
-                context = ctx;
-                ref = widgetRef;
-                return const SizedBox();
-              },
-            ),
+        child: MuiTestApp(
+          home: Consumer(
+            builder: (ctx, widgetRef, _) {
+              context = ctx;
+              ref = widgetRef;
+              return const SizedBox();
+            },
           ),
         ),
       ),

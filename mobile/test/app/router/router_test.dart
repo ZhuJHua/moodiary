@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
 import 'package:moodiary_mobile/app/router/router.dart';
 import 'package:moodiary_startup/moodiary_startup.dart';
@@ -62,9 +61,7 @@ void main() {
       );
       final router = container.read(appRouterProvider)
         ..go('/definitely-not-a-route');
-      await tester.pumpWidget(
-        TranslationProvider(child: MuiTestApp.router(routerConfig: router)),
-      );
+      await tester.pumpWidget(MuiTestApp.router(routerConfig: router));
       await tester.pumpAndSettle();
 
       expect(find.byType(RouteErrorPage), findsOneWidget);

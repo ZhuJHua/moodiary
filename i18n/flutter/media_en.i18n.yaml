@@ -1,0 +1,87 @@
+title: Library
+typeImage: '@:common.image'
+typeFile: '@:common.file'
+emptyImage: No photos yet
+emptyVideo: No videos yet
+emptyAudio: No audio yet
+emptyFile: No files yet
+openWith: Open with…
+waitingSync: Waiting for sync
+shareFailed: Could not share this file
+rename: '@:common.rename'
+imageCount:
+  one: 1 photo
+  other: '{count} photos'
+audioCount:
+  one: 1 audio clip
+  other: '{count} audio clips'
+videoCount:
+  one: 1 video
+  other: '{count} videos'
+fileCount:
+  one: 1 file
+  other: '{count} files'
+images: Images
+videos: Videos
+files: Files
+detailsHint: Select an item to see its details
+emptyHint: Media added to diary entries will appear here by date.
+linkMissing: This attachment is no longer in the library.
+loadError: Couldn’t read the media library. Please try again.
+select: Select
+selected: 'Selected {items: String}'
+selectDay: Select day
+clearDay: Deselect day
+clearAll: Deselect all
+gridSize: Grid size
+compact: Compact
+normal: Default
+large: Spacious
+maintenance: Maintenance
+refresh: Refresh
+optimize: Optimize image cache…
+view: View image
+playVideo: Play video
+copyImage: Copy image
+copyFailed: Couldn’t copy the image
+source: Source entry
+videoInfo: Video details
+audioInfo: Audio details
+fileInfo: File details
+storedName: Stored as
+duration: Duration
+status: Status
+waitingHint: This file hasn’t synced to this device yet. Once it syncs, you can open or download it.
+checkAgain: Check again
+renameHint: All entries that reference this file will show its new name.
+invalidName: "Enter a valid file name without \\\\ / : * ? \" < > |."
+renameFailed: Couldn’t rename this attachment
+download: Download
+downloadToFolder: Download to folder
+downloading: Downloading…
+downloaded:
+  one: 'Downloaded {count} file'
+  other: 'Downloaded {count} files'
+skipped: 'Skipped {count} waiting for sync'
+failed:
+  one: 'Failed to download {count} file'
+  other: 'Failed to download {count} files'
+previous: Previous
+next: Next
+zoomIn: Zoom in
+zoomOut: Zoom out
+fit: Fit
+fullscreen: Full screen
+exitFullscreen: Exit full screen
+back(param=seconds):
+  one: Back 1 second
+  other: 'Back {seconds} seconds'
+forward(param=seconds):
+  one: Forward 1 second
+  other: 'Forward {seconds} seconds'
+speed: Playback speed
+mute: Mute
+unmute: Unmute
+imagesSkipped:
+  one: 'Selection limit reached. Skipped {count} image.'
+  other: 'Selection limit reached. Skipped {count} images.'

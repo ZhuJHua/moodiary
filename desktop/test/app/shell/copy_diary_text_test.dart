@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
@@ -40,10 +39,8 @@ void main() {
         ProviderScope(
           retry: (_, _) => null,
           overrides: [diaryRepositoryProvider.overrideWithValue(_Diaries())],
-          child: TranslationProvider(
-            child: MuiTestApp(
-              home: Consumer(key: key, builder: (_, _, _) => const SizedBox()),
-            ),
+          child: MuiTestApp(
+            home: Consumer(key: key, builder: (_, _, _) => const SizedBox()),
           ),
         ),
       );

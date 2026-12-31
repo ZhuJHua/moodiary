@@ -4,4 +4,4 @@
 "NSPhotoLibraryUsageDescription" = "Moodiary 读取照片图库，以便你将照片和视频添加到日记中。";
 "NSPhotoLibraryAddUsageDescription" = "Moodiary 将你拍摄或导出的照片和视频保存到照片图库。";
 "NSFaceIDUsageDescription" = "开启应用锁后，Moodiary 使用面容 ID 解锁 App。";
-"NSLocalNetworkUsageDescription" = "Moodiary 使用本地网络，在同一 Wi-Fi 下与你的其它设备互传日记数据。";
+"NSLocalNetworkUsageDescription" = "Moodiary 使用本地网络，在同一 Wi-Fi 下与你的其他设备互传日记数据。";

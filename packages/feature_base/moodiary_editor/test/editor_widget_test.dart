@@ -31,11 +31,9 @@ String _json(List<ft.Node> nodes) =>
 Widget _app(Widget child, {Brightness brightness = Brightness.light}) =>
     ProviderScope(
       retry: (_, _) => null,
-      child: TranslationProvider(
-        child: MuiTestApp(
-          brightness: brightness,
-          home: MScaffold(body: child),
-        ),
+      child: MuiTestApp(
+        brightness: brightness,
+        home: MScaffold(body: child),
       ),
     );
 ft.TiptapEditor _editor(WidgetTester tester) =>

@@ -32,7 +32,7 @@ void main() {
   late GlobalKey<NavigatorState> navigator;
   final local = List.filled(32, 1);
   setUp(() async {
-    await LocaleSettings.setLocale(AppLocale.zh);
+    AppLocaleController.setLocale(AppLocale.zh);
     backend = FakeRemoteBackend();
     env = await setUpSyncEnv(activeBackend: backend);
     SyncKeyManager.deriveKey = fakeDerive;
@@ -62,18 +62,16 @@ void main() {
             cloudStatusProvider.overrideWithBuild((_, _) => status),
           if (stats != null) syncStatsProvider.overrideWith(stats),
         ],
-        child: TranslationProvider(
-          child: MuiTestApp(
-            navigatorKey: navigator,
-            builder: (_, child) =>
-                MToastHost(navigatorKey: navigator, child: child!),
-            home: Consumer(
-              builder: (ctx, r, _) {
-                context = ctx;
-                ref = r;
-                return CustomScrollView(slivers: [child]);
-              },
-            ),
+        child: MuiTestApp(
+          navigatorKey: navigator,
+          builder: (_, child) =>
+              MToastHost(navigatorKey: navigator, child: child!),
+          home: Consumer(
+            builder: (ctx, r, _) {
+              context = ctx;
+              ref = r;
+              return CustomScrollView(slivers: [child]);
+            },
           ),
         ),
       ),

@@ -22,8 +22,6 @@ class _Dashboard extends DashboardController {
 }
 
 void main() {
-  setUpAll(setupPluralResolvers);
-
   testWidgets('calendar today glyph follows selection and returns to today', (
     tester,
   ) async {

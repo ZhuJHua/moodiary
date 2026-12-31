@@ -43,7 +43,9 @@ class TranslationsEn extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$export$en export = _Translations$export$en._(_root);
 	@override late final _Translations$insights$en insights = _Translations$insights$en._(_root);
 	@override late final _Translations$lock$en lock = _Translations$lock$en._(_root);
+	@override late final _Translations$mcp$en mcp = _Translations$mcp$en._(_root);
 	@override late final _Translations$media$en media = _Translations$media$en._(_root);
+	@override late final _Translations$migration$en migration = _Translations$migration$en._(_root);
 	@override late final _Translations$picker$en picker = _Translations$picker$en._(_root);
 	@override late final _Translations$reminder$en reminder = _Translations$reminder$en._(_root);
 	@override late final _Translations$share$en share = _Translations$share$en._(_root);
@@ -92,10 +94,10 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get language => 'Language';
 	@override String get homeNavigatorDiary => 'Diary';
 	@override String get homeNavigatorAssistant => 'Assistant';
-	@override String get homePageAddDiaryButton => 'Create a diary';
-	@override String get categoryDeletedReset => 'Category deleted, showing all diaries';
-	@override String get tagFilterReset => 'Tag renamed or deleted, showing all diaries';
-	@override String get languageSystem => 'Follow System';
+	@override String get homePageAddDiaryButton => 'Create an entry';
+	@override String get categoryDeletedReset => 'Category deleted, showing all entries';
+	@override String get tagFilterReset => 'Tag renamed or deleted, showing all entries';
+	@override String get languageSystem => 'Follow system';
 	@override String get languageSimplifiedChinese => '简体中文';
 	@override String get languageEnglish => 'English';
 	@override String get settingsTitle => 'Settings';
@@ -114,15 +116,18 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get sectionPrivacy => 'Privacy';
 	@override String get backgroundPrivacy => 'Hide content in the app switcher';
 	@override String get backgroundPrivacySubtitle => 'Blur the screen when the app goes to the background';
-	@override String get sectionMore => 'More';
+	@override String get sectionMore => _root.common.more;
 	@override String get about => 'About';
 	@override String get services => 'Third-party services';
-	@override String get themeModeSystem => 'Follow the system';
+	@override String get themeModeSystem => 'Follow system';
 	@override String get themeModeLight => 'Light';
 	@override String get themeModeDark => 'Dark';
 	@override String homeSelected({required Object count}) => '${count} selected';
 	@override String get homeNothingToDelete => 'Nothing to delete';
-	@override String homeMovedToRecycle({required Object count}) => 'Moved ${count} entries to the recycle bin';
+	@override String homeMovedToRecycle({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Moved 1 entry to the recycle bin',
+		other: 'Moved ${count} entries to the recycle bin',
+	);
 	@override String get aboutCheckUpdate => 'Check for updates';
 	@override String get aboutUpToDate => 'You are on the latest version';
 	@override String aboutUpdateAvailable({required Object version}) => 'Version ${version} is available';
@@ -156,12 +161,11 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get autoNearestPlaceSubtitle => 'When you start an entry near a saved place, use it instead of the city';
 	@override String get qweatherRequired => 'Set up QWeather first';
 	@override String get qweatherSetup => 'Set up';
-	@override String get servicesIntro => 'Add your own third-party credentials here to enable the AI assistant, weather and maps. Credentials are stored on this device only.';
 	@override String get servicesAssistant => 'AI assistant';
 	@override String get servicesQweather => 'QWeather';
 	@override String get servicesQweatherHostHint => 'devapi.qweather.com, or your own';
 	@override String get servicesMap => 'Map';
-	@override String get servicesSaved => 'Saved';
+	@override String get servicesSaved => _root.common.saved;
 	@override String get servicesSaveFailed => 'Could not save, please try again';
 	@override String get dashJournalDays => 'Days journaling';
 	@override String get dashWordCount => 'Words';
@@ -194,99 +198,75 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String stressCountRange({required Object min, required Object max}) => 'Pick a number between ${min} and ${max}';
 	@override String get stressGenerating => 'Generating';
 	@override String get stressGenerateFailed => 'Could not generate them';
-	@override String stressGenerated({required Object count}) => 'Generated ${count} linked entries';
+	@override String stressGenerated({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Generated 1 linked entry',
+		other: 'Generated ${count} linked entries',
+	);
 	@override String get stressEmpty => 'No stress-test entries';
 	@override String get stressClearing => 'Removing';
 	@override String get stressClearFailed => 'Could not remove them';
-	@override String stressCleared({required Object count}) => 'Removed ${count} stress-test entries';
+	@override String stressCleared({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Removed 1 stress-test entry',
+		other: 'Removed ${count} stress-test entries',
+	);
 	@override String get repairTitle => 'Repair data';
 	@override String get repairSubtitle => 'Check and repair derived entry data';
 	@override String get repairMessage => 'Scans every entry to regenerate card previews and media references, clear dangling categories and rebuild the search index. Your text is never modified.';
 	@override String get repairStart => 'Start';
 	@override String get repairRunning => 'Repairing…';
 	@override String get repairFailed => 'The repair failed';
-	@override String repairScanned({required Object count}) => 'Scanned ${count} entries.';
+	@override String repairScanned({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Scanned 1 entry.',
+		other: 'Scanned ${count} entries.',
+	);
 	@override String get repairAllGood => 'Everything checks out — nothing to repair.';
-	@override String repairFixed({required Object count}) => 'Repaired ${count} entries:';
+	@override String repairFixed({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Repaired 1 entry:',
+		other: 'Repaired ${count} entries:',
+	);
 	@override String repairFixedPreview({required Object count}) => '· card preview: ${count}';
 	@override String repairFixedMedia({required Object count}) => '· media references: ${count}';
-	@override String repairReindexed({required Object count}) => 'Search index rebuilt (${count} entries).';
+	@override String repairReindexed({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Search index rebuilt (1 entry).',
+		other: 'Search index rebuilt (${count} entries).',
+	);
 	@override String get repairDoneTitle => 'Repair finished';
 	@override String get repairOk => 'Got it';
-	@override String get imageOptimizeTitle => 'Optimise images';
+	@override String get imageOptimizeTitle => 'Optimize images';
 	@override String get imageOptimizeSubtitle => 'Convert legacy HEIC photos and build missing thumbnails';
 	@override String get imageOptimizeMessage => 'HEIC photos in your entries will be converted to JPG (the original file is removed and references updated), then thumbnails are built for every image. This can take a few minutes with a large library; please keep the app open.';
 	@override String get imageOptimizeStart => 'Start';
 	@override String get imageOptimizeRunning => 'Processing images';
 	@override String get imageOptimizeDoneTitle => 'Done';
-	@override String imageOptimizeScanned({required Object count}) => 'Checked ${count} images.';
-	@override String imageOptimizeConverted({required Object count}) => 'Converted ${count} HEIC photos to JPG.';
-	@override String imageOptimizeConvertFailed({required Object count}) => '${count} could not be converted (damaged or unreadable) and were left as is.';
+	@override String imageOptimizeScanned({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Checked 1 image.',
+		other: 'Checked ${count} images.',
+	);
+	@override String imageOptimizeConverted({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Converted 1 HEIC photo to JPG.',
+		other: 'Converted ${count} HEIC photos to JPG.',
+	);
+	@override String imageOptimizeConvertFailed({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 could not be converted (damaged or unreadable) and was left as is.',
+		other: '${count} could not be converted (damaged or unreadable) and were left as is.',
+	);
 	@override String get imageOptimizeThumbs => 'Thumbnails are ready.';
-	@override String get imageOptimizeFailed => 'Image optimisation failed';
+	@override String get imageOptimizeFailed => 'Image optimization failed';
 	@override String get imageOptimizeOk => 'OK';
 	@override String get fontNameFailed => 'Could not read the font name';
 	@override String get fontExists => 'That font is already installed';
 	@override String get routeErrorTitle => 'Page not found';
 	@override String get routeErrorBackHome => 'Back to home';
-	@override String get mcpPageTitle => 'MCP server';
-	@override String get mcpStatusStopped => 'Off';
-	@override String get mcpStatusStarting => 'Starting…';
-	@override String get mcpStatusRunning => 'Running';
-	@override String get mcpEndpointCopied => 'Address copied';
-	@override String get mcpTokenTitle => 'Token';
-	@override String get mcpCopy => 'Copy';
-	@override String get mcpTokenCopied => 'Token copied';
-	@override String get mcpTokenRegenerate => 'Regenerate token';
-	@override String get mcpTokenRegenerateTitle => 'Regenerate the access token?';
-	@override String get mcpTokenRegenerateMessage => 'The old token stops working at once. Connected clients need the new one.';
-	@override String get mcpTokenRegenerateConfirm => 'Regenerate';
-	@override String get mcpTokenRegenerated => 'New token generated';
-	@override String get mcpSecurityHint => 'Anyone with the token can read and edit your diaries';
-	@override String get mcpLanTitle => 'LAN access';
-	@override String get mcpLanConfirmTitle => 'Turn on LAN access?';
-	@override String get mcpLanConfirmMessage => 'Others on the same network may see the traffic, including the token and your diaries. Only turn this on for trusted networks.';
-	@override String get mcpLanConfirm => 'Turn on';
-	@override String get mcpPortTitle => 'Port';
-	@override String mcpPortInUse({required Object port}) => 'Port ${port} is already in use';
-	@override String get mcpPortInvalid => 'Enter a number between 1024 and 65535';
-	@override String get mcpKeepAliveNotificationText => 'MCP server running';
-	@override String get mcpKeepAliveStop => 'Stop';
-	@override String get mcpKeepAliveChannelName => 'MCP server';
-	@override String get mcpKeepAlivePermissionTitle => 'Background running';
-	@override String mcpKeepAlivePermissionSummary({required Object granted, required Object total}) => '${granted}/${total}';
-	@override String get mcpKeepAlivePermissionReady => 'Ready';
-	@override String get mcpKeepAliveBatteryTitle => 'Battery optimisation';
-	@override String get mcpKeepAliveNotificationPermissionTitle => 'Notifications';
-	@override String get mcpKeepAliveOpenSettings => 'App settings';
-	@override String get mcpKeepAliveDone => 'Done';
-	@override String get mcpKeepAliveRequestFailed => 'Couldn\'t open system settings — allow it in app info';
-	@override String get mcpStatusFailedTitle => 'Couldn\'t start';
-	@override String get mcpMicroLocal => 'This phone only';
-	@override String mcpMicroPort({required Object port}) => 'Port ${port}';
-	@override String get mcpAddressLocal => 'This phone';
-	@override String get mcpAddressLan => 'LAN';
-	@override String get mcpLanOff => 'Off';
-	@override String get mcpNoWifi => 'No Wi-Fi';
-	@override String get mcpCopyAddress => 'Copy address';
-	@override String get mcpCopyConfig => 'Copy client config';
-	@override String get mcpConfigCopied => 'Config copied';
-	@override String get mcpConfigPickTitle => 'Config for which address';
-	@override String get mcpGroupSettings => 'Settings';
-	@override String get mcpKeepAliveBatteryOff => 'Off';
-	@override String get mcpKeepAliveBatteryTurnOff => 'Turn off';
-	@override String get mcpKeepAliveNotificationsOn => 'On';
-	@override String get mcpKeepAliveNotificationsTurnOn => 'Turn on';
 	@override String get sectionPreferences => 'Preferences';
 	@override String get sectionSmartServices => 'AI and services';
 	@override String get settingsGeneral => 'General';
 	@override String get settingsAppearance => 'Appearance';
-	@override String get settingsDiaryAndEditor => 'Diary & Editor';
-	@override String get settingsPrivacyAndLock => 'Privacy & Lock';
-	@override String get settingsSyncAndBackup => 'Sync & Backup';
+	@override String get settingsDiaryAndEditor => 'Diary & editor';
+	@override String get settingsPrivacyAndLock => 'Privacy & lock';
+	@override String get settingsSyncAndBackup => 'Sync & backup';
 	@override String get appLanguage => 'App language';
 	@override String get fontSystemDefault => 'System default';
-	@override String get fontSample => 'White ducks swim in a yellow pond.\nGreen sorghum rises overhead.\nWhere can I put this restless heart?\nA narrow path through the fields, this August sorrow.\nThe sky watches, the water is still.\nOnly the wind brings a little coolness across the fields.';
+	@override String get fontSample => 'White ducks swim in a yellow pond.\nGreen sorghum rises overhead.\nWhere can I put this restless heart?\nA narrow path through the fields, this August sorrow.\nThe sky was washed by last night\'s rain; the ridge\nCatches the sun and leaves a patch of shade.';
 	@override String get accentPresets => 'Preset colors';
 	@override String get aboutLegal => 'Project and legal information';
 	@override String aboutVersion({required Object value}) => 'Version ${value}';
@@ -298,18 +278,6 @@ class _Translations$app$en extends Translations$app$zh {
 	@override String get servicesQweatherKeyTitle => 'QWeather API key';
 	@override String get servicesQweatherKeyHint => 'Used to record the weather in entries. The key stays in secure storage on this device.';
 	@override String get servicesApiHost => 'API host';
-	@override String get mcpService => 'Service';
-	@override String get mcpEnable => 'Enable MCP server';
-	@override String get mcpLocalAddress => 'Local address';
-	@override String get mcpLanAddress => 'LAN address';
-	@override String get mcpClientConfig => 'Client configuration';
-	@override String get mcpConfigHint => 'Includes the URL and bearer token for Claude Desktop or Cursor';
-	@override String get mcpOffHint => 'Enable the server to connect Claude Desktop or Cursor to local entries';
-	@override String get mcpCopyConfigShort => 'Copy config';
-	@override String get mcpLanHint => 'Only enable on trusted networks';
-	@override String mcpPortConflict({required Object port}) => '${port} (in use)';
-	@override String mcpPortHint({required Object port}) => 'Port ${port} is in use. Choose another port below and try again.';
-	@override String get mcpTokenHint => 'Use this token in the Authorization: Bearer HTTP header. Regenerating it immediately invalidates the old token.';
 	@override String get sectionGeneral => 'General';
 }
 
@@ -331,31 +299,34 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get partialReply => 'The reply so far will be saved.';
 	@override String get discardDraft => 'Discard this draft?';
 	@override String get discardHint => 'Switching chats clears unsent content.';
-	@override String get settingFunctionAIAssistant => 'AI Assistant';
-	@override String get diaryEdit => 'Edit';
-	@override String get inputHint => 'Say something...';
+	@override String get settingFunctionAIAssistant => 'AI assistant';
+	@override String get diaryEdit => _root.common.edit;
+	@override String get inputHint => 'Say something…';
 	@override String get scrollToBottom => 'Scroll to bottom';
 	@override String get send => 'Send';
 	@override String get notConfiguredBanner => 'No model provider configured yet. Tap to set up.';
 	@override String get needProvider => 'Please add and select an available provider in Model Providers first.';
-	@override String get needApiKey => 'Please set the API Key in Model Providers first.';
-	@override String get settingTitle => 'AI Assistant Settings';
+	@override String get needApiKey => 'Please set the API key in Model providers first.';
+	@override String get settingTitle => 'AI assistant settings';
 	@override String modelSwitched({required Object model}) => 'Switched to ${model}';
 	@override String get providerEntryLoading => 'Loading…';
 	@override String get providerEntryEmpty => 'No provider yet, tap to add one';
 	@override String get providerEntryDefaultGone => 'The default provider is gone, tap to choose another';
 	@override String get copied => 'Copied';
-	@override String get copyTooltip => 'Copy';
+	@override String get copyTooltip => _root.common.copy;
 	@override String get newChat => 'New chat';
 	@override String get menuCompactNow => 'Compact history';
 	@override String get menuSettings => 'Assistant settings';
 	@override String get compactedNow => 'Earlier messages compacted';
 	@override String get compactNothing => 'Nothing to compact';
 	@override String get compactFailed => 'Compaction failed, try again later';
-	@override String providerKeyMissingBanner({required Object name}) => '"${name}" has no API key. Tap to add one';
-	@override String providerMissingBanner({required Object name}) => 'The original provider was deleted; answering with "${name}". Tap to pick another';
+	@override String providerKeyMissingBanner({required Object name}) => '“${name}” has no API key. Tap to add one';
+	@override String providerMissingBanner({required Object name}) => 'The original provider was deleted; answering with “${name}”. Tap to pick another';
 	@override String get modelSwitchTitle => 'Switch model';
-	@override String modelSwitchNoImages({required Object count}) => 'This model cannot read images; ${count} images in the history will be skipped.';
+	@override String modelSwitchNoImages({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'This model cannot read images; 1 image in the history will be skipped.',
+		other: 'This model cannot read images; ${count} images in the history will be skipped.',
+	);
 	@override String get modelSwitchDropPending => 'The selected image will be removed.';
 	@override String get modelSwitchSmallerContext => 'This model has a smaller context; the history will be compacted before sending.';
 	@override String get modelSwitchConfirm => 'Switch anyway';
@@ -364,11 +335,9 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get noModelConnected => 'No model connected';
 	@override String get connectModel => 'Connect a model';
 	@override String get hideAssistant => 'Hide assistant';
-	@override String get hideAssistantTitle => 'Hide the assistant?';
-	@override String get hideAssistantMessage => 'Turn it back on in Settings › AI assistant';
 	@override String get assistantHidden => 'Assistant hidden';
 	@override String get historyEmpty => 'No chats yet';
-	@override String get historyToday => 'Today';
+	@override String get historyToday => _root.common.today;
 	@override String get historyLast7 => 'Last 7 days';
 	@override String get historyEarlier => 'Earlier';
 	@override String get historyModelUnset => 'Not set';
@@ -384,7 +353,10 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get modelListFetch => 'Fetch models from endpoint';
 	@override String get modelListNeedKey => 'Enter an API key first';
 	@override String get modelListManualHint => 'You can enter a model id by hand';
-	@override String modelListFetched({required Object count}) => 'Found ${count} models';
+	@override String modelListFetched({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Found 1 model',
+		other: 'Found ${count} models',
+	);
 	@override String get netTimeout => 'Connection timed out';
 	@override String get netUnreachable => 'Network unavailable — check your connection';
 	@override String netStatus({required Object code}) => 'Server returned ${code}';
@@ -398,13 +370,13 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get reasoningLevelMax => 'Max';
 	@override String thoughtFor({required Object duration}) => 'Thought for ${duration}s';
 	@override String get tool => 'Tools';
-	@override String get toolSectionNote => 'Tools follow the permission mode: reads run at once, writes ask according to the mode. Note what deletion does: a diary goes to the recycle bin, a saved fact is gone for good.';
-	@override String get personalSectionTitle => 'Personalisation';
+	@override String get toolSectionNote => 'Tools follow the permission mode: reads run at once, writes ask according to the mode. Note what deletion does: an entry goes to the recycle bin, a saved fact is gone for good.';
+	@override String get personalSectionTitle => 'Personalization';
 	@override String get notesTitle => 'Notes for the assistant';
 	@override String get notesEmpty => 'Not set';
 	@override String get notesLede => 'Notes the assistant reads in every conversation: how to address you, preferences, things to avoid.';
 	@override String get notesFieldLabel => 'Notes';
-	@override String get notesSaved => 'Saved';
+	@override String get notesSaved => _root.common.saved;
 	@override String get memoryTitle => 'Assistant memory';
 	@override String get savedMemories => 'Saved memories';
 	@override String memoryCount({required Object count}) => '${count}';
@@ -423,25 +395,25 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get memoryClearTitle => 'Clear every memory?';
 	@override String get memoryClearMessage => 'Everything the assistant saved is deleted for good. This cannot be undone.';
 	@override String get memoryClearConfirm => 'Clear all';
-	@override String get memoryEdit => 'Edit';
+	@override String get memoryEdit => _root.common.edit;
 	@override String get memoryEditTitle => 'Edit memory';
 	@override String get memoryFieldText => 'Text';
 	@override String get memoryFieldKind => 'Kind';
 	@override String get memoryEmpty => 'Nothing saved yet';
 	@override String get memoryEmptyDes => 'Say “remember that…” in a chat, or tell the assistant about a habit, and it saves it.';
 	@override String get memoryNoMatch => 'No memory matches';
-	@override String get toolSearchTitle => 'Search diaries';
-	@override String get toolSearchDes => 'Find your local diaries by keyword or browse them by date and category.';
-	@override String get toolGetTitle => 'Read full diary';
-	@override String get toolGetDes => 'Read the full text of diaries by id, several at a time.';
+	@override String get toolSearchTitle => 'Search entries';
+	@override String get toolSearchDes => 'Find your local entries by keyword or browse them by date and category.';
+	@override String get toolGetTitle => 'Read full entry';
+	@override String get toolGetDes => 'Read the full text of entries by ID, several at a time.';
 	@override String get toolOverviewTitle => 'Diary overview';
-	@override String get toolOverviewDes => 'Counts your diaries in total and per category, and their date span.';
-	@override String get toolCreateTitle => 'Create diary';
-	@override String get toolCreateDes => 'Saves content as a new local diary entry when you ask.';
-	@override String get toolUpdateTitle => 'Edit diary';
-	@override String get toolUpdateDes => 'Change the body, mood or category of diaries, several at a time.';
-	@override String get toolDeleteTitle => 'Delete diary';
-	@override String get toolDeleteDes => 'Move diaries to the recycle bin, where you can restore them.';
+	@override String get toolOverviewDes => 'Counts your entries in total and per category, and their date span.';
+	@override String get toolCreateTitle => 'Create entry';
+	@override String get toolCreateDes => 'Saves content as a new local entry when you ask.';
+	@override String get toolUpdateTitle => 'Edit entry';
+	@override String get toolUpdateDes => 'Change the body, mood or category of entries, several at a time.';
+	@override String get toolDeleteTitle => 'Delete entry';
+	@override String get toolDeleteDes => 'Move entries to the recycle bin, where you can restore them.';
 	@override String get toolListCategoriesTitle => 'View categories';
 	@override String get toolListCategoriesDes => 'Lists all of your diary categories.';
 	@override String get toolCreateCategoryTitle => 'Create category';
@@ -449,7 +421,7 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get toolUpdateCategoryTitle => 'Rename category';
 	@override String get toolUpdateCategoryDes => 'Rename categories.';
 	@override String get toolDeleteCategoryTitle => 'Delete category';
-	@override String get toolDeleteCategoryDes => 'Delete categories, only while they hold no diaries.';
+	@override String get toolDeleteCategoryDes => 'Delete categories, only while they hold no entries.';
 	@override String get toolRecallMemoryTitle => 'Recall memory';
 	@override String get toolRecallMemoryDes => 'Look up saved long-term facts about you when they are needed.';
 	@override String get toolRememberTitle => 'Remember a fact';
@@ -468,10 +440,10 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get disclaimerGateTitle => 'Accept the disclaimer to use the assistant';
 	@override String get disclaimerGateAction => 'View disclaimer';
 	@override String get imageMessageLabel => '[Image]';
-	@override String get citationRead => 'View diaries';
-	@override String get citationCreated => 'Create diary';
-	@override String get citationUpdated => 'Edit diary';
-	@override String get citationDeleted => 'Delete diary';
+	@override String get citationRead => 'View entries';
+	@override String get citationCreated => 'Create entry';
+	@override String get citationUpdated => 'Edit entry';
+	@override String get citationDeleted => 'Delete entry';
 	@override String citationCount({required Object count}) => '${count}';
 	@override String get emptyGreetingMorning => 'Good morning';
 	@override String get emptyGreetingAfternoon => 'Good afternoon';
@@ -507,42 +479,51 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String localMemoryDiscrete({required Object vram, required Object ram}) => 'VRAM ${vram} GB · RAM ${ram} GB';
 	@override String get localSearch => 'Search models';
 	@override String get localSearchPurpose => 'For search and the assistant';
-	@override String get localOther => 'Other';
+	@override String get localOther => _root.common.other;
 	@override String get localSource => 'Model source';
 	@override String get localSourceLocked => 'Pause downloads to switch';
 	@override String localDelete({required Object name}) => 'Delete the ${name} model?';
 	@override String get localDeleteHint => 'This also removes partial downloads. Your entries are kept.';
 	@override String get localImport => 'Import model';
-	@override String localImportDone({required Object count}) => 'Imported ${count} model file(s)';
+	@override String localImportDone({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Imported 1 model file',
+		other: 'Imported ${count} model files',
+	);
 	@override String get localImportExisting => 'Selected model files are already installed';
 	@override String get localImportNoMatch => 'No matching model files found';
-	@override String get modelProviderTitle => 'Model Providers';
+	@override String get modelProviderTitle => 'Model providers';
 	@override String get modelProviderAdd => 'Add';
 	@override String get modelProviderNoKey => 'No key';
 	@override String get modelProviderEmptyTitle => 'No model providers yet';
 	@override String get modelProviderEmptyHint => 'Tap Add at the bottom right to create one';
 	@override String get modelProviderDeleteTitle => 'Delete provider';
-	@override String modelProviderDeleteContent({required Object name}) => 'Delete "${name}"? Its API Key will be removed too.';
-	@override String modelProviderDeleteAffects({required Object count}) => '${count} conversations use it; they will answer with the default provider afterwards.';
-	@override String get modelProviderDeleted => 'Deleted';
+	@override String modelProviderDeleteContent({required Object name}) => 'Delete “${name}”? Its API key will be removed too.';
+	@override String modelProviderDeleteAffects({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 conversation uses it; it will answer with the default provider afterwards.',
+		other: '${count} conversations use it; they will answer with the default provider afterwards.',
+	);
+	@override String get modelProviderDeleted => _root.common.deleted;
 	@override String get modelProviderEditNew => 'Add provider';
 	@override String get modelProviderEditEdit => 'Edit provider';
 	@override String get modelProviderNameHint => 'e.g. DeepSeek / local Ollama';
 	@override String get modelProviderBaseUrl => 'Base URL';
 	@override String get modelProviderBaseUrlHint => 'Leave empty to use the official endpoint';
-	@override String get modelProviderApiKey => 'API Key';
+	@override String get modelProviderApiKey => 'API key';
 	@override String get modelProviderApiKeyHintSet => 'Configured, leave empty to keep unchanged';
-	@override String get modelProviderApiKeyHintUnset => 'Paste API Key';
+	@override String get modelProviderApiKeyHintUnset => 'Paste API key';
 	@override String get modelProviderNeedName => 'Please enter a name';
 	@override String get modelProviderNeedModel => 'Please enter a model';
-	@override String get modelProviderSaved => 'Saved';
-	@override String get modelProviderGetApiKey => 'Get API Key';
+	@override String get modelProviderSaved => _root.common.saved;
+	@override String get modelProviderGetApiKey => 'Get API key';
 	@override String get llmPickerTitle => 'Choose provider';
 	@override String get llmPickerCustomDes => 'Configure a provider manually';
 	@override String get llmPickerRefresh => 'Refresh';
 	@override String get llmPickerRefreshed => 'Updated';
 	@override String get llmPickerLoadFailed => 'Failed to load';
-	@override String llmPickerModelCount({required Object count}) => '${count} models';
+	@override String llmPickerModelCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 model',
+		other: '${count} models',
+	);
 	@override String llmPickerUpdatedAt({required Object time}) => 'Updated ${time}';
 	@override String get llmPickerEmpty => 'No preset providers available';
 	@override String get llmPickerDataSource => 'Data from models.dev';
@@ -554,10 +535,10 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get modelProviderNoModelMatch => 'No matching models';
 	@override String get modelProviderFillKey => 'Add key';
 	@override String get modelProviderManage => 'Manage providers';
-	@override String get modelCatalogMissing => 'No model catalogue yet';
-	@override String get modelCatalogDownload => 'Download model catalogue';
-	@override String modelCatalogUpdatedAt({required Object time}) => 'Catalogue updated ${time}';
-	@override String get modelNotInCatalog => 'Not in catalogue';
+	@override String get modelCatalogMissing => 'No model catalog yet';
+	@override String get modelCatalogDownload => 'Download model catalog';
+	@override String modelCatalogUpdatedAt({required Object time}) => 'Catalog updated ${time}';
+	@override String get modelNotInCatalog => 'Not in catalog';
 	@override String get summaryLoading => 'Loading…';
 	@override String get summaryNoProvider => 'No model provider configured';
 	@override String get summaryKeySet => 'Key set';
@@ -567,7 +548,10 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String requestFailed({required Object error}) => '(request failed: ${error})';
 	@override String get modelProviderDefault => 'Default';
 	@override String get modelProviderDefaultModel => 'Default model';
-	@override String modelListCount({required Object count}) => '${count} models';
+	@override String modelListCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 model',
+		other: '${count} models',
+	);
 	@override String get modelListUpdate => 'Update list';
 	@override String get modelListEmpty => 'No models available yet';
 	@override String get modelDeprecated => 'Retired';
@@ -589,20 +573,23 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String approvalConfirmUpdateCount({required Object count}) => 'Apply to ${count}';
 	@override String get approvalOverwrite => 'Overwrite text';
 	@override String get approvalConfirmTrash => 'Move to recycle bin';
-	@override String get approvalConfirmDelete => 'Delete';
+	@override String get approvalConfirmDelete => _root.common.delete;
 	@override String get approvalConfirmRemember => 'Remember';
-	@override String get approvalFieldCategory => 'Category';
+	@override String get approvalFieldCategory => _root.common.category;
 	@override String get approvalFieldContent => 'Text';
 	@override String get approvalFieldAppend => 'Append';
 	@override String get approvalFieldPrepend => 'Prepend';
-	@override String get approvalFieldName => 'Name';
-	@override String get approvalNoCategory => 'Uncategorised';
-	@override String approvalContentNew({required Object count}) => 'about ${count} characters';
+	@override String get approvalFieldName => _root.common.name;
+	@override String get approvalNoCategory => 'Uncategorized';
+	@override String approvalContentNew({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'about 1 character',
+		other: 'about ${count} characters',
+	);
 	@override String approvalContentRewrite({required Object from, required Object to}) => 'Full rewrite, about ${from} → ${to} characters';
 	@override String get approvalOverwriteWarning => 'Overwrites the current text; there is no version history to go back to';
 	@override String get approvalIrreversible => 'Cannot be undone';
-	@override String approvalDiaryCount({required Object count}) => '${count} entries';
-	@override String approvalItemCount({required Object count}) => '${count} items';
+	@override String approvalDiaryCount({required num count}) => _root.common.entryCount(count: count);
+	@override String approvalItemCount({required num count}) => _root.common.itemCount(count: count);
 	@override String approvalCategoryTo({required Object name}) => 'category → ${name}';
 	@override String approvalMore({required Object count}) => '${count} more';
 	@override String get toolAwaitingConfirm => 'Waiting for you';
@@ -615,19 +602,19 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get toolDone => 'Done';
 	@override String get toolFailed => 'Failed';
 	@override String get toolNoMatch => 'No matches';
-	@override String toolMatched({required Object count}) => '${count} entries';
+	@override String toolMatched({required num count}) => _root.common.entryCount(count: count);
 	@override String toolRead({required Object count}) => '${count} in full';
-	@override String toolListed({required Object count}) => '${count} items';
+	@override String toolListed({required num count}) => _root.common.itemCount(count: count);
 	@override String get toolUpdated => 'Updated';
 	@override String get toolTrashed => 'Moved to recycle bin';
 	@override String toolTrashedCount({required Object count}) => '${count} moved to recycle bin';
-	@override String toolBatchDiaries({required Object count}) => '${count} entries';
-	@override String toolBatchItems({required Object count}) => '${count} items';
-	@override String get toolDeleted => 'Deleted';
-	@override String get toolLinksTitle => 'Diary links';
-	@override String get toolLinksDes => 'Read linked diaries and backlinks';
+	@override String toolBatchDiaries({required num count}) => _root.common.entryCount(count: count);
+	@override String toolBatchItems({required num count}) => _root.common.itemCount(count: count);
+	@override String get toolDeleted => _root.common.deleted;
+	@override String get toolLinksTitle => 'Entry links';
+	@override String get toolLinksDes => 'Read linked entries and backlinks';
 	@override String get toolTagsTitle => 'Tags';
-	@override String get toolTagsDes => 'List tags and diary counts';
+	@override String get toolTagsDes => 'List tags and entry counts';
 	@override String toolBatchOutcome({required Object succeeded, required Object failed}) => '${succeeded} succeeded · ${failed} failed';
 	@override String get approvalFieldMood => 'Mood';
 	@override String get approvalFieldTags => 'Tags';
@@ -655,7 +642,7 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get customModelOutputLimit => 'Max output';
 	@override String get customModelLimitInvalid => 'Enter a positive integer';
 	@override String get customModelOutputExceedsContext => 'Cannot exceed context window';
-	@override String get contextWindowTitle => 'Context Window';
+	@override String get contextWindowTitle => 'Context window';
 	@override String get contextCompact => 'Compact';
 	@override String get contextRestore => 'Restore';
 	@override String contextUsedPercent({required Object percent}) => '${percent}% used';
@@ -664,11 +651,14 @@ class _Translations$assistant$en extends Translations$assistant$zh {
 	@override String get contextConversation => 'Conversation';
 	@override String get contextAvailable => 'Available';
 	@override String get addContextTitle => 'Add context';
-	@override String get addContextFile => 'File';
-	@override String get addContextImage => 'Image';
+	@override String get addContextFile => _root.common.file;
+	@override String get addContextImage => _root.common.image;
 	@override String get fileTooLarge => 'File is too large (max 512 KB)';
 	@override String get fileUnsupportedText => 'Unsupported file (plain text only)';
-	@override String fileLimitReached({required Object max}) => 'At most ${max} files can be attached';
+	@override String fileLimitReached({required num max}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(max,
+		one: 'At most 1 file can be attached',
+		other: 'At most ${max} files can be attached',
+	);
 }
 
 // Path: common
@@ -697,7 +687,6 @@ class _Translations$common$en extends Translations$common$zh {
 	@override String get weatherHot => 'Hot';
 	@override String get weatherCold => 'Cold';
 	@override String get cancel => 'Cancel';
-	@override String get hide => 'Hide';
 	@override String get undo => 'Undo';
 	@override String get more => 'More';
 	@override String get custom => 'Custom';
@@ -711,7 +700,10 @@ class _Translations$common$en extends Translations$common$zh {
 	@override String get loadFailed => 'Something went wrong';
 	@override String get untitled => 'Untitled';
 	@override String get retry => 'Retry';
-	@override String categoryCount({required Object count}) => '${count} categories';
+	@override String categoryCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 category',
+		other: '${count} categories',
+	);
 	@override String get fileName => 'File name';
 	@override String get close => 'Close';
 	@override String get appName => 'Moodiary';
@@ -738,6 +730,24 @@ class _Translations$common$en extends Translations$common$zh {
 	@override String get clear => 'Clear';
 	@override String get reset => 'Reset';
 	@override String dropMore({required Object count}) => '+${count} more';
+	@override String get saved => 'Saved';
+	@override String get deleted => 'Deleted';
+	@override String get copy => 'Copy';
+	@override String get edit => 'Edit';
+	@override String get rename => 'Rename';
+	@override String get today => 'Today';
+	@override String get other => 'Other';
+	@override String get image => 'Image';
+	@override String get file => 'File';
+	@override String get listSep => ', ';
+	@override String entryCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 entry',
+		other: '${count} entries',
+	);
+	@override String itemCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 item',
+		other: '${count} items',
+	);
 }
 
 // Path: desktop
@@ -749,7 +759,7 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	// Translations
 	@override String get shortcuts => 'Keyboard shortcuts';
 	@override String get openShortcuts => 'Open keyboard shortcuts';
-	@override String get undoRecycle => 'Undo moving to trash';
+	@override String get undoRecycle => 'Undo moving to recycle bin';
 	@override String get generalWindow => 'General and window';
 	@override String get navigationLayout => 'Navigation and layout';
 	@override String get diaryList => 'Diary and list';
@@ -763,10 +773,10 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get searchDiaries => 'Search entries';
 	@override String get viewMenu => 'View';
 	@override String get exportCurrent => 'Export current entry…';
-	@override String get insertImage => 'Insert Image…';
-	@override String get recordAudio => 'Record Audio…';
-	@override String get insertLink => 'Insert Link…';
-	@override String get addTag => 'Add Tag…';
+	@override String get insertImage => 'Insert image…';
+	@override String get recordAudio => 'Record audio…';
+	@override String get insertLink => 'Insert link…';
+	@override String get addTag => 'Add tag…';
 	@override String get copyDiaryText => 'Copy entry text';
 	@override String get moodWeather => 'Set mood and weather';
 	@override String get documentation => 'Documentation';
@@ -777,9 +787,9 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get quitAnyway => 'Quit anyway';
 	@override String get unsavedEdits => 'Some diary changes could not be saved. Quitting now will discard them.';
 	@override String get organize => 'Organize';
-	@override String get sidebar => 'Toggle Sidebar';
-	@override String get toggleList => 'Toggle List';
-	@override String get toggleMetadata => 'Toggle Details';
+	@override String get sidebar => 'Toggle sidebar';
+	@override String get toggleList => 'Toggle list';
+	@override String get toggleMetadata => 'Toggle details';
 	@override String get window => 'Window';
 	@override String get closeBehaviorTitle => 'When closing window';
 	@override String get closeBehaviorQuit => 'Quit application';
@@ -787,7 +797,7 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get trayShowWindow => 'Show Moodiary';
 	@override String get trayQuit => 'Quit Moodiary';
 	@override String get appMenuTooltip => 'Menu';
-	@override String get toggleFullScreen => 'Toggle Full Screen';
+	@override String get toggleFullScreen => 'Toggle full screen';
 	@override String get help => 'Help';
 	@override String get cut => 'Cut';
 	@override String get paste => 'Paste';
@@ -813,6 +823,8 @@ class _Translations$desktop$en extends Translations$desktop$zh {
 	@override String get exitLan => 'Local transfer in progress';
 	@override String get exitLanMessage => 'Quitting disconnects the devices. You’ll need to restart the transfer.';
 	@override String get interruptQuit => 'Disconnect and quit';
+	@override String get fileMenu => _root.common.file;
+	@override String get editMenu => _root.common.edit;
 }
 
 // Path: diary
@@ -835,7 +847,10 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get categoryAll => 'All';
 	@override String get categoryColorLabel => 'Color';
 	@override String get search => 'Search';
-	@override String searchResult({required Object count}) => 'Total ${count} diaries';
+	@override String searchResult({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Total 1 entry',
+		other: 'Total ${count} entries',
+	);
 	@override String searchTime({required Object ms}) => '${ms}ms';
 	@override String get rangeAll => 'All time';
 	@override String get rangeLast30 => 'Last 30 days';
@@ -863,18 +878,26 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get searchSortRelevance => 'Relevance';
 	@override String get searchSortNewest => 'Newest';
 	@override String get searchSortOldest => 'Oldest';
-	@override String get searchNoResult => 'No matching diaries';
+	@override String get searchNoResult => 'No matching entries';
 	@override String get searchHistory => 'Search history';
 	@override String get searchHistoryClear => 'Clear';
 	@override String get searchHistoryEmpty => 'No search history yet';
 	@override String get viewModeTitle => 'View';
 	@override String get viewModeTimeline => 'Timeline';
 	@override String get viewModeFeed => 'Feed';
-	@override String get linkNotFound => 'Diary not found or deleted';
-	@override String get knowledgeGraph => 'Knowledge Graph';
-	@override String graphCount({required Object nodes, required Object edges}) => '${nodes} notes · ${edges} links';
+	@override String get linkNotFound => 'Entry not found or deleted';
+	@override String get knowledgeGraph => 'Knowledge graph';
+	@override String graphNodesCount({required num nodes}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(nodes,
+		one: '1 note',
+		other: '${nodes} notes',
+	);
+	@override String graphEdgesCount({required num edges}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(edges,
+		one: '1 link',
+		other: '${edges} links',
+	);
+	@override String graphCount({required num nodes, required num edges}) => '${_root.diary.graphNodesCount(nodes: nodes)} · ${_root.diary.graphEdgesCount(edges: edges)}';
 	@override String get graphTimeLast365 => 'Last 12 months';
-	@override String get graphOpenDiary => 'Open diary';
+	@override String get graphOpenDiary => 'Open entry';
 	@override String get graphStyle => 'Layout style';
 	@override String get graphStyleSparse => 'Sparse';
 	@override String get graphStyleNormal => 'Standard';
@@ -886,8 +909,8 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get graphShowLabels => 'Show entry previews';
 	@override String get graphResetCamera => 'Fit to view';
 	@override String get graphEmptyTitle => 'No links yet';
-	@override String get graphEmptyDesc => 'Type [[ in a diary to reference another one, and they\'ll show up here';
-	@override String get graphEmptyAction => 'Write a diary';
+	@override String get graphEmptyDesc => 'Type [[ in an entry to reference another one, and they\'ll show up here';
+	@override String get graphEmptyAction => 'Write an entry';
 	@override String get graphFilterEmpty => 'No links match these filters';
 	@override String get graphClearFilter => 'Clear filters';
 	@override String get graphOutgoing => 'Outgoing';
@@ -897,13 +920,13 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get graphSetAsCenter => 'Center on this';
 	@override String get graphBackToCenter => 'Recenter';
 	@override String get graphLinks => 'Links';
-	@override String get graphNoLocalLinks => 'This diary has no links yet';
+	@override String get graphNoLocalLinks => 'This entry has no links yet';
 	@override String get categorySearchHint => 'Search categories';
 	@override String get drawerSearchHint => 'Search categories and tags';
 	@override String get drawerNoMatch => 'No matching categories or tags';
 	@override String get drawerNoCategories => 'No categories yet. Tap the icon on the right to add one.';
 	@override String get drawerNoTags => 'No tags yet. Tap the icon on the right to add one.';
-	@override String get categoryAllDiary => 'All diaries';
+	@override String get categoryAllDiary => 'All entries';
 	@override String get tags => 'Tags';
 	@override String get tagManagerTitle => 'Tags';
 	@override String get tagSearchHint => 'Search tags';
@@ -940,10 +963,7 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get sortNewestFirst => 'Newest first';
 	@override String get sortOldestFirst => 'Oldest first';
 	@override String get sortModifiedFirst => 'Recently edited first';
-	@override String timelineMonthCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
-		one: '1 entry',
-		other: '${count} entries',
-	);
+	@override String timelineMonthCount({required num count}) => _root.common.entryCount(count: count);
 	@override String get rangeLast7 => 'Last 7 days';
 	@override String get categoryManagerTitle => 'Categories';
 	@override String categoryCreated({required Object name}) => 'Created “${name}”';
@@ -955,12 +975,15 @@ class _Translations$diary$en extends Translations$diary$zh {
 		one: '“${name}” will be removed. 1 entry becomes uncategorized.',
 		other: '“${name}” will be removed. ${count} entries become uncategorized.',
 	);
-	@override String get categoryDeleted => 'Deleted';
+	@override String get categoryDeleted => _root.common.deleted;
 	@override String get categoryEmpty => 'No categories yet';
 	@override String get categoryNew => 'New category';
-	@override String categoryDiaryCount({required Object count}) => '${count} entries';
+	@override String categoryDiaryCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 entry',
+		other: '${count} entries',
+	);
 	@override String get categoryNoDiary => 'No entries';
-	@override String get rename => 'Rename';
+	@override String get rename => _root.common.rename;
 	@override String get categoryNameHint => 'Category name';
 	@override String get categoryNameEmpty => 'The name cannot be empty';
 	@override String get recycleTitle => 'Recycle bin';
@@ -974,9 +997,15 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get recyclePurged => 'Deleted for good';
 	@override String get recyclePurgeFailed => 'Could not delete it';
 	@override String get recycleClearTitle => 'Empty the recycle bin?';
-	@override String recycleClearMessage({required Object count}) => '${count} entries will be deleted for good. This cannot be undone.';
+	@override String recycleClearMessage({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 entry will be deleted for good. This cannot be undone.',
+		other: '${count} entries will be deleted for good. This cannot be undone.',
+	);
 	@override String get recycleClearConfirm => 'Empty';
-	@override String recycleCleared({required Object count}) => 'Deleted ${count} entries';
+	@override String recycleCleared({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Deleted 1 entry',
+		other: 'Deleted ${count} entries',
+	);
 	@override String get recycleEmpty => 'The recycle bin is empty';
 	@override String get recycleRestore => 'Restore';
 	@override String get managerTitle => 'Manage entries';
@@ -1018,45 +1047,62 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get placeNew => 'New place';
 	@override String get placeCreateTitle => 'New place';
 	@override String get placeEditTitle => 'Edit place';
-	@override String get placeNameLabel => 'Name';
+	@override String get placeNameLabel => _root.common.name;
 	@override String get placeNameEmpty => 'Name cannot be empty';
 	@override String get placeRelocate => 'Update to current location';
 	@override String get placeIconLabel => 'Icon';
 	@override String placeDistanceMeters({required Object meters}) => '${meters} m';
 	@override String placeDistanceKilometers({required Object km}) => '${km} km';
-	@override String placeDiaryCount({required Object count}) => '${count} entries';
+	@override String placeDiaryCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 entry',
+		other: '${count} entries',
+	);
 	@override String get placeNoDiary => 'No entries';
-	@override String placeDeleteTitle({required Object name}) => 'Delete "${name}"?';
-	@override String placeDeleteMessage({required Object name}) => '"${name}" can’t be deleted while entries (even in the recycle bin) use it. Entries are kept.';
+	@override String placeDeleteTitle({required Object name}) => 'Delete “${name}”?';
+	@override String placeDeleteMessage({required Object name}) => '“${name}” can’t be deleted while entries (even in the recycle bin) use it. Entries are kept.';
 	@override String get placeDeleteBlocked => 'Still used by entries (check the recycle bin)';
-	@override String placeCreated({required Object name}) => 'Added "${name}"';
-	@override String get placeSaved => 'Saved';
-	@override String get placeDeleted => 'Deleted';
+	@override String placeCreated({required Object name}) => 'Added “${name}”';
+	@override String get placeSaved => _root.common.saved;
+	@override String get placeDeleted => _root.common.deleted;
 	@override String get placeSaveFailed => 'Could not save';
 	@override String placeDistanceAway({required Object distance}) => '${distance} away';
 	@override String get placeMerge => 'Merge';
-	@override String placeSelectedTitle({required Object count}) => '${count} places selected';
+	@override String placeSelectedTitle({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 place selected',
+		other: '${count} places selected',
+	);
 	@override String get placeMergeSheetTitle => 'Merge places';
 	@override String placeMergeSheetSubtitle({required Object count}) => 'Keep one and merge the other ${count} into it';
 	@override String get placeMergeKeepLabel => 'Keep which one';
 	@override String get placeMergeNameLabel => 'Merged name';
 	@override String get placeMergeConfirmTitle => 'Merge these places?';
-	@override String placeMergeConfirmMessage({required Object name, required Object count, required Object diaries}) => '"${name}" will merge ${count} places. ${diaries} entries will point to it, and the original places will be deleted.';
-	@override String placeMerged({required Object name}) => 'Merged into "${name}"';
-	@override String get placeUndo => 'Undo';
+	@override String placeMergePlacesCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 place',
+		other: '${count} places',
+	);
+	@override String placeMergeDiariesCount({required num diaries}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(diaries,
+		one: '1 entry',
+		other: '${diaries} entries',
+	);
+	@override String placeMergeConfirmMessage({required Object name, required num count, required num diaries}) => '“${name}” will merge ${_root.diary.placeMergePlacesCount(count: count)}. ${_root.diary.placeMergeDiariesCount(diaries: diaries)} will point to it, and the original places will be deleted.';
+	@override String placeMerged({required Object name}) => 'Merged into “${name}”';
+	@override String get placeUndo => _root.common.undo;
 	@override String get placeUndone => 'Merge undone';
 	@override String get placeUndoFailed => 'Could not undo';
 	@override String get home => 'Home';
 	@override String get goBack => 'Back';
 	@override String get goForward => 'Forward';
-	@override String get edit => 'Edit';
+	@override String get edit => _root.common.edit;
 	@override String get share => 'Share';
 	@override String get askAssistant => 'Ask the assistant';
 	@override String get citationRecycled => 'In the recycle bin';
 	@override String get outline => 'Outline';
-	@override String wordCount({required Object count}) => '${count} characters';
+	@override String wordCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 character',
+		other: '${count} characters',
+	);
 	@override String get saving => 'Saving';
-	@override String get saved => 'Saved';
+	@override String get saved => _root.common.saved;
 	@override String get unsaved => 'Unsaved';
 	@override String get saveFailed => 'Could not save';
 	@override String get searchReindexHint => 'Rebuild the index after upgrading so older entries become searchable';
@@ -1073,7 +1119,7 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get showInDiaries => 'Show in Diaries';
 	@override String get newItem => 'New';
 	@override String get writeDiary => 'Write entry';
-	@override String get otherGroup => 'Other';
+	@override String get otherGroup => _root.common.other;
 	@override String get uncategorized => 'Uncategorized';
 	@override String get editCategory => 'Edit category';
 	@override String get editColor => 'Edit color…';
@@ -1096,18 +1142,18 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String placeMatchRadius({required Object distance}) => '${distance} match radius';
 	@override String get irreversible => 'Cannot be undone';
 	@override String get mergeInto => 'Merge into…';
-	@override String get recycleDiary => 'Move to trash';
+	@override String get recycleDiary => 'Move to recycle bin';
 	@override String get showList => 'Show diary list';
 	@override String get hideList => 'Hide diary list';
-	@override String get searchPlaceholder => 'Search diaries, tags and places';
+	@override String get searchPlaceholder => 'Search entries, tags and places';
 	@override String get sortAndFilter => 'Sort and filter';
-	@override String get copyText => 'Copy Text';
+	@override String get copyText => 'Copy text';
 	@override String get exportDiary => 'Export and share…';
 	@override String updatedAt({required Object time}) => 'Updated ${time}';
-	@override String get noDiaryToday => 'No diary written today';
+	@override String get noDiaryToday => 'No entry written today';
 	@override String writtenTodayCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
-		one: '${count} diary written today',
-		other: '${count} diaries written today',
+		one: '1 entry written today',
+		other: '${count} entries written today',
 	);
 	@override String monthWrittenCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
 		one: '${count} this month',
@@ -1118,8 +1164,8 @@ class _Translations$diary$en extends Translations$diary$zh {
 		other: '${count}-day streak',
 	);
 	@override String get welcomeTitle => 'Welcome to Moodiary';
-	@override String get welcomeSubtitle => 'Diaries stay on this computer by default. Turn on sync or app lock anytime.';
-	@override String get welcomeAlreadyHaveDiaries => 'Already have diaries?';
+	@override String get welcomeSubtitle => 'Entries stay on this computer by default. Turn on sync or app lock anytime.';
+	@override String get welcomeAlreadyHaveDiaries => 'Already have entries?';
 	@override String get welcomeSyncCloud => 'Sync from cloud';
 	@override String get welcomeSyncCloudSubtitle => 'Connect WebDAV or S3 to sync with Moodiary on your phone';
 	@override String get welcomeLanReceive => 'Receive from phone';
@@ -1136,9 +1182,9 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get ungroup => 'No grouping';
 	@override String get multiSelect => 'Select multiple';
 	@override String filterEmpty({required Object name}) => 'There are no entries in “${name}”. Clear the filter or create an entry.';
-	@override String get copyLink => 'Copy diary link';
+	@override String get copyLink => 'Copy entry link';
 	@override String get moveCategory => 'Move to category';
-	@override String get draftTitle => 'New diary';
+	@override String get draftTitle => 'New entry';
 	@override String get draftWaiting => 'Waiting for content…';
 	@override String get pickWeather => 'Choose weather';
 	@override String get addPlace => 'Add a place';
@@ -1154,17 +1200,20 @@ class _Translations$diary$en extends Translations$diary$zh {
 	@override String get allPlaces => 'All places';
 	@override String get openInDiaries => 'Open in Diaries';
 	@override String get searchAllTime => 'Search all time';
-	@override String get recycleEmptyHint => 'Deleted diaries stay here until restored or permanently deleted.';
+	@override String get recycleEmptyHint => 'Deleted entries stay here until restored or permanently deleted.';
 	@override String get readOnlyPreview => 'Read-only preview';
 	@override String get recycleRestoreHint => 'Restoring includes all tags, places and attachments';
 	@override String selectedCount({required Object count}) => 'Selected (${count})';
-	@override String selectedEntries({required Object count}) => 'Selected diaries (${count})';
-	@override String get recycleBatchHint => 'Restored diaries return to their original dates. Permanent deletion cannot be undone.';
+	@override String selectedEntries({required Object count}) => 'Selected entries (${count})';
+	@override String get recycleBatchHint => 'Restored entries return to their original dates. Permanent deletion cannot be undone.';
 	@override String recycleRestoreCount({required Object count}) => 'Restore (${count})';
 	@override String recyclePurgeCount({required Object count}) => 'Delete permanently (${count})';
-	@override String recyclePurgeMany({required Object count}) => 'Permanently delete ${count} diaries? This cannot be undone.';
+	@override String recyclePurgeMany({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Permanently delete 1 entry? This cannot be undone.',
+		other: 'Permanently delete ${count} entries? This cannot be undone.',
+	);
 	@override String recyclePurgeAttachment({required Object photos}) => 'Includes ${photos}';
-	@override String get writeFirstDiary => 'Write your first diary';
+	@override String get writeFirstDiary => 'Write your first entry';
 }
 
 // Path: editor
@@ -1176,6 +1225,7 @@ class _Translations$editor$en extends Translations$editor$zh {
 	// Translations
 	@override String get audioFileError => 'Audio file error';
 	@override String get pickCategory => 'Pick a category';
+	@override String get noCategory => 'No category';
 	@override String get categoryPickerSubtitle => 'Tap a category to save';
 	@override String get pickTags => 'Tags';
 	@override String tagPickerSubtitle({required Object count}) => 'Select multiple · ${count} selected';
@@ -1183,84 +1233,18 @@ class _Translations$editor$en extends Translations$editor$zh {
 	@override String get tagRecent => 'Recently used';
 	@override String pickerMatches({required Object count}) => 'Matches · ${count}';
 	@override String createTag({required Object name}) => 'Create “${name}”';
-	@override String get noCategory => 'No category';
-	@override String get migrationTitle => 'Upgrade data migration';
-	@override String get legacyTitle => 'Old diary data found';
-	@override String legacyIntro({required Object version}) => 'This device contains data from v${version}. Version 2.10.0 can no longer convert the old database. Your original data is intact on this device.';
-	@override String get legacyIntroUnknown => 'This device contains data from an earlier version. Version 2.10.0 can no longer convert the old database. Your original data is intact on this device.';
-	@override String get legacyDatabaseSize => 'Database size';
-	@override String get legacyMedia => 'Media and fonts';
-	@override String legacyMediaSummary({required Object count, required Object size}) => '${count} files · ${size}';
-	@override String get legacyExport => 'Export data';
-	@override String get legacyAbandon => 'Continue without my old data';
-	@override String get legacyExporting => 'Exporting backup';
-	@override String legacyProgress({required Object done, required Object total}) => 'Processed ${done} of ${total} files';
-	@override String get legacyKeepOpen => 'Keep the app open. Cancellation takes effect after the current file finishes.';
-	@override String get legacyGenerated => 'Backup generated';
-	@override String get legacyGeneratedNote => 'The backup is still inside the app. Save a copy outside the app to keep it after uninstalling.';
-	@override String get legacyShare => 'Share backup';
-	@override String get legacyShareConfirmed => 'I’ve saved it';
-	@override String get legacySaved => 'Backup saved';
-	@override String legacySharedVerified({required Object name}) => 'You shared ${name}. Before uninstalling, check that the file is saved outside the app.';
-	@override String get legacyRecoverOne => '1. Uninstall Moodiary 2.10.0. Keep the backup file.';
-	@override String get legacyRecoverTwo => '2. Install version 2.7.3 and import the backup ZIP.';
-	@override String get legacyRecoverThree => '3. Update to 2.9.2 without uninstalling. Open the app and finish the migration.';
-	@override String get legacyRecoverFour => '4. Update to 2.10.0 without uninstalling.';
-	@override String get legacyOpenReleases => 'Open version downloads';
-	@override String get legacyFinishExit => 'Finish and exit app';
-	@override String get legacyExportFailed => 'Couldn’t export the backup';
-	@override String get legacySpaceError => 'There isn’t enough free space to create the backup. Free up space and try again.';
-	@override String legacyLargeFile({required Object name}) => '“${name}” is too large for this backup format (4 GiB limit). Save that file separately.';
-	@override String get legacyExportError => 'The app couldn’t read the source files or write the backup. Check the device storage and try again.';
-	@override String get legacyShareFailed => 'Couldn’t share the backup. Please try again.';
-	@override String get legacyOpenFailed => 'Couldn’t open the releases page.';
-	@override String get legacyProbeFailed => 'Couldn’t finish checking local data';
-	@override String get legacyProbeNote => 'Retry to check your data and resume startup.';
-	@override String get legacyAbandonConfirm => 'Confirm and give up old data';
-	@override String get legacyAbandonWarning => 'No backup has been confirmed outside the app. If you continue, you won’t be able to recover your old diaries through this app.';
-	@override String get legacyAbandonSaved => 'Your backup has been saved. Continue using the app without your old diaries?';
-	@override String get legacyUnderstand => 'I understand';
-	@override String get migrationStepEditor => 'Diary format conversion';
-	@override String get migrationStepEditorDesc => 'Converts old-format content to the new editor format; originals are backed up first';
-	@override String get migrationContentIntro => 'The new editor needs your diaries upgraded to a new format before you can continue.';
-	@override String get migrationStepContent => 'Diary format upgrade';
-	@override String get migrationStepContentDesc => 'Upgrades to the new editor format; all diaries are backed up first';
-	@override String get migrationContentDoneSubtitle => 'All diaries now use the new format';
-	@override String get migrationStart => 'Start migration';
-	@override String get migrationExit => 'Exit app';
-	@override String get migrationLandingNote => 'Do not exit the app during migration. No old data is deleted until migration succeeds.';
-	@override String get migrationRunningTitle => 'Migrating data';
-	@override String get migrationRunningSubtitle => 'Keep the app in the foreground and do not close it';
-	@override String get migrationStageDone => 'Done';
-	@override String get migrationStagePending => 'Not started';
-	@override String get migrationStageFailed => 'Failed';
-	@override String migrationStageFailedCount({required Object count}) => '${count} failed';
-	@override String get migrationDataSafeNote => 'No old data is deleted until migration succeeds';
-	@override String get migrationFailedTitle => 'Some entries failed to migrate';
-	@override String migrationFailedSubtitle({required Object count}) => '${count} entries failed to migrate; the rest are done. Originals are backed up — retrying loses nothing.';
-	@override String get migrationErrorTitle => 'Migration hit an error';
-	@override String get migrationErrorSubtitle => 'An error occurred during migration. Originals are backed up — retrying loses nothing.';
-	@override String get migrationRetry => 'Retry';
-	@override String get migrationShareLog => 'Share failure log';
-	@override String get migrationFailedNote => 'The log contains only error details, never diary content. No old data is deleted until migration succeeds.';
-	@override String get migrationDoneTitle => 'Migration complete';
-	@override String get migrationSummaryDiaries => 'Diaries';
-	@override String migrationSummaryDiariesCount({required Object count}) => '${count}';
-	@override String get migrationSummaryCategories => 'Categories';
-	@override String migrationSummaryCategoriesCount({required Object count}) => '${count}';
-	@override String get migrationEnter => 'Get started';
 	@override late final _Translations$editor$toolbar$en toolbar = _Translations$editor$toolbar$en._(_root);
 	@override late final _Translations$editor$content$en content = _Translations$editor$content$en._(_root);
 	@override late final _Translations$editor$meta$en meta = _Translations$editor$meta$en._(_root);
 	@override String get heading1 => 'Heading 1';
 	@override String get heading2 => 'Heading 2';
 	@override String get heading3 => 'Heading 3';
-	@override String get customizeToolbar => 'Customize Toolbar…';
-	@override String get toolbarCurrentLayout => 'Current Toolbar Layout';
+	@override String get customizeToolbar => 'Customize toolbar…';
+	@override String get toolbarCurrentLayout => 'Current toolbar layout';
 	@override String get toolbarDragHint => 'Drag to reorder · Click × to remove';
-	@override String get toolbarGroupText => 'Text Formatting';
-	@override String get toolbarGroupBlocks => 'Paragraphs & Lists';
-	@override String get toolbarGroupInsert => 'Quick Insert';
+	@override String get toolbarGroupText => 'Text formatting';
+	@override String get toolbarGroupBlocks => 'Paragraphs & lists';
+	@override String get toolbarGroupInsert => 'Quick insert';
 	@override String savedAt({required Object time}) => 'Saved ${time}';
 	@override String enabledToolCount({required Object count}) => 'Enabled tools · ${count}';
 	@override String get draftHint => 'Start writing…';
@@ -1268,13 +1252,7 @@ class _Translations$editor$en extends Translations$editor$zh {
 	@override String dropInsert({required Object count}) => 'Drop to insert files here (${count})';
 	@override String get dropInsertHint => 'Images are embedded. Audio, video and files appear as blocks.';
 	@override String get dropCancel => 'Drop images, audio, videos or attachments. Press Esc to cancel.';
-	@override String get migrationDesktopIntro => 'Upgrading diaries to the new editor format. Keep the app open until migration finishes.';
-	@override String get migrationConverted => 'Originals backed up and all legacy entries converted';
-	@override String get migrationUpgrading => 'Updating rich text and search indexes…';
-	@override String get migrationVerify => 'Verify data and start';
-	@override String get migrationVerifyDetail => 'Check entry counts and restore the main window';
-	@override String get migrationWaiting => 'Waiting';
-	@override String get migrationDesktopNote => 'Original data is kept until migration succeeds. If interrupted, migration can continue next time you open Moodiary.';
+	@override String get recordResume => 'Resume';
 }
 
 // Path: export
@@ -1297,7 +1275,23 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String get restoreConfirmLabel => 'Restore';
 	@override String get restoring => 'Restoring…';
 	@override String restoreDone({required Object summary}) => 'Restored: ${summary}';
-	@override String restoreSummary({required Object diary, required Object category, required Object tag, required Object media}) => '${diary} diaries / ${category} categories / ${tag} tags / ${media} media files';
+	@override String restoreSummaryDiaries({required num diary}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(diary,
+		one: '1 entry',
+		other: '${diary} entries',
+	);
+	@override String restoreSummaryCategories({required num category}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(category,
+		one: '1 category',
+		other: '${category} categories',
+	);
+	@override String restoreSummaryTags({required num tag}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(tag,
+		one: '1 tag',
+		other: '${tag} tags',
+	);
+	@override String restoreSummaryMedia({required num media}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(media,
+		one: '1 media file',
+		other: '${media} media files',
+	);
+	@override String restoreSummary({required num diary, required num category, required num tag, required num media}) => '${_root.export.restoreSummaryDiaries(diary: diary)} / ${_root.export.restoreSummaryCategories(category: category)} / ${_root.export.restoreSummaryTags(tag: tag)} / ${_root.export.restoreSummaryMedia(media: media)}';
 	@override String restoreSummarySkipped({required Object base, required Object skipped}) => '${base}, ${skipped} skipped (this device has newer content)';
 	@override String restoreSummaryFailed({required Object base, required Object failed}) => '${base}, ${failed} failed';
 	@override String restorePartial({required Object summary}) => 'Restore did not fully succeed: ${summary}. Check storage space and connection, then retry — don\'t delete the old device\'s data yet';
@@ -1314,7 +1308,7 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String get sectionScope => 'Scope';
 	@override String get selectDiaries => 'Select entries';
 	@override String get counting => 'Counting…';
-	@override String entryCount({required Object count}) => '${count} entries';
+	@override String entryCount({required num count}) => _root.common.entryCount(count: count);
 	@override String get mergeIntoOneFile => 'Merge into one file';
 	@override String get mergeSubtitle => 'When off, one file per entry';
 	@override String get fileNameTemplate => 'File name template';
@@ -1336,20 +1330,32 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String lineSpacingValue({required Object value}) => '${value}×';
 	@override String get firstLineIndent => 'Indent first line by two characters';
 	@override String get paper => 'Paper size';
-	@override String get fontNameHint => 'Enter a font name, e.g. "SimSun" or "Georgia".';
+	@override String get fontNameHint => 'Enter a font name, e.g. “SimSun” or “Georgia”.';
 	@override String get fontNameEmpty => 'Font name can\'t be empty';
 	@override String get scopeEmpty => 'No entries in this scope';
-	@override String get cancelled => 'Export cancelled';
+	@override String get cancelled => 'Export canceled';
 	@override String exported({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
 		one: 'Exported ${count} file',
 		other: 'Exported ${count} files',
 	);
 	@override String get pickFontFirst => 'Pick a font first';
-	@override String runButton({required Object count}) => 'Export ${count} entries';
+	@override String runButton({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Export 1 entry',
+		other: 'Export ${count} entries',
+	);
 	@override String get partialTitle => 'Exported, but a few things were left out';
-	@override String partialEntries({required Object actual, required Object requested}) => 'Only ${actual} of ${requested} selected entries were available.';
-	@override String skippedMedia({required Object count}) => '${count} media files were missing and were skipped';
-	@override String unsupportedNodes({required Object count, required Object types}) => '${count} kinds of content can\'t be exported in this version yet: ${types}';
+	@override String partialEntries({required num actual, required Object requested}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(actual,
+		one: 'Only 1 of ${requested} selected entries was available.',
+		other: 'Only ${actual} of ${requested} selected entries were available.',
+	);
+	@override String skippedMedia({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 media file was missing and was skipped',
+		other: '${count} media files were missing and were skipped',
+	);
+	@override String unsupportedNodes({required num count, required Object types}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 kind of content can\'t be exported in this version yet: ${types}',
+		other: '${count} kinds of content can\'t be exported in this version yet: ${types}',
+	);
 	@override String get scopeAll => 'All entries';
 	@override String get scopeByCategory => 'By category';
 	@override String get scopeByDate => 'By date';
@@ -1358,7 +1364,7 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String get dateRange => 'Date range';
 	@override String get tapToPick => 'Tap to choose';
 	@override String dateRangeValue({required Object from, required Object to}) => '${from} – ${to}';
-	@override String get selectAll => 'Select all';
+	@override String get selectAll => _root.common.selectAll;
 	@override String get nothingSelected => 'Nothing selected';
 	@override String get uncategorized => 'Uncategorized';
 	@override String get deletedCategory => 'Deleted category';
@@ -1374,12 +1380,12 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String get progressWriting => 'Laying out…';
 	@override String progressWritingCount({required Object done, required Object total}) => 'Laying out ${done}/${total}';
 	@override String get progressSerializing => 'Writing file…';
-	@override String get mediaVideo => 'Video';
-	@override String get mediaAudio => 'Audio';
+	@override String get mediaVideo => _root.common.video;
+	@override String get mediaAudio => _root.common.audio;
 	@override String get mediaAttachment => 'Attachment';
-	@override String get formatImage => 'Image';
+	@override String get formatImage => _root.common.image;
 	@override String get titleImage => 'Export as image';
-	@override String get sectionImage => 'Image';
+	@override String get sectionImage => _root.common.image;
 	@override String get includePosition => 'Include location';
 	@override String get imageBrightnessSystem => 'Follow app';
 	@override String get imageBrightnessLight => 'Light';
@@ -1394,20 +1400,35 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String get importMarkdown => 'Import from Markdown';
 	@override String get importMarkdownSubtitle => 'A zip package or a single .md file';
 	@override String get importTitle => 'Import from Markdown';
-	@override String get importSectionFile => 'File';
+	@override String get importSectionFile => _root.common.file;
 	@override String get importPickFile => 'Choose file';
 	@override String get importNoFile => 'Nothing chosen yet';
 	@override String get importScanning => 'Reading…';
-	@override String importDetected({required Object count}) => '${count} entries';
+	@override String importDetected({required num count}) => _root.common.entryCount(count: count);
 	@override String get importSpec => 'Format';
 	@override String get importSpecEntries => 'Every .md file at the top level of the zip is one entry; a single .md file also works.';
 	@override String get importSpecAssets => 'Put images, videos and audio under assets/ (subfolders allowed) and reference them with relative paths.';
 	@override String get importSpecFrontMatter => 'An optional front matter at the top may set title, time, mood, category, tags, weather and position. A legacy title becomes a level-1 heading. A date at the start of the file name supplies a missing time.';
 	@override String get importSpecRoundTrip => 'Markdown exported by this app without merging can be imported back directly; merged single-file exports are not supported.';
 	@override String get importSpecExample => 'diaries.zip\n├── 2026-09-06-sunny.md\n├── 2026-09-07-walk.md\n└── assets/\n    ├── image/a.jpg\n    └── video/b.mp4\n\n2026-09-06-sunny.md\n---\ntitle: "Sunny"\ntime: 2026-09-06T10:30:00+08:00\nmood: good\ncategory: "Life"\ntags: ["weekend"]\n---\n\nWent out for a walk today.\n![](assets/image/a.jpg)';
-	@override String importRunButton({required Object count}) => 'Import ${count} entries';
+	@override String importRunButton({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Import 1 entry',
+		other: 'Import ${count} entries',
+	);
 	@override String importProgress({required Object done, required Object total}) => 'Importing ${done}/${total}';
-	@override String importSummary({required Object diary, required Object category, required Object place}) => '${diary} entries / ${category} new categories / ${place} new places';
+	@override String importSummaryDiaries({required num diary}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(diary,
+		one: '1 entry',
+		other: '${diary} entries',
+	);
+	@override String importSummaryCategories({required num category}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(category,
+		one: '1 new category',
+		other: '${category} new categories',
+	);
+	@override String importSummaryPlaces({required num place}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(place,
+		one: '1 new place',
+		other: '${place} new places',
+	);
+	@override String importSummary({required num diary, required num category, required num place}) => '${_root.export.importSummaryDiaries(diary: diary)} / ${_root.export.importSummaryCategories(category: category)} / ${_root.export.importSummaryPlaces(place: place)}';
 	@override String importSummarySkipped({required Object base, required Object skipped}) => '${base}, ${skipped} skipped (already exist)';
 	@override String importSummaryFailed({required Object base, required Object failed}) => '${base}, ${failed} failed';
 	@override String importDone({required Object summary}) => 'Imported: ${summary}';
@@ -1415,7 +1436,10 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String importStopped({required Object summary}) => 'Import stopped (incomplete): ${summary}';
 	@override String importRunFailed({required Object error}) => 'Import failed: ${error}';
 	@override String get importEmpty => 'No .md files found in the package';
-	@override String importMissingMedia({required Object count}) => '${count} media files could not be imported (missing or unreadable) and were kept as plain links';
+	@override String importMissingMedia({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 media file could not be imported (missing or unreadable) and was kept as a plain link',
+		other: '${count} media files could not be imported (missing or unreadable) and were kept as plain links',
+	);
 	@override String get scopeTitle => 'Export scope';
 	@override String get chooseCategories => 'Choose categories';
 	@override String get fontManagement => 'Manage or remove these shared fonts in Appearance.';
@@ -1425,7 +1449,7 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String get importChange => 'Change file';
 	@override String get importPreview => 'Import preview';
 	@override String get importing => 'Importing…';
-	@override String get frontMatter => 'Front Matter';
+	@override String get frontMatter => 'Front matter';
 	@override String get importProcessed => 'Processed';
 	@override String get importDateFromFile => 'Date from file name';
 	@override String get importExampleCompact => 'diaries.zip\n├── 2026-12-13-beach.md\n└── assets/image/beach.jpg\n\n---\ntitle: Beach\ntime: 2026-12-13T15:20:00+08:00\nmood: great\ncategory: Travel\n---';
@@ -1433,10 +1457,10 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String get importErrors => 'Failed';
 	@override String get importMore => 'Import more';
 	@override String get importFinished => 'Import complete';
-	@override String get importDiaries => 'New diaries';
+	@override String get importDiaries => 'New entries';
 	@override String get importCategories => 'New categories';
 	@override String get importPlaces => 'New places';
-	@override String importMediaCount({required Object count}) => 'Media files  ${count}';
+	@override String importMediaCount({required Object count}) => 'Media files · ${count}';
 	@override String get plainMarkdown => 'Plain Markdown';
 	@override String get imageOptions => 'Image options';
 	@override String get pngHint => 'Long image · Copy directly';
@@ -1449,13 +1473,14 @@ class _Translations$export$en extends Translations$export$zh {
 	@override String importReady({required Object count}) => 'Entries (${count}) · Missing categories and places will be created';
 	@override String get importStatus => 'Import progress';
 	@override String importSuccess({required Object count}) => 'Entries imported (${count})';
-	@override String get dropToEditor => 'Move the files into a diary editor to insert them.';
+	@override String get dropToEditor => 'Move the files into an entry editor to insert them.';
 	@override String get dropRestore => 'Drop to restore a backup';
 	@override String get dropRestoreHint => 'Review the backup before merging entries, categories, tags and media.';
 	@override String get dropConfirm => 'You’ll be asked to confirm before anything is imported.';
 	@override String dropMarkdownCount({required Object count}) => 'Drop to import Markdown files (${count})';
 	@override String get dropMarkdownHint => 'Preview one entry per file with its detected title and date.';
 	@override String get dropHint => 'Drop a .zip backup or .md file here';
+	@override String mediaTitled({required Object label, required Object name}) => '${label}: ${name}';
 }
 
 // Path: insights
@@ -1498,8 +1523,8 @@ class _Translations$insights$en extends Translations$insights$zh {
 	@override String get distribution => 'Distribution';
 	@override String get weekdayPattern => 'By weekday';
 	@override String get view => 'View';
-	@override String get unrecorded => 'Not recorded';
-	@override String get today => 'Today';
+	@override String get unrecorded => _root.common.moodUnset;
+	@override String get today => _root.common.today;
 	@override String get weekDiaries => 'This week’s entries';
 	@override String get yearPixels => 'Full year';
 	@override String get monthlyTrend => 'By month';
@@ -1516,7 +1541,7 @@ class _Translations$insights$en extends Translations$insights$zh {
 	@override String get noticeExplore => 'Take a look';
 	@override String get noticeDone => 'Got it';
 	@override String get loadError => 'Couldn’t load';
-	@override String get retry => 'Retry';
+	@override String get retry => _root.common.retry;
 	@override String get previousPeriod => 'Previous period';
 	@override String get nextPeriod => 'Next period';
 	@override String countPercent({required Object count, required Object percent}) => '${count} · ${percent}%';
@@ -1557,7 +1582,10 @@ class _Translations$lock$en extends Translations$lock$zh {
 	@override String get enterNew => 'Enter new passcode';
 	@override String get confirmNew => 'Enter again';
 	@override String get prompt => 'Enter passcode';
-	@override String attemptsLeft({required Object count}) => 'Wrong passcode, ${count} tries left';
+	@override String attemptsLeft({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Wrong passcode, 1 try left',
+		other: 'Wrong passcode, ${count} tries left',
+	);
 	@override String cooldown({required Object seconds}) => 'Too many tries, retry in ${seconds}s';
 	@override String get biometricTitle => 'Verify your identity';
 	@override String get biometricReason => 'Use biometrics to continue';
@@ -1574,7 +1602,7 @@ class _Translations$lock$en extends Translations$lock$zh {
 	@override String get actionSyncConfig => 'Edit sync settings';
 	@override String get idleLock => 'Lock after inactivity';
 	@override String idleMinutes({required Object count}) => '${count} min';
-	@override String get sectionAppLock => 'App Lock';
+	@override String get sectionAppLock => 'App lock';
 	@override String get enableTitle => 'Enable app lock';
 	@override String get changePasscodeShort => 'Change passcode';
 	@override String get pinSubtitle => '4-digit numeric passcode';
@@ -1587,6 +1615,74 @@ class _Translations$lock$en extends Translations$lock$zh {
 	@override String get setupAction => 'Set up app lock';
 }
 
+// Path: mcp
+class _Translations$mcp$en extends Translations$mcp$zh {
+	_Translations$mcp$en._(TranslationsEn root) : this._root = root, super.internal(root);
+
+	final TranslationsEn _root; // ignore: unused_field
+
+	// Translations
+	@override String get pageTitle => 'MCP server';
+	@override String get statusStopped => 'Off';
+	@override String get statusStarting => 'Starting…';
+	@override String get statusRunning => 'Running';
+	@override String get endpointCopied => 'Address copied';
+	@override String get tokenTitle => 'Token';
+	@override String get copy => _root.common.copy;
+	@override String get tokenCopied => 'Token copied';
+	@override String get tokenRegenerate => 'Regenerate token';
+	@override String get tokenRegenerateTitle => 'Regenerate the access token?';
+	@override String get tokenRegenerateMessage => 'The old token stops working at once. Connected clients need the new one.';
+	@override String get tokenRegenerateConfirm => 'Regenerate';
+	@override String get tokenRegenerated => 'New token generated';
+	@override String get securityHint => 'Anyone with the token can read and edit your entries';
+	@override String get lanTitle => 'LAN access';
+	@override String get lanConfirmTitle => 'Turn on LAN access?';
+	@override String get lanConfirmMessage => 'Others on the same network may see the traffic, including the token and your entries. Only turn this on for trusted networks.';
+	@override String get lanConfirm => 'Turn on';
+	@override String get portTitle => 'Port';
+	@override String portInUse({required Object port}) => 'Port ${port} is already in use';
+	@override String get portInvalid => 'Enter a number between 1024 and 65535';
+	@override String get keepAliveNotificationText => 'MCP server running';
+	@override String get keepAliveStop => 'Stop';
+	@override String get keepAliveChannelName => 'MCP server';
+	@override String get keepAlivePermissionTitle => 'Background running';
+	@override String keepAlivePermissionSummary({required Object granted, required Object total}) => '${granted}/${total}';
+	@override String get keepAlivePermissionReady => 'Ready';
+	@override String get keepAliveBatteryTitle => 'Battery optimization';
+	@override String get keepAliveNotificationPermissionTitle => 'Notifications';
+	@override String get keepAliveOpenSettings => 'App settings';
+	@override String get keepAliveDone => _root.common.done;
+	@override String get keepAliveRequestFailed => 'Couldn\'t open system settings — allow it in app info';
+	@override String get statusFailedTitle => 'Couldn\'t start';
+	@override String get microLocal => 'This device only';
+	@override String microPort({required Object port}) => 'Port ${port}';
+	@override String get addressLocal => 'This device';
+	@override String get addressLan => 'LAN';
+	@override String get lanOff => 'Off';
+	@override String get noWifi => 'No Wi-Fi';
+	@override String get copyAddress => 'Copy address';
+	@override String get copyConfig => 'Copy client config';
+	@override String get configCopied => 'Config copied';
+	@override String get groupSettings => 'Settings';
+	@override String get keepAliveBatteryOff => 'Off';
+	@override String get keepAliveBatteryTurnOff => 'Turn off';
+	@override String get keepAliveNotificationsOn => 'On';
+	@override String get keepAliveNotificationsTurnOn => 'Turn on';
+	@override String get service => 'Service';
+	@override String get enable => 'Enable MCP server';
+	@override String get localAddress => 'Local address';
+	@override String get lanAddress => 'LAN address';
+	@override String get clientConfig => 'Client configuration';
+	@override String get configHint => 'Includes the URL and bearer token for Claude Desktop or Cursor';
+	@override String get offHint => 'Enable the server to connect Claude Desktop or Cursor to local entries';
+	@override String get copyConfigShort => 'Copy config';
+	@override String get lanHint => 'Only enable on trusted networks';
+	@override String portConflict({required Object port}) => '${port} (in use)';
+	@override String portHint({required Object port}) => 'Port ${port} is in use. Choose another port below and try again.';
+	@override String get tokenHint => 'Use this token in the Authorization: Bearer HTTP header. Regenerating it immediately invalidates the old token.';
+}
+
 // Path: media
 class _Translations$media$en extends Translations$media$zh {
 	_Translations$media$en._(TranslationsEn root) : this._root = root, super.internal(root);
@@ -1595,8 +1691,8 @@ class _Translations$media$en extends Translations$media$zh {
 
 	// Translations
 	@override String get title => 'Library';
-	@override String get typeImage => 'Image';
-	@override String get typeFile => 'File';
+	@override String get typeImage => _root.common.image;
+	@override String get typeFile => _root.common.file;
 	@override String get emptyImage => 'No photos yet';
 	@override String get emptyVideo => 'No videos yet';
 	@override String get emptyAudio => 'No audio yet';
@@ -1604,22 +1700,22 @@ class _Translations$media$en extends Translations$media$zh {
 	@override String get openWith => 'Open with…';
 	@override String get waitingSync => 'Waiting for sync';
 	@override String get shareFailed => 'Could not share this file';
-	@override String get rename => 'Rename';
+	@override String get rename => _root.common.rename;
 	@override String imageCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
-		one: '${count} Photo',
-		other: '${count} Photos',
+		one: '1 photo',
+		other: '${count} photos',
 	);
 	@override String audioCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
-		one: '${count} Audio',
-		other: '${count} Audios',
+		one: '1 audio clip',
+		other: '${count} audio clips',
 	);
 	@override String videoCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
-		one: '${count} Video',
-		other: '${count} Videos',
+		one: '1 video',
+		other: '${count} videos',
 	);
 	@override String fileCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
-		one: '${count} File',
-		other: '${count} Files',
+		one: '1 file',
+		other: '${count} files',
 	);
 	@override String get images => 'Images';
 	@override String get videos => 'Videos';
@@ -1675,11 +1771,111 @@ class _Translations$media$en extends Translations$media$zh {
 	@override String get fit => 'Fit';
 	@override String get fullscreen => 'Full screen';
 	@override String get exitFullscreen => 'Exit full screen';
-	@override String back({required Object seconds}) => 'Back ${seconds} seconds';
-	@override String forward({required Object seconds}) => 'Forward ${seconds} seconds';
+	@override String back({required num seconds}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(seconds,
+		one: 'Back 1 second',
+		other: 'Back ${seconds} seconds',
+	);
+	@override String forward({required num seconds}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(seconds,
+		one: 'Forward 1 second',
+		other: 'Forward ${seconds} seconds',
+	);
 	@override String get speed => 'Playback speed';
 	@override String get mute => 'Mute';
 	@override String get unmute => 'Unmute';
+	@override String imagesSkipped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Selection limit reached. Skipped ${count} image.',
+		other: 'Selection limit reached. Skipped ${count} images.',
+	);
+}
+
+// Path: migration
+class _Translations$migration$en extends Translations$migration$zh {
+	_Translations$migration$en._(TranslationsEn root) : this._root = root, super.internal(root);
+
+	final TranslationsEn _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Upgrade data migration';
+	@override String get legacyTitle => 'Old diary data found';
+	@override String legacyIntro({required Object version}) => 'This device contains data from v${version}. Version 2.10.0 can no longer convert the old database. Your original data is intact on this device.';
+	@override String get legacyIntroUnknown => 'This device contains data from an earlier version. Version 2.10.0 can no longer convert the old database. Your original data is intact on this device.';
+	@override String get legacyDatabaseSize => 'Database size';
+	@override String get legacyMedia => 'Media and fonts';
+	@override String legacyMediaSummary({required num count, required Object size}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 file · ${size}',
+		other: '${count} files · ${size}',
+	);
+	@override String get legacyExport => 'Export data';
+	@override String get legacyAbandon => 'Continue without my old data';
+	@override String get legacyExporting => 'Exporting backup';
+	@override String legacyProgress({required num total, required Object done}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(total,
+		one: '${done} / 1 file processed',
+		other: '${done} / ${total} files processed',
+	);
+	@override String get legacyKeepOpen => 'Keep the app open. Cancellation takes effect after the current file finishes.';
+	@override String get legacyGenerated => 'Backup generated';
+	@override String get legacyGeneratedNote => 'The backup is still inside the app. Save a copy outside the app to keep it after uninstalling.';
+	@override String get legacyShare => 'Share backup';
+	@override String get legacyShareConfirmed => 'I’ve saved it';
+	@override String get legacySaved => 'Backup saved';
+	@override String legacySharedVerified({required Object name}) => 'You shared ${name}. Before uninstalling, check that the file is saved outside the app.';
+	@override String get legacyRecoverOne => '1. Uninstall Moodiary 2.10.0. Keep the backup file.';
+	@override String get legacyRecoverTwo => '2. Install version 2.7.3 and import the backup ZIP.';
+	@override String get legacyRecoverThree => '3. Update to 2.9.2 without uninstalling. Open the app and finish the migration.';
+	@override String get legacyRecoverFour => '4. Update to 2.10.0 without uninstalling.';
+	@override String get legacyOpenReleases => 'Open version downloads';
+	@override String get legacyFinishExit => 'Finish and exit app';
+	@override String get legacyExportFailed => 'Couldn’t export the backup';
+	@override String get legacySpaceError => 'There isn’t enough free space to create the backup. Free up space and try again.';
+	@override String legacyLargeFile({required Object name}) => '“${name}” is too large for this backup format (4 GiB limit). Save that file separately.';
+	@override String get legacyExportError => 'The app couldn’t read the source files or write the backup. Check the device storage and try again.';
+	@override String get legacyShareFailed => 'Couldn’t share the backup. Please try again.';
+	@override String get legacyOpenFailed => 'Couldn’t open the releases page.';
+	@override String get legacyProbeFailed => 'Couldn’t finish checking local data';
+	@override String get legacyProbeNote => 'Retry to check your data and resume startup.';
+	@override String get legacyAbandonConfirm => 'Confirm and give up old data';
+	@override String get legacyAbandonWarning => 'No backup has been confirmed outside the app. If you continue, you won’t be able to recover your old entries through this app.';
+	@override String get legacyAbandonSaved => 'Your backup has been saved. Continue using the app without your old entries?';
+	@override String get legacyUnderstand => 'I understand';
+	@override String get stepEditor => 'Entry format conversion';
+	@override String get stepEditorDesc => 'Converts old-format content to the new editor format; originals are backed up first';
+	@override String get contentIntro => 'The new editor needs your entries upgraded to a new format before you can continue.';
+	@override String get stepContent => 'Entry format upgrade';
+	@override String get stepContentDesc => 'Upgrades to the new editor format; all entries are backed up first';
+	@override String get contentDoneSubtitle => 'All entries now use the new format';
+	@override String get start => 'Start migration';
+	@override String get exit => 'Exit app';
+	@override String get landingNote => 'Do not exit the app during migration. No old data is deleted until migration succeeds.';
+	@override String get runningTitle => 'Migrating data';
+	@override String get runningSubtitle => 'Keep the app in the foreground and do not close it';
+	@override String get stageDone => _root.common.done;
+	@override String get stagePending => 'Not started';
+	@override String get stageFailed => 'Failed';
+	@override String stageFailedCount({required Object count}) => '${count} failed';
+	@override String get dataSafeNote => 'No old data is deleted until migration succeeds';
+	@override String get failedTitle => 'Some entries failed to migrate';
+	@override String failedSubtitle({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 entry failed to migrate; the rest are done. Originals are backed up — retrying loses nothing.',
+		other: '${count} entries failed to migrate; the rest are done. Originals are backed up — retrying loses nothing.',
+	);
+	@override String get errorTitle => 'Migration hit an error';
+	@override String get errorSubtitle => 'An error occurred during migration. Originals are backed up — retrying loses nothing.';
+	@override String get retry => _root.common.retry;
+	@override String get shareLog => 'Share failure log';
+	@override String get failedNote => 'The log contains only error details, never entry content. No old data is deleted until migration succeeds.';
+	@override String get doneTitle => 'Migration complete';
+	@override String get summaryDiaries => 'Entries';
+	@override String summaryDiariesCount({required Object count}) => '${count}';
+	@override String get summaryCategories => 'Categories';
+	@override String summaryCategoriesCount({required Object count}) => '${count}';
+	@override String get enter => 'Get started';
+	@override String get desktopIntro => 'Upgrading entries to the new editor format. Keep the app open until migration finishes.';
+	@override String get converted => 'Originals backed up and all legacy entries converted';
+	@override String get upgrading => 'Updating rich text and search indexes…';
+	@override String get verify => 'Verify data and start';
+	@override String get verifyDetail => 'Check entry counts and restore the main window';
+	@override String get waiting => 'Waiting';
+	@override String get desktopNote => 'Original data is kept until migration succeeds. If interrupted, migration can continue next time you open Moodiary.';
 }
 
 // Path: picker
@@ -1690,7 +1886,7 @@ class _Translations$picker$en extends Translations$picker$zh {
 
 	// Translations
 	@override String get recentAlbum => 'Recent';
-	@override String get done => 'Done';
+	@override String get done => _root.common.done;
 	@override String doneCount({required Object count, required Object max}) => 'Done ${count}/${max}';
 	@override String get limitedTip => 'The app can only access selected photos and videos';
 	@override String get limitedManage => 'Manage';
@@ -1700,12 +1896,8 @@ class _Translations$picker$en extends Translations$picker$zh {
 	@override String get a11ySelect => 'Select';
 	@override String get a11yUnselect => 'Deselect';
 	@override String get capture => 'Camera';
-	@override String get record => 'Record';
+	@override String get record => 'Record video';
 	@override String get captureFailed => 'Capture failed';
-	@override String imagesSkipped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
-		one: 'Selection limit reached. Skipped ${count} image.',
-		other: 'Selection limit reached. Skipped ${count} images.',
-	);
 }
 
 // Path: reminder
@@ -1726,7 +1918,7 @@ class _Translations$reminder$en extends Translations$reminder$zh {
 	@override String get noEnabledTimes => 'No times enabled';
 	@override String get addFirst => 'Add a reminder time';
 	@override String next({required Object day, required Object time}) => 'Next: ${day} at ${time}';
-	@override String get today => 'Today';
+	@override String get today => _root.common.today;
 	@override String get tomorrow => 'Tomorrow';
 	@override String get times => 'Reminder times';
 	@override String get add => 'Add a time';
@@ -1751,7 +1943,7 @@ class _Translations$reminder$en extends Translations$reminder$zh {
 		'Sa',
 		'Su',
 	];
-	@override String get daySeparator => ', ';
+	@override String get daySeparator => _root.common.listSep;
 	@override String get notifications => 'Notifications';
 	@override String get tapAction => 'When tapped';
 	@override String get openApp => 'Open the app';
@@ -1788,7 +1980,6 @@ class _Translations$share$en extends Translations$share$zh {
 
 	// Translations
 	@override String get sheetTitle => 'Share this entry';
-	@override String get sheetSubtitle => 'Export as an image or a document — this entry only';
 	@override String get optionImageSubtitle => 'Long image · can be saved to Photos';
 	@override String get optionMarkdownSubtitle => 'Plain text + assets';
 	@override String get optionDocxSubtitle => 'Keep editing in Word';
@@ -1802,7 +1993,10 @@ class _Translations$share$en extends Translations$share$zh {
 	@override String get saveToAlbum => 'Save to Photos';
 	@override String get share => 'Share';
 	@override String get savedToAlbum => 'Saved to Photos';
-	@override String savedToAlbumCount({required Object count}) => 'Saved ${count} images to Photos';
+	@override String savedToAlbumCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Saved 1 image to Photos',
+		other: 'Saved ${count} images to Photos',
+	);
 	@override String get saveToAlbumFailed => 'Could not save — check Photos permission';
 	@override String get subject => 'Shared from Moodiary';
 	@override String generating({required Object format}) => 'Generating ${format}…';
@@ -1818,11 +2012,11 @@ class _Translations$storage$en extends Translations$storage$zh {
 	@override String get title => 'Storage';
 	@override String get used => 'Used';
 	@override String get reclaimable => 'Can free';
-	@override String get media => 'Media';
+	@override String get media => _root.common.media;
 	@override String get cache => 'Cache';
 	@override String get database => 'Diary data';
 	@override String get model => 'Local models';
-	@override String get other => 'Other';
+	@override String get other => _root.common.other;
 	@override String get font => 'Fonts';
 	@override String get file => 'Files';
 	@override String get recommended => 'Recommended';
@@ -1832,23 +2026,29 @@ class _Translations$storage$en extends Translations$storage$zh {
 	@override String get irreversible => 'Can\'t be undone';
 	@override String get counting => 'Counting';
 	@override String scanning({required Object area}) => 'Counting · ${area}';
-	@override String fileCount({required Object count}) => '${count} files';
+	@override String fileCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 file',
+		other: '${count} files',
+	);
 	@override String get complete => 'Counted';
 	@override String cleanable({required Object size}) => 'Can clean ${size}';
 	@override String clean({required Object size}) => 'Free ${size}';
 	@override String get nothingSelected => 'Nothing selected';
 	@override String get allClean => 'All clean';
 	@override String freed({required Object size}) => 'Freed ${size}';
-	@override String confirmTitle({required Object count}) => 'Clean ${count} items?';
+	@override String confirmTitle({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Clean 1 item?',
+		other: 'Clean ${count} items?',
+	);
 	@override String get total => 'Total';
 	@override String warning({required Object names}) => '${names} will be permanently deleted';
-	@override String get cancel => 'Cancel';
+	@override String get cancel => _root.common.cancel;
 	@override String get confirm => 'Clean';
 	@override String get syncing => 'Syncing';
 	@override String get failed => 'Could not count storage';
-	@override String get retry => 'Retry';
+	@override String get retry => _root.common.retry;
 	@override String get cleanFailed => 'Could not clean. Try again.';
-	@override String get listSeparator => ', ';
+	@override String get listSeparator => _root.common.listSep;
 	@override String get showInFinder => 'Show in Finder';
 	@override String get showInExplorer => 'Show in File Explorer';
 	@override String dataDirectory({required Object path}) => 'Data folder: ${path}';
@@ -1869,7 +2069,10 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get cloudRecovery => 'This cloud requires a recovery key. Update the app to continue.';
 	@override String get cloudLegacy => 'Cloud encryption needs an upgrade';
 	@override String get cloudUpgrade => 'Another device may be upgrading the cloud. Continue the upgrade when it stops.';
-	@override String cloudWipe({required Object count}) => 'Cloud reset incomplete. ${count} files remaining.';
+	@override String cloudWipe({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Cloud reset incomplete. 1 file remaining.',
+		other: 'Cloud reset incomplete. ${count} files remaining.',
+	);
 	@override String get cloudMissing => 'Cloud index missing. Reset to upload the local copy again.';
 	@override String get cloudInvalid => 'Could not verify cloud state';
 	@override String get cloudAmbiguous => 'Encryption change incomplete';
@@ -1901,7 +2104,7 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get cloudResolve => 'Resolve';
 	@override String get cloudFinishDisable => 'Finish turning off';
 	@override String get cloudResumeEnable => 'Continue turning on';
-	@override String get cloudReset => 'Reset';
+	@override String get cloudReset => _root.common.reset;
 	@override String get cloudSet => 'Set';
 	@override String get cloudUpgradeAction => 'Upgrade';
 	@override String get cloudUpgradeIntro => 'Upgrade cloud encryption';
@@ -1920,20 +2123,29 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get keyMismatch => 'Passwords don’t match';
 	@override String get cloudCleanup => 'Could not verify cleanup. Some plaintext files may remain.';
 	@override String get cloudOptions => 'Check the settings for all cloud destinations first.';
-	@override String cloudDeferred({required Object count}) => '${count} changes deferred until diaries close';
-	@override String get cloudResend => 'Close the diaries and send again.';
+	@override String cloudDeferred({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 change deferred until entries close',
+		other: '${count} changes deferred until entries close',
+	);
+	@override String get cloudResend => 'Close the entries and send again.';
 	@override String get cloudPassword => 'Changing the password only rewraps the key. If you suspect your password was exposed, choose “Reset cloud” and then “Replace key”.';
 	@override String get keySaved => 'Encryption password set';
 	@override String get cloudResetPlain => 'Turn off encryption';
 	@override String get keyLocalOffMessage => 'This device will remove its key. Cloud data will stay unencrypted.';
 	@override String get cloudLocal => 'Keep local key';
 	@override String get cloudOther => 'Update the app on your other devices to keep syncing.';
-	@override String cloudGuide({required Object count}) => 'The upgrade binds each file to its path to prevent substitution. It will download and re-encrypt ${count} files. Use Wi-Fi, connect to power and keep the app in the foreground.';
+	@override String cloudGuide({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'The upgrade binds each file to its path to prevent substitution. It will download and re-encrypt 1 file. Use Wi-Fi, connect to power and keep the app in the foreground.',
+		other: 'The upgrade binds each file to its path to prevent substitution. It will download and re-encrypt ${count} files. Use Wi-Fi, connect to power and keep the app in the foreground.',
+	);
 	@override String get cloudStart => 'Start upgrade';
 	@override String get cloudLater => 'Later';
 	@override String get cloudPause => 'Pause';
 	@override String get cloudDone => 'Upgrade complete';
-	@override String cloudRejected({required Object count}) => '${count} cloud files failed encryption checks';
+	@override String cloudRejected({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 cloud file failed encryption checks',
+		other: '${count} cloud files failed encryption checks',
+	);
 	@override String get cloudSource => 'Save the files again on the original device or reset the cloud.';
 	@override String get cloudUnknown => 'Cloud encryption status unknown';
 	@override String get cloudAdopt => 'Unlock and use the cloud key';
@@ -1942,8 +2154,8 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get cloudChanged => 'Cloud data changed. Check its status and try again.';
 	@override String get cloudRotateWarning => 'Replacing the key will cause a key conflict on your other cloud destinations.';
 	@override String get backupSyncWebdav => 'WebDAV';
-	@override String get backupSyncWebdavNoOption => 'Not Configured';
-	@override String get backupSyncWebdavOption => 'Configured';
+	@override String get backupSyncWebdavNoOption => _root.common.notConfigured;
+	@override String get backupSyncWebdavOption => _root.common.configured;
 	@override String get webdavOptionServer => 'Server address';
 	@override String get webdavOptionUsername => 'Username';
 	@override String get webdavOptionPassword => 'Password';
@@ -1951,15 +2163,15 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get s3OptionEndpoint => 'Endpoint';
 	@override String get s3OptionRegion => 'Region';
 	@override String get s3OptionBucket => 'Bucket';
-	@override String get s3OptionAccessKey => 'Access Key';
-	@override String get s3OptionSecretKey => 'Secret Key';
+	@override String get s3OptionAccessKey => 'Access key';
+	@override String get s3OptionSecretKey => 'Secret key';
 	@override String get s3OptionUseSsl => 'Use HTTPS';
 	@override String get sectionConnection => 'Connection';
 	@override String get sectionCredentials => 'Credentials';
 	@override String get sectionOptions => 'Options';
 	@override String get configClear => 'Clear settings';
 	@override String get configClearConfirmTitle => 'Clear settings?';
-	@override String get configClearConfirmMessage => 'Syncing with this backend stops. Diaries on this device are untouched.';
+	@override String get configClearConfirmMessage => 'Syncing with this backend stops. Entries on this device are untouched.';
 	@override String get configCleared => 'Settings cleared';
 	@override String fieldRequired({required String field}) => '${field} is required';
 	@override String get fieldOptional => 'Optional';
@@ -1973,7 +2185,6 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get test => 'Test';
 	@override String get connectOk => 'Connected';
 	@override String connectFailed({required Object error}) => 'Could not connect: ${error}';
-	@override String get configureFirst => 'Finish the configuration first';
 	@override String doneToast({required Object message}) => 'Done: ${message}';
 	@override String failedToast({required Object message}) => 'Failed: ${message}';
 	@override String get stopping => 'Stopping…';
@@ -2009,17 +2220,18 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String seconds({required Object count}) => '${count}s';
 	@override String minutes({required Object count}) => '${count} min';
 	@override String minutesSeconds({required Object minutes, required Object seconds}) => '${minutes} min ${seconds}s';
-	@override String get logPickDate => 'Pick a date';
-	@override String get logFilterByDate => 'Filter by date';
-	@override String get logToday => 'Today';
+	@override String get logToday => _root.common.today;
 	@override String get logTodaySuffix => ' (today)';
 	@override String get logClear => 'Clear the log';
 	@override String get logClearMessage => 'This deletes the in-memory event stream and every daily jsonl file. It cannot be undone.';
-	@override String logEventCount({required Object count}) => '${count} events';
+	@override String logEventCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 event',
+		other: '${count} events',
+	);
 	@override String get logEmpty => 'No sync events on this date';
 	@override String logGroupCount({required Object kind, required Object count}) => '${kind} · ${count}';
 	@override String get logDetail => 'Event details';
-	@override String get logCopy => 'Copy';
+	@override String get logCopy => _root.common.copy;
 	@override String get kindSyncStart => 'Sync started';
 	@override String get kindSyncEnd => 'Sync finished';
 	@override String get kindManifestRead => 'Manifest read';
@@ -2037,11 +2249,11 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get kindTagSkip => 'Tag skipped';
 	@override String get kindCategoryTombstonePush => 'Category deletion pushed';
 	@override String get kindCategoryTombstonePull => 'Category deletion pulled';
-	@override String get kindPlaceUpload => 'Place upload';
-	@override String get kindPlaceDownload => 'Place download';
+	@override String get kindPlaceUpload => 'Place uploaded';
+	@override String get kindPlaceDownload => 'Place downloaded';
 	@override String get kindPlaceSkip => 'Place skipped';
 	@override String get kindPlaceTombstonePush => 'Place deletion pushed';
-	@override String get kindPlaceTombstonePull => 'Place deletion applied';
+	@override String get kindPlaceTombstonePull => 'Place deletion pulled';
 	@override String get kindMediaUpload => 'Media uploaded';
 	@override String get kindMediaDownload => 'Media downloaded';
 	@override String get kindMediaSkip => 'Media skipped';
@@ -2072,7 +2284,7 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get reasonRenewFailed => 'Lease renewal failed';
 	@override String get reasonReleaseFailed => 'Lock release failed';
 	@override String get reasonDecodeFailed => 'Malformed remote object';
-	@override String get reasonUnknownTombstone => 'Unrecognised deletion record';
+	@override String get reasonUnknownTombstone => 'Unrecognized deletion record';
 	@override String get reasonStopped => 'Stopped';
 	@override String get reasonAborted => 'Aborted';
 	@override String get statusTitle => 'Sync status';
@@ -2082,12 +2294,11 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get statusNoBackend => 'No sync backend configured';
 	@override String get statusNoBackendDetail => 'Set one up under Backup and sync';
 	@override String get statusSynced => 'Synced';
-	@override String get statusLastSync => 'Last synced ';
 	@override String get statusNever => 'Never synced';
 	@override String get rowDiary => 'Entries';
 	@override String get rowCategory => 'Categories';
 	@override String get rowTag => 'Tags';
-	@override String get rowMedia => 'Media';
+	@override String get rowMedia => _root.common.media;
 	@override String get statusRunning => 'Syncing';
 	@override String get lanTransferEncrypted => 'Transfers are encrypted end to end';
 	@override String get lanSendTitle => 'Send over the local network';
@@ -2109,8 +2320,8 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get lanSendCompletedUpToDate => 'Transfer complete. The other device is up to date.';
 	@override String lanSendCompleted({required Object diaries, required Object categories, required Object tags}) => 'Transfer complete: ${diaries} · ${categories} · ${tags}';
 	@override String lanSentDiaries({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
-		one: '${count} diary entry',
-		other: '${count} diary entries',
+		one: '1 entry',
+		other: '${count} entries',
 	);
 	@override String lanSentCategories({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
 		one: '${count} category',
@@ -2128,7 +2339,19 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get lanPinHelp => 'Enter it on the sending device · tap to copy';
 	@override String get lanAddressCopied => 'Address copied';
 	@override String get lanUpToDate => 'Already up to date — nothing changed';
-	@override String lanReceived({required Object diary, required Object category, required Object tag}) => '${diary} entries · ${category} categories · ${tag} tags';
+	@override String lanReceivedDiaries({required num diary}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(diary,
+		one: '1 entry',
+		other: '${diary} entries',
+	);
+	@override String lanReceivedCategories({required num category}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(category,
+		one: '1 category',
+		other: '${category} categories',
+	);
+	@override String lanReceivedTags({required num tag}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(tag,
+		one: '1 tag',
+		other: '${tag} tags',
+	);
+	@override String lanReceived({required num diary, required num category, required num tag}) => '${_root.sync.lanReceivedDiaries(diary: diary)} · ${_root.sync.lanReceivedCategories(category: category)} · ${_root.sync.lanReceivedTags(tag: tag)}';
 	@override String lanReceivedFailed({required Object base, required Object failed}) => '${base} (${failed} failed)';
 	@override String get lanWaiting => 'Waiting for the sender to connect…';
 	@override String get lanReceiving => 'Receiving';
@@ -2151,7 +2374,7 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get keyNew => 'New password';
 	@override String get keyChanged => 'Password changed';
 	@override String get keyEncryptCloudTitle => 'Encrypt cloud data?';
-	@override String get keyEncryptCloudMessage => 'Existing diaries, categories and media in the cloud will be encrypted, with the key protected by your password.';
+	@override String get keyEncryptCloudMessage => 'Existing entries, categories and media in the cloud will be encrypted, with the key protected by your password.';
 	@override String get keyContinue => 'Continue';
 	@override String keyWriteFailed({required Object error}) => 'Could not write the key to the cloud: ${error}';
 	@override String get keyEncryptionOn => 'Encryption is on';
@@ -2167,28 +2390,26 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get keyResetMessage => 'Clears the cloud; local data is kept.';
 	@override String get keyResetConfirm => 'Clear and reset';
 	@override String get keyWiping => 'Clearing cloud';
-	@override String keyWiped({required Object count}) => 'Cleared ${count} files';
-	@override String keyWipePartial({required Object failed}) => '${failed} files could not be deleted; reset again later';
+	@override String keyWiped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: 'Cleared 1 file',
+		other: 'Cleared ${count} files',
+	);
+	@override String keyWipePartial({required num failed}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(failed,
+		one: '1 file could not be deleted; reset again later',
+		other: '${failed} files could not be deleted; reset again later',
+	);
 	@override String get keyRemoteDecryptedTitle => 'Cloud isn\'t encrypted';
 	@override String get keyRemoteDecryptedEncrypt => 'Re-encrypt cloud data';
 	@override String get keyRemoteDecryptedTurnOff => 'Turn off encryption here';
-	@override String get errRemoteDecrypted => 'The cloud is plain text while encryption is on here. Sync paused; resolve it in sync settings.';
 	@override String get errKeyConflict => 'The remote is encrypted with a different key that this device cannot open. Sync stopped so the remote key file is not overwritten.';
 	@override String get lanReceiveHint => 'The sender usually finds this device on its own; the address above can also be typed in by hand. Keep this page open while receiving.';
 	@override String get errKeyfileCorrupt => 'The remote key file is corrupt (not a JSON object)';
-	@override String get errKeyfileKdfMissing => 'The remote key file is corrupt (KDF parameters missing)';
-	@override String get errKeyfileKdfRange => 'The remote key file\'s KDF parameters are out of the allowed range';
-	@override String errKeyfileParse({required Object error}) => 'Could not parse the remote key file: ${error}';
-	@override String get errKeyfileFields => 'The remote key file is corrupt (fields missing)';
-	@override String errKeyfileVersion({required Object version, required Object supported}) => 'The remote key file is too new (v${version}; this build supports up to v${supported}). Update the app.';
 	@override String errManifestVersion({required Object remote, required Object local}) => 'Backup format version mismatch: the data is v${remote}, this device supports v${local}. Open it with a matching version rather than letting this one overwrite it';
 	@override String get errManifestEntriesCorrupt => 'The backup manifest\'s entries field is corrupt (not an object); stopped to avoid losing entries';
 	@override String get errDecryptFailed => 'Could not decrypt the file — the key may not match';
 	@override String get errManifestCorrupt => 'The remote manifest is corrupt (not a JSON object). Sync was stopped so remote entries are not lost.';
-	@override String get errManifestReCipher => 'The remote manifest is malformed and cannot be re-encrypted';
 	@override String get errManifestRace => 'Another device overwrote the manifest while it was being written; re-encryption was stopped';
 	@override String get errManifestRacePush => 'Another device overwrote the manifest while it was being written, so this push was stopped. Nothing was damaged locally or on the remote — try again.';
-	@override String get errKeyfileOwnerUnknown => 'Could not tell who owns the remote key file (the manifest is unreadable or corrupt). Sync stopped so it is not overwritten.';
 	@override String get errKeyfileNoLocalCache => 'This device has no cached key file (keys.json). Set an encryption password in Backup and sync and try again.';
 	@override String errMediaNameInvalid({required Object name}) => 'Invalid media name, entry skipped: ${name}';
 	@override String get errNotBackup => 'Not a Moodiary backup file';
@@ -2207,7 +2428,6 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String errReadRemote({required Object key, required Object error}) => 'Could not read the remote object (${key}): ${error}';
 	@override String errCreateRemote({required Object key, required Object error}) => 'Could not create the remote object (${key}): ${error}';
 	@override String get errNoBackend => 'No sync backend configured';
-	@override String get errManifestBroken => 'The remote manifest is malformed';
 	@override String uploading({required Object backend}) => 'Uploading / exporting: ${backend}';
 	@override String downloading({required Object backend}) => 'Downloading / importing: ${backend}';
 	@override String syncing({required Object backend}) => 'Syncing: ${backend}';
@@ -2215,12 +2435,37 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String pendingNew({required Object count}) => '${count} to download';
 	@override String pendingUpdate({required Object count}) => '${count} to update';
 	@override String get warnRemoteEmpty => 'The remote is empty — nothing has been uploaded yet';
-	@override String warnFailedSkipped({required Object count}) => '${count} items failed and were skipped';
-	@override String warnMediaFailed({required Object count}) => '${count} media file(s) could not be downloaded; images or audio may be missing from those entries';
+	@override String warnFailedSkipped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 item failed and was skipped',
+		other: '${count} items failed and were skipped',
+	);
+	@override String warnMediaFailed({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 media file could not be downloaded; images or audio may be missing from that entry',
+		other: '${count} media files could not be downloaded; images or audio may be missing from those entries',
+	);
 	@override String get warnStopped => 'Stopped by you — the rest will continue on the next sync';
 	@override String warnFailedCount({required Object count}) => '${count} failed';
-	@override String reCipherSummary({required Object diary, required Object category, required Object tag, required Object media, required Object ms}) => '${diary} entries + ${category} categories + ${tag} tags + ${media} files (${ms}ms)';
-	@override String reCipherFailedSuffix({required Object base, required Object failed}) => '${base}\n${failed} objects failed and were skipped';
+	@override String reCipherSummaryDiaries({required num diary}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(diary,
+		one: '1 entry',
+		other: '${diary} entries',
+	);
+	@override String reCipherSummaryCategories({required num category}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(category,
+		one: '1 category',
+		other: '${category} categories',
+	);
+	@override String reCipherSummaryTags({required num tag}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(tag,
+		one: '1 tag',
+		other: '${tag} tags',
+	);
+	@override String reCipherSummaryMedia({required num media}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(media,
+		one: '1 file',
+		other: '${media} files',
+	);
+	@override String reCipherSummary({required Object ms, required num diary, required num category, required num tag, required num media}) => '${_root.sync.reCipherSummaryDiaries(diary: diary)} + ${_root.sync.reCipherSummaryCategories(category: category)} + ${_root.sync.reCipherSummaryTags(tag: tag)} + ${_root.sync.reCipherSummaryMedia(media: media)} (${ms}ms)';
+	@override String reCipherFailedSuffix({required num failed, required Object base}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(failed,
+		one: '${base}\n1 object failed and was skipped',
+		other: '${base}\n${failed} objects failed and were skipped',
+	);
 	@override String get stepPrepare => 'Preparing';
 	@override String stepDiary({required Object id}) => 'Entry ${id}';
 	@override String stepCategory({required Object id}) => 'Category ${id}';
@@ -2231,22 +2476,45 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get stepManifest => 'Writing the manifest';
 	@override String get statusPartial => 'Sync incomplete';
 	@override String get summaryUpToDate => 'Nothing to sync';
-	@override String summaryUploadedDiaries({required Object count}) => '${count} diaries uploaded';
-	@override String summaryUploadedCategories({required Object count}) => '${count} categories uploaded';
-	@override String summaryUploadedTags({required Object count}) => '${count} tags uploaded';
-	@override String summaryDownloadedDiaries({required Object count}) => '${count} diaries downloaded';
-	@override String summaryDownloadedCategories({required Object count}) => '${count} categories downloaded';
-	@override String summaryDownloadedTags({required Object count}) => '${count} tags downloaded';
-	@override String summaryMedia({required Object count}) => '${count} media files';
+	@override String summaryUploadedDiaries({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 entry uploaded',
+		other: '${count} entries uploaded',
+	);
+	@override String summaryUploadedCategories({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 category uploaded',
+		other: '${count} categories uploaded',
+	);
+	@override String summaryUploadedTags({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 tag uploaded',
+		other: '${count} tags uploaded',
+	);
+	@override String summaryDownloadedDiaries({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 entry downloaded',
+		other: '${count} entries downloaded',
+	);
+	@override String summaryDownloadedCategories({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 category downloaded',
+		other: '${count} categories downloaded',
+	);
+	@override String summaryDownloadedTags({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 tag downloaded',
+		other: '${count} tags downloaded',
+	);
+	@override String summaryMedia({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 media file',
+		other: '${count} media files',
+	);
 	@override String get lanAuthLocked => 'Too many incorrect pairing codes. This session is locked — start receiving again to get a new code.';
 	@override String errWriteRemote({required Object key, required Object error}) => 'Failed to write remote object (${key}): ${error}';
 	@override String errDeleteRemote({required Object key, required Object error}) => 'Failed to delete remote object (${key}): ${error}';
 	@override String errListRemote({required Object error}) => 'Failed to list remote objects: ${error}';
 	@override String errStatRemote({required Object key, required Object error}) => 'Failed to query remote object (${key}): ${error}';
-	@override String errBucketMissing({required Object bucket}) => 'Bucket "${bucket}" does not exist';
-	@override String syncingAuto({required Object backend}) => 'Auto-syncing: ${backend}';
-	@override String elapsedSeconds({required Object seconds}) => '${seconds} s';
-	@override String pendingLocal({required Object count}) => '${count} diaries waiting to upload';
+	@override String errBucketMissing({required Object bucket}) => 'Bucket “${bucket}” does not exist';
+	@override String elapsedSeconds({required Object seconds}) => '${seconds}s';
+	@override String pendingLocal({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 entry waiting to upload',
+		other: '${count} entries waiting to upload',
+	);
 	@override String get healthConnected => 'Connected';
 	@override String healthUnreachable({required Object backend}) => 'Cannot reach ${backend}';
 	@override String get healthAuthFailed => 'Username or password no longer works';
@@ -2267,8 +2535,8 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get consoleTitle => 'Sync';
 	@override String autoSyncEvery({required Object interval}) => 'Auto sync · every ${interval}';
 	@override String get autoSyncOff => 'Auto sync is off';
-	@override String nextPollIn({required Object minutes, required Object seconds}) => 'in ${minutes} min ${seconds} s';
-	@override String nextPollInSeconds({required Object seconds}) => 'in ${seconds} s';
+	@override String nextPollIn({required Object minutes, required Object seconds}) => 'in ${minutes} min ${seconds}s';
+	@override String nextPollInSeconds({required Object seconds}) => 'in ${seconds}s';
 	@override String remoteCount({required Object count}) => 'remote ${count}';
 	@override String get logHealth => 'Connection';
 	@override String lastSuccess({required Object time}) => 'last success ${time}';
@@ -2290,11 +2558,11 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get eventHistory => 'Sync history';
 	@override String get editKeyAfterSync => 'Encryption settings can be changed after syncing';
 	@override String get openSettings => 'Backup and sync settings…';
-	@override String checkedAt({required Object time}) => 'Check ${time}';
+	@override String checkedAt({required Object time}) => 'Next check ${time}';
 	@override String get viewLiveLog => 'View live log';
 	@override String get statusOffline => 'Offline';
-	@override String get offlineHint => 'Diaries are saved locally and will sync when you reconnect.';
-	@override String get localOnlyHint => 'Diaries are saved locally.';
+	@override String get offlineHint => 'Entries are saved locally and will sync when you reconnect.';
+	@override String get localOnlyHint => 'Entries are saved locally.';
 	@override String get reconnectAction => 'Check connection again';
 	@override String get useLanSync => 'Sync over LAN';
 	@override String get retrySync => 'Retry sync';
@@ -2308,6 +2576,17 @@ class _Translations$sync$en extends Translations$sync$zh {
 	@override String get lanCopyAddress => 'Copy address';
 	@override String get lanCopyPin => 'Copy pairing code';
 	@override String get lanPairHint => 'Enter these six digits on the sending device’s LAN send page to begin.';
+	@override String get localArchiveBackend => 'Local backup';
+	@override String healthStatusSince({required Object status, required Object time}) => '${status} (${time})';
+	@override String get errLanPinMismatch => 'Incorrect pairing code';
+	@override String get errLanPeerBusy => 'The other device is busy, try again in a moment';
+	@override String errLanPeerFailedStatus({required Object status}) => 'The other device failed (${status})';
+	@override String errLanPeerFailedDetail({required Object detail}) => 'The other device failed: ${detail}';
+	@override String get errLanUploadInterrupted => 'Transfer interrupted — make sure the other device is still on the receive screen and try again';
+	@override String get errLanTimeout => 'Connection timed out — check the address and network';
+	@override String get errLanUnreachable => 'Couldn\'t reach the other device — make sure both devices are on the same Wi-Fi';
+	@override String errLanNetwork({required Object message}) => 'Network error: ${message}';
+	@override String get errLanUnknownEndpoint => 'Unknown endpoint';
 }
 
 // Path: ui
@@ -2317,8 +2596,8 @@ class _Translations$ui$en extends Translations$ui$zh {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
-	@override String get imageBrowserSave => 'Save to gallery';
-	@override String get imageBrowserSaved => 'Saved to gallery';
+	@override String get imageBrowserSave => 'Save to Photos';
+	@override String get imageBrowserSaved => 'Saved to Photos';
 	@override String get imageBrowserSaveFailed => 'Save failed';
 	@override String get imageBrowserInfo => 'Image info';
 	@override String get imageBrowserInfoUrl => 'URL';
@@ -2338,7 +2617,7 @@ class _Translations$ui$en extends Translations$ui$zh {
 	@override String get videoPlayerReplay => 'Replay';
 	@override String get videoPlayerBrightness => 'Brightness';
 	@override String get videoPlayerVolume => 'Volume';
-	@override String videoPlayerSpeedBoost({required Object speed}) => 'Playing at ${speed}×';
+	@override String videoPlayerSpeedBoost({required String speed}) => 'Playing at ${speed}×';
 }
 
 // Path: editor.toolbar
@@ -2351,9 +2630,9 @@ class _Translations$editor$toolbar$en extends Translations$editor$toolbar$zh {
 	@override String get insert => 'Insert';
 	@override String get format => 'Format';
 	@override String get task => 'To-do';
-	@override String get image => 'Image';
+	@override String get image => _root.common.image;
 	@override String get link => 'Link';
-	@override String get diaryLink => 'Diary link';
+	@override String get diaryLink => 'Entry link';
 	@override String get showKeyboard => 'Show keyboard';
 	@override String get hideKeyboard => 'Hide keyboard';
 	@override String get bold => 'Bold';
@@ -2375,9 +2654,9 @@ class _Translations$editor$toolbar$en extends Translations$editor$toolbar$zh {
 	@override String get blocks => 'Blocks';
 	@override String get gallery => 'Photos';
 	@override String get camera => 'Camera';
-	@override String get video => 'Video';
+	@override String get video => _root.common.video;
 	@override String get record => 'Record';
-	@override String get audio => 'Audio';
+	@override String get audio => _root.common.audio;
 	@override String get attachment => 'File';
 	@override String get table => 'Table';
 	@override String get divider => 'Divider';
@@ -2387,9 +2666,9 @@ class _Translations$editor$toolbar$en extends Translations$editor$toolbar$zh {
 	@override String get original => 'Original';
 	@override String get moveUp => 'Move up';
 	@override String get moveDown => 'Move down';
-	@override String get delete => 'Delete';
+	@override String get delete => _root.common.delete;
 	@override String get open => 'Open';
-	@override String get rename => 'Rename';
+	@override String get rename => _root.common.rename;
 	@override String get style => 'Style';
 	@override String get dividerSolid => 'Solid';
 	@override String get dividerDashed => 'Dashed';
@@ -2419,7 +2698,7 @@ class _Translations$editor$toolbar$en extends Translations$editor$toolbar$zh {
 	@override String get editLinkTitle => 'Edit link';
 	@override String get linkText => 'Text';
 	@override String get linkUrl => 'URL';
-	@override String get undo => 'Undo';
+	@override String get undo => _root.common.undo;
 	@override String get redo => 'Redo';
 	@override String get find => 'Find';
 	@override String get findHint => 'Find';
@@ -2453,7 +2732,7 @@ class _Translations$editor$content$en extends Translations$editor$content$zh {
 	// Translations
 	@override String get audioProgress => 'Audio progress';
 	@override String get videoProgress => 'Video progress';
-	@override String get codeCopy => 'Copy';
+	@override String get codeCopy => _root.common.copy;
 	@override String get codeCopied => 'Copied';
 	@override String get bodyPlaceholder => 'Text';
 	@override String get codeAutoDetect => 'Auto-detect';
@@ -2472,11 +2751,11 @@ class _Translations$editor$meta$en extends Translations$editor$meta$zh {
 	@override String get mood => 'Mood';
 	@override String get weather => 'Weather';
 	@override String get place => 'Location';
-	@override String get category => 'Category';
+	@override String get category => _root.common.category;
 	@override String get tag => 'Tag';
 	@override String get addTag => 'Add tag';
 	@override String get removeTag => 'Remove tag';
-	@override String get moodUnset => 'Not recorded';
+	@override String get moodUnset => _root.common.moodUnset;
 	@override String get moodClear => 'Don\'t record';
 }
 

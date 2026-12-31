@@ -7,7 +7,6 @@ import 'package:moodiary_desktop/app/shell/desktop_scope.dart';
 import 'package:moodiary_desktop/app/shell/desktop_shell.dart';
 import 'package:moodiary_desktop/app/shell/navigation.dart';
 import 'package:moodiary_diary/moodiary_diary.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_lock/moodiary_lock.dart';
 import 'package:moodiary_migration/moodiary_migration.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
@@ -18,7 +17,6 @@ import 'package:mui/mui.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(setupPluralResolvers);
   setUp(() {
     KVStore.installForTesting(MemoryKVStorage());
     SecureKVStore.installForTesting(MemorySecureKVStorage());
@@ -54,22 +52,20 @@ void main() {
             moodiaryDatabaseProvider.overrideWithValue(db),
             appLockEnabledProvider.overrideWithValue(true),
           ],
-          child: TranslationProvider(
-            child: Consumer(
-              builder: (context, ref, _) {
-                router = ref.watch(appRouterProvider);
-                return DesktopScope(
-                  host: host,
-                  child: MuiApp.router(
-                    theme: buildMuiTheme(
-                      brightness: .light,
-                      density: const MuiDensity.pointer(),
-                    ),
-                    routerConfig: router,
+          child: Consumer(
+            builder: (context, ref, _) {
+              router = ref.watch(appRouterProvider);
+              return DesktopScope(
+                host: host,
+                child: MuiApp.router(
+                  theme: buildMuiTheme(
+                    brightness: .light,
+                    density: const MuiDensity.pointer(),
                   ),
-                );
-              },
-            ),
+                  routerConfig: router,
+                ),
+              );
+            },
           ),
         ),
       );

@@ -30,21 +30,19 @@ void main() {
     const text =
         'First paragraph\n\nSecond paragraph\n\n```dart\n$code\n```\n\n- apple\n- pear';
     await tester.pumpWidget(
-      TranslationProvider(
-        child: const MuiTestApp(
-          home: MScaffold(
-            body: AssistantBubble(
-              text: text,
-              reasoning: '',
-              thinkingMillis: 0,
-              thinkingActive: false,
-              inputTokens: 0,
-              outputTokens: 0,
-              toolCalls: [],
-              diaryCitations: [],
-              streaming: false,
-              showUsage: false,
-            ),
+      const MuiTestApp(
+        home: MScaffold(
+          body: AssistantBubble(
+            text: text,
+            reasoning: '',
+            thinkingMillis: 0,
+            thinkingActive: false,
+            inputTokens: 0,
+            outputTokens: 0,
+            toolCalls: [],
+            diaryCitations: [],
+            streaming: false,
+            showUsage: false,
           ),
         ),
       ),

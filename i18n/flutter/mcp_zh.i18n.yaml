@@ -1,0 +1,59 @@
+pageTitle: MCP 服务
+statusStopped: 已关闭
+statusStarting: 启动中…
+statusRunning: 运行中
+endpointCopied: 地址已复制
+tokenTitle: 令牌
+copy: '@:common.copy'
+tokenCopied: 令牌已复制
+tokenRegenerate: 重新生成令牌
+tokenRegenerateTitle: 重新生成访问令牌？
+tokenRegenerateMessage: 旧令牌会立即失效，已连接的客户端需要换用新令牌。
+tokenRegenerateConfirm: 重新生成
+tokenRegenerated: 已生成新令牌
+securityHint: 持有令牌即可读写你的日记
+lanTitle: 局域网访问
+lanConfirmTitle: 开启局域网访问？
+lanConfirmMessage: 同一网络中的其他人可能看到传输内容，包括令牌和日记。请仅在可信网络中开启。
+lanConfirm: 开启
+portTitle: 端口
+portInUse: '端口 {port} 已被占用'
+portInvalid: 请输入 1024–65535 之间的数字
+keepAliveNotificationText: MCP 服务运行中
+keepAliveStop: 停止
+keepAliveChannelName: MCP 服务
+keepAlivePermissionTitle: 后台运行
+keepAlivePermissionSummary: '{granted}/{total}'
+keepAlivePermissionReady: 已就绪
+keepAliveBatteryTitle: 电池优化
+keepAliveNotificationPermissionTitle: 通知
+keepAliveOpenSettings: 应用设置
+keepAliveDone: '@:common.done'
+keepAliveRequestFailed: 无法打开系统设置，请前往应用信息手动开启
+statusFailedTitle: 启动失败
+microLocal: 仅本机
+microPort: '端口 {port}'
+addressLocal: 本机
+addressLan: 局域网
+lanOff: 未开启
+noWifi: 未连接 Wi-Fi
+copyAddress: 复制地址
+copyConfig: 复制客户端配置
+configCopied: 配置已复制
+groupSettings: 设置
+keepAliveBatteryOff: 已关闭
+keepAliveBatteryTurnOff: 去关闭
+keepAliveNotificationsOn: 已开启
+keepAliveNotificationsTurnOn: 去开启
+service: 服务
+enable: 启用 MCP 服务
+localAddress: 本机地址
+lanAddress: 局域网地址
+clientConfig: 客户端配置
+configHint: 包含 URL 与 Bearer 令牌，用于 Claude Desktop / Cursor
+offHint: 开启服务后即可从 Claude Desktop / Cursor 连接本机日记库
+copyConfigShort: 复制配置
+lanHint: 仅在可信网络中开启
+portConflict: '{port}（冲突）'
+portHint: '端口 {port} 已被占用，请在下方更换端口后重试'
+tokenHint: '请将其作为 HTTP Header 中的 Authorization: Bearer 令牌使用。重新生成后旧令牌将立即失效。'

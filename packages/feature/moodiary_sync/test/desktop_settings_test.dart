@@ -25,7 +25,6 @@ class _Log extends Fake implements SyncLogger {
 }
 
 void main() {
-  setUpAll(setupPluralResolvers);
   setUp(() {
     KVStore.installForTesting(MemoryKVStorage());
     SecureKVStore.installForTesting(MemorySecureKVStorage());
@@ -70,9 +69,7 @@ void main() {
             ),
           ),
         ],
-        child: TranslationProvider(
-          child: MuiTestApp(density: const MuiDensity.pointer(), home: child),
-        ),
+        child: MuiTestApp(density: const MuiDensity.pointer(), home: child),
       ),
     );
     await tester.pump();

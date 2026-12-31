@@ -41,20 +41,20 @@ class _MobileMcpKeepAliveSheetState
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n.app;
+    final l10n = context.l10n;
     final tiles = [
       for (final status in _statuses) _permissionTile(context, status),
       MListTile(
-        title: l10n.mcpKeepAliveOpenSettings,
+        title: l10n.mcp.keepAliveOpenSettings,
         leading: const Icon(LucideIcons.settings),
         trailing: const Icon(LucideIcons.externalLink, size: 20),
         onTap: () => unawaited(_openSettings()),
       ),
     ];
     return MSheetScaffold<void>(
-      title: l10n.mcpKeepAlivePermissionTitle,
+      title: l10n.mcp.keepAlivePermissionTitle,
       icon: LucideIcons.batteryCharging,
-      actions: [MAction(label: l10n.mcpKeepAliveDone, isPrimary: true)],
+      actions: [MAction(label: l10n.mcp.keepAliveDone, isPrimary: true)],
       child: MListGroup(children: tiles),
     );
   }
@@ -64,19 +64,19 @@ class _MobileMcpKeepAliveSheetState
     KeepAlivePermissionStatus status,
   ) {
     final theme = context.theme;
-    final l10n = context.l10n.app;
+    final l10n = context.l10n;
     final (title, icon, done, action) = switch (status.permission) {
       KeepAlivePermission.batteryOptimization => (
-        l10n.mcpKeepAliveBatteryTitle,
+        l10n.mcp.keepAliveBatteryTitle,
         LucideIcons.batteryCharging,
-        l10n.mcpKeepAliveBatteryOff,
-        l10n.mcpKeepAliveBatteryTurnOff,
+        l10n.mcp.keepAliveBatteryOff,
+        l10n.mcp.keepAliveBatteryTurnOff,
       ),
       KeepAlivePermission.notifications => (
-        l10n.mcpKeepAliveNotificationPermissionTitle,
+        l10n.mcp.keepAliveNotificationPermissionTitle,
         LucideIcons.bell,
-        l10n.mcpKeepAliveNotificationsOn,
-        l10n.mcpKeepAliveNotificationsTurnOn,
+        l10n.mcp.keepAliveNotificationsOn,
+        l10n.mcp.keepAliveNotificationsTurnOn,
       ),
     };
     return MListTile(
@@ -106,7 +106,7 @@ class _MobileMcpKeepAliveSheetState
     } catch (e, s) {
       logger.e('申请后台保活权限失败', error: e, stackTrace: s);
       if (mounted) {
-        toast.error(message: context.l10n.app.mcpKeepAliveRequestFailed);
+        toast.error(message: context.l10n.mcp.keepAliveRequestFailed);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -120,7 +120,7 @@ class _MobileMcpKeepAliveSheetState
     } catch (e, s) {
       logger.e('打开应用信息页失败', error: e, stackTrace: s);
       if (mounted) {
-        toast.error(message: context.l10n.app.mcpKeepAliveRequestFailed);
+        toast.error(message: context.l10n.mcp.keepAliveRequestFailed);
       }
     }
   }

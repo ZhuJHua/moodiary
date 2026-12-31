@@ -10,12 +10,6 @@ part of 'strings.g.dart';
 // Path: <root>
 typedef TranslationsZh = Translations; // ignore: unused_element
 class Translations with BaseTranslations<AppLocale, Translations> {
-	/// Returns the current translations of the given [context].
-	///
-	/// Usage:
-	/// final l10n = Translations.of(context);
-	static Translations of(BuildContext context) => InheritedLocaleData.of<AppLocale, Translations>(context).translations;
-
 	/// You can call this constructor and build your own translation instance of this locale.
 	/// Constructing via the enum [AppLocale.build] is preferred.
 	Translations({Map<String, Node>? overrides, PluralResolver? cardinalResolver, PluralResolver? ordinalResolver, TranslationMetadata<AppLocale, Translations>? meta})
@@ -45,7 +39,9 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$export$zh export = Translations$export$zh.internal(_root);
 	late final Translations$insights$zh insights = Translations$insights$zh.internal(_root);
 	late final Translations$lock$zh lock = Translations$lock$zh.internal(_root);
+	late final Translations$mcp$zh mcp = Translations$mcp$zh.internal(_root);
 	late final Translations$media$zh media = Translations$media$zh.internal(_root);
+	late final Translations$migration$zh migration = Translations$migration$zh.internal(_root);
 	late final Translations$picker$zh picker = Translations$picker$zh.internal(_root);
 	late final Translations$reminder$zh reminder = Translations$reminder$zh.internal(_root);
 	late final Translations$share$zh share = Translations$share$zh.internal(_root);
@@ -228,7 +224,7 @@ class Translations$app$zh {
 	String get backgroundPrivacySubtitle => '退到后台时遮罩内容';
 
 	/// zh: '更多'
-	String get sectionMore => '更多';
+	String get sectionMore => _root.common.more;
 
 	/// zh: '关于'
 	String get about => '关于';
@@ -251,8 +247,10 @@ class Translations$app$zh {
 	/// zh: '没有可删除的日记'
 	String get homeNothingToDelete => '没有可删除的日记';
 
-	/// zh: '已移入回收站（{count} 篇）'
-	String homeMovedToRecycle({required Object count}) => '已移入回收站（${count} 篇）';
+	/// zh: '(other) {已移入回收站（{count} 篇）}'
+	String homeMovedToRecycle({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已移入回收站（${count} 篇）',
+	);
 
 	/// zh: '检查更新'
 	String get aboutCheckUpdate => '检查更新';
@@ -353,9 +351,6 @@ class Translations$app$zh {
 	/// zh: '去配置'
 	String get qweatherSetup => '去配置';
 
-	/// zh: '在此填入您自有的第三方服务凭证，启用 AI 助手、天气与地图等能力。所有凭证仅保存在本机。'
-	String get servicesIntro => '在此填入您自有的第三方服务凭证，启用 AI 助手、天气与地图等能力。所有凭证仅保存在本机。';
-
 	/// zh: 'AI 助手'
 	String get servicesAssistant => 'AI 助手';
 
@@ -369,7 +364,7 @@ class Translations$app$zh {
 	String get servicesMap => '地图';
 
 	/// zh: '已保存'
-	String get servicesSaved => '已保存';
+	String get servicesSaved => _root.common.saved;
 
 	/// zh: '保存失败，请重试'
 	String get servicesSaveFailed => '保存失败，请重试';
@@ -446,8 +441,8 @@ class Translations$app$zh {
 	/// zh: '压测数据'
 	String get stressDialogTitle => '压测数据';
 
-	/// zh: '用于知识图谱等极限性能测试。每篇随机链接 {min}–{max} 篇其它日记，正文首行以「{prefix}」开头，可一键清除。'
-	String stressDialogMessage({required Object min, required Object max, required Object prefix}) => '用于知识图谱等极限性能测试。每篇随机链接 ${min}–${max} 篇其它日记，正文首行以「${prefix}」开头，可一键清除。';
+	/// zh: '用于知识图谱等极限性能测试。每篇随机链接 {min}–{max} 篇其他日记，正文首行以「{prefix}」开头，可一键清除。'
+	String stressDialogMessage({required Object min, required Object max, required Object prefix}) => '用于知识图谱等极限性能测试。每篇随机链接 ${min}–${max} 篇其他日记，正文首行以「${prefix}」开头，可一键清除。';
 
 	/// zh: '清除压测'
 	String get stressClear => '清除压测';
@@ -467,8 +462,10 @@ class Translations$app$zh {
 	/// zh: '生成失败'
 	String get stressGenerateFailed => '生成失败';
 
-	/// zh: '已生成 {count} 篇双链日记'
-	String stressGenerated({required Object count}) => '已生成 ${count} 篇双链日记';
+	/// zh: '(other) {已生成 {count} 篇双链日记}'
+	String stressGenerated({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已生成 ${count} 篇双链日记',
+	);
 
 	/// zh: '没有压测日记'
 	String get stressEmpty => '没有压测日记';
@@ -479,8 +476,10 @@ class Translations$app$zh {
 	/// zh: '清除失败'
 	String get stressClearFailed => '清除失败';
 
-	/// zh: '已清除 {count} 篇压测日记'
-	String stressCleared({required Object count}) => '已清除 ${count} 篇压测日记';
+	/// zh: '(other) {已清除 {count} 篇压测日记}'
+	String stressCleared({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已清除 ${count} 篇压测日记',
+	);
 
 	/// zh: '数据修复'
 	String get repairTitle => '数据修复';
@@ -494,20 +493,24 @@ class Translations$app$zh {
 	/// zh: '开始修复'
 	String get repairStart => '开始修复';
 
-	/// zh: '正在修复数据...'
-	String get repairRunning => '正在修复数据...';
+	/// zh: '正在修复数据…'
+	String get repairRunning => '正在修复数据…';
 
 	/// zh: '数据修复失败'
 	String get repairFailed => '数据修复失败';
 
-	/// zh: '共扫描 {count} 篇日记。'
-	String repairScanned({required Object count}) => '共扫描 ${count} 篇日记。';
+	/// zh: '(other) {共扫描 {count} 篇日记。}'
+	String repairScanned({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '共扫描 ${count} 篇日记。',
+	);
 
 	/// zh: '所有数据正常，无需修复。'
 	String get repairAllGood => '所有数据正常，无需修复。';
 
-	/// zh: '修复 {count} 篇：'
-	String repairFixed({required Object count}) => '修复 ${count} 篇：';
+	/// zh: '(other) {修复 {count} 篇：}'
+	String repairFixed({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '修复 ${count} 篇：',
+	);
 
 	/// zh: '· 卡片预览 {count} 篇'
 	String repairFixedPreview({required Object count}) => '· 卡片预览 ${count} 篇';
@@ -515,8 +518,10 @@ class Translations$app$zh {
 	/// zh: '· 媒体引用 {count} 篇'
 	String repairFixedMedia({required Object count}) => '· 媒体引用 ${count} 篇';
 
-	/// zh: '搜索索引已重建（{count} 篇）。'
-	String repairReindexed({required Object count}) => '搜索索引已重建（${count} 篇）。';
+	/// zh: '(other) {搜索索引已重建（{count} 篇）。}'
+	String repairReindexed({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '搜索索引已重建（${count} 篇）。',
+	);
 
 	/// zh: '修复完成'
 	String get repairDoneTitle => '修复完成';
@@ -542,14 +547,20 @@ class Translations$app$zh {
 	/// zh: '优化完成'
 	String get imageOptimizeDoneTitle => '优化完成';
 
-	/// zh: '共检查 {count} 张图片。'
-	String imageOptimizeScanned({required Object count}) => '共检查 ${count} 张图片。';
+	/// zh: '(other) {共检查 {count} 张图片。}'
+	String imageOptimizeScanned({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '共检查 ${count} 张图片。',
+	);
 
-	/// zh: 'HEIC 转为 JPG {count} 张。'
-	String imageOptimizeConverted({required Object count}) => 'HEIC 转为 JPG ${count} 张。';
+	/// zh: '(other) {HEIC 转为 JPG {count} 张。}'
+	String imageOptimizeConverted({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: 'HEIC 转为 JPG ${count} 张。',
+	);
 
-	/// zh: '转码失败 {count} 张（文件损坏或无法读取），已保持原样。'
-	String imageOptimizeConvertFailed({required Object count}) => '转码失败 ${count} 张（文件损坏或无法读取），已保持原样。';
+	/// zh: '(other) {转码失败 {count} 张（文件损坏或无法读取），已保持原样。}'
+	String imageOptimizeConvertFailed({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '转码失败 ${count} 张（文件损坏或无法读取），已保持原样。',
+	);
 
 	/// zh: '缩略图已就绪。'
 	String get imageOptimizeThumbs => '缩略图已就绪。';
@@ -571,150 +582,6 @@ class Translations$app$zh {
 
 	/// zh: '返回首页'
 	String get routeErrorBackHome => '返回首页';
-
-	/// zh: 'MCP 服务'
-	String get mcpPageTitle => 'MCP 服务';
-
-	/// zh: '已关闭'
-	String get mcpStatusStopped => '已关闭';
-
-	/// zh: '启动中…'
-	String get mcpStatusStarting => '启动中…';
-
-	/// zh: '运行中'
-	String get mcpStatusRunning => '运行中';
-
-	/// zh: '地址已复制'
-	String get mcpEndpointCopied => '地址已复制';
-
-	/// zh: '令牌'
-	String get mcpTokenTitle => '令牌';
-
-	/// zh: '复制'
-	String get mcpCopy => '复制';
-
-	/// zh: '令牌已复制'
-	String get mcpTokenCopied => '令牌已复制';
-
-	/// zh: '重新生成令牌'
-	String get mcpTokenRegenerate => '重新生成令牌';
-
-	/// zh: '重新生成访问令牌？'
-	String get mcpTokenRegenerateTitle => '重新生成访问令牌？';
-
-	/// zh: '旧令牌会立即失效，已连接的客户端需要换用新令牌。'
-	String get mcpTokenRegenerateMessage => '旧令牌会立即失效，已连接的客户端需要换用新令牌。';
-
-	/// zh: '重新生成'
-	String get mcpTokenRegenerateConfirm => '重新生成';
-
-	/// zh: '已生成新令牌'
-	String get mcpTokenRegenerated => '已生成新令牌';
-
-	/// zh: '持有令牌即可读写你的日记'
-	String get mcpSecurityHint => '持有令牌即可读写你的日记';
-
-	/// zh: '局域网访问'
-	String get mcpLanTitle => '局域网访问';
-
-	/// zh: '开启局域网访问？'
-	String get mcpLanConfirmTitle => '开启局域网访问？';
-
-	/// zh: '同一网络中的其他人可能看到传输内容，包括令牌和日记。请仅在可信网络中开启。'
-	String get mcpLanConfirmMessage => '同一网络中的其他人可能看到传输内容，包括令牌和日记。请仅在可信网络中开启。';
-
-	/// zh: '开启'
-	String get mcpLanConfirm => '开启';
-
-	/// zh: '端口'
-	String get mcpPortTitle => '端口';
-
-	/// zh: '端口 {port} 已被占用'
-	String mcpPortInUse({required Object port}) => '端口 ${port} 已被占用';
-
-	/// zh: '请输入 1024–65535 之间的数字'
-	String get mcpPortInvalid => '请输入 1024–65535 之间的数字';
-
-	/// zh: 'MCP 服务运行中'
-	String get mcpKeepAliveNotificationText => 'MCP 服务运行中';
-
-	/// zh: '停止'
-	String get mcpKeepAliveStop => '停止';
-
-	/// zh: 'MCP 服务'
-	String get mcpKeepAliveChannelName => 'MCP 服务';
-
-	/// zh: '后台运行'
-	String get mcpKeepAlivePermissionTitle => '后台运行';
-
-	/// zh: '{granted}/{total}'
-	String mcpKeepAlivePermissionSummary({required Object granted, required Object total}) => '${granted}/${total}';
-
-	/// zh: '已就绪'
-	String get mcpKeepAlivePermissionReady => '已就绪';
-
-	/// zh: '电池优化'
-	String get mcpKeepAliveBatteryTitle => '电池优化';
-
-	/// zh: '通知'
-	String get mcpKeepAliveNotificationPermissionTitle => '通知';
-
-	/// zh: '应用设置'
-	String get mcpKeepAliveOpenSettings => '应用设置';
-
-	/// zh: '完成'
-	String get mcpKeepAliveDone => '完成';
-
-	/// zh: '无法打开系统设置，请前往应用信息手动开启'
-	String get mcpKeepAliveRequestFailed => '无法打开系统设置，请前往应用信息手动开启';
-
-	/// zh: '启动失败'
-	String get mcpStatusFailedTitle => '启动失败';
-
-	/// zh: '仅本机'
-	String get mcpMicroLocal => '仅本机';
-
-	/// zh: '端口 {port}'
-	String mcpMicroPort({required Object port}) => '端口 ${port}';
-
-	/// zh: '本机'
-	String get mcpAddressLocal => '本机';
-
-	/// zh: '局域网'
-	String get mcpAddressLan => '局域网';
-
-	/// zh: '未开启'
-	String get mcpLanOff => '未开启';
-
-	/// zh: '未连接 Wi-Fi'
-	String get mcpNoWifi => '未连接 Wi-Fi';
-
-	/// zh: '复制地址'
-	String get mcpCopyAddress => '复制地址';
-
-	/// zh: '复制客户端配置'
-	String get mcpCopyConfig => '复制客户端配置';
-
-	/// zh: '配置已复制'
-	String get mcpConfigCopied => '配置已复制';
-
-	/// zh: '复制哪个地址的配置'
-	String get mcpConfigPickTitle => '复制哪个地址的配置';
-
-	/// zh: '设置'
-	String get mcpGroupSettings => '设置';
-
-	/// zh: '已关闭'
-	String get mcpKeepAliveBatteryOff => '已关闭';
-
-	/// zh: '去关闭'
-	String get mcpKeepAliveBatteryTurnOff => '去关闭';
-
-	/// zh: '已开启'
-	String get mcpKeepAliveNotificationsOn => '已开启';
-
-	/// zh: '去开启'
-	String get mcpKeepAliveNotificationsTurnOn => '去开启';
 
 	/// zh: '偏好'
 	String get sectionPreferences => '偏好';
@@ -743,8 +610,8 @@ class Translations$app$zh {
 	/// zh: '系统默认'
 	String get fontSystemDefault => '系统默认';
 
-	/// zh: '黄水塘里游着白鸭， 高粱梗油青的刚高过头， 这跳动的心怎样安插， 田里一窄条路，八月里这忧愁？ 天是关注的，水是静止的， 只有风吹过田埂，带来一点凉意。'
-	String get fontSample => '黄水塘里游着白鸭，\n高粱梗油青的刚高过头，\n这跳动的心怎样安插，\n田里一窄条路，八月里这忧愁？\n天是关注的，水是静止的，\n只有风吹过田埂，带来一点凉意。';
+	/// zh: '黄水塘里游着白鸭， 高粱梗油青的刚高过头， 这跳动的心怎样安插， 田里一窄条路，八月里这忧愁？ 天是昨夜雨洗过的，山岗 照着太阳又留一片影。'
+	String get fontSample => '黄水塘里游着白鸭，\n高粱梗油青的刚高过头，\n这跳动的心怎样安插，\n田里一窄条路，八月里这忧愁？\n天是昨夜雨洗过的，山岗\n照着太阳又留一片影。';
 
 	/// zh: '预设配色'
 	String get accentPresets => '预设配色';
@@ -778,42 +645,6 @@ class Translations$app$zh {
 
 	/// zh: 'API Host'
 	String get servicesApiHost => 'API Host';
-
-	/// zh: '服务'
-	String get mcpService => '服务';
-
-	/// zh: '启用 MCP 服务'
-	String get mcpEnable => '启用 MCP 服务';
-
-	/// zh: '本机地址'
-	String get mcpLocalAddress => '本机地址';
-
-	/// zh: '局域网地址'
-	String get mcpLanAddress => '局域网地址';
-
-	/// zh: '客户端配置'
-	String get mcpClientConfig => '客户端配置';
-
-	/// zh: '包含 URL 与 Bearer 令牌，用于 Claude Desktop / Cursor'
-	String get mcpConfigHint => '包含 URL 与 Bearer 令牌，用于 Claude Desktop / Cursor';
-
-	/// zh: '开启服务后即可从 Claude Desktop / Cursor 连接本机日记库'
-	String get mcpOffHint => '开启服务后即可从 Claude Desktop / Cursor 连接本机日记库';
-
-	/// zh: '复制配置'
-	String get mcpCopyConfigShort => '复制配置';
-
-	/// zh: '仅在可信网络中开启'
-	String get mcpLanHint => '仅在可信网络中开启';
-
-	/// zh: '{port}（冲突）'
-	String mcpPortConflict({required Object port}) => '${port}（冲突）';
-
-	/// zh: '端口 {port} 已被占用，请在下方更换端口后重试'
-	String mcpPortHint({required Object port}) => '端口 ${port} 已被占用，请在下方更换端口后重试';
-
-	/// zh: '请将其作为 HTTP Header 中的 Authorization: Bearer 令牌使用。重新生成后旧令牌将立即失效。'
-	String get mcpTokenHint => '请将其作为 HTTP Header 中的 Authorization: Bearer 令牌使用。重新生成后旧令牌将立即失效。';
 
 	/// zh: '常规'
 	String get sectionGeneral => '常规';
@@ -864,10 +695,10 @@ class Translations$assistant$zh {
 	String get settingFunctionAIAssistant => '智能助手';
 
 	/// zh: '编辑'
-	String get diaryEdit => '编辑';
+	String get diaryEdit => _root.common.edit;
 
-	/// zh: '说点什么...'
-	String get inputHint => '说点什么...';
+	/// zh: '说点什么…'
+	String get inputHint => '说点什么…';
 
 	/// zh: '回到底部'
 	String get scrollToBottom => '回到底部';
@@ -903,7 +734,7 @@ class Translations$assistant$zh {
 	String get copied => '已复制';
 
 	/// zh: '复制'
-	String get copyTooltip => '复制';
+	String get copyTooltip => _root.common.copy;
 
 	/// zh: '新对话'
 	String get newChat => '新对话';
@@ -932,8 +763,10 @@ class Translations$assistant$zh {
 	/// zh: '切换模型'
 	String get modelSwitchTitle => '切换模型';
 
-	/// zh: '该模型不读图，历史中的 {count} 张图片会被跳过。'
-	String modelSwitchNoImages({required Object count}) => '该模型不读图，历史中的 ${count} 张图片会被跳过。';
+	/// zh: '(other) {该模型不读图，历史中的 {count} 张图片会被跳过。}'
+	String modelSwitchNoImages({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '该模型不读图，历史中的 ${count} 张图片会被跳过。',
+	);
 
 	/// zh: '已选的图片将被移除。'
 	String get modelSwitchDropPending => '已选的图片将被移除。';
@@ -959,12 +792,6 @@ class Translations$assistant$zh {
 	/// zh: '隐藏助手'
 	String get hideAssistant => '隐藏助手';
 
-	/// zh: '隐藏智能助手？'
-	String get hideAssistantTitle => '隐藏智能助手？';
-
-	/// zh: '可在 设置 › 智能助手 中重新开启'
-	String get hideAssistantMessage => '可在 设置 › 智能助手 中重新开启';
-
 	/// zh: '已隐藏智能助手'
 	String get assistantHidden => '已隐藏智能助手';
 
@@ -972,7 +799,7 @@ class Translations$assistant$zh {
 	String get historyEmpty => '还没有对话';
 
 	/// zh: '今天'
-	String get historyToday => '今天';
+	String get historyToday => _root.common.today;
 
 	/// zh: '近 7 天'
 	String get historyLast7 => '近 7 天';
@@ -1019,8 +846,10 @@ class Translations$assistant$zh {
 	/// zh: '可手动填写模型'
 	String get modelListManualHint => '可手动填写模型';
 
-	/// zh: '获取到 {count} 个模型'
-	String modelListFetched({required Object count}) => '获取到 ${count} 个模型';
+	/// zh: '(other) {获取到 {count} 个模型}'
+	String modelListFetched({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '获取到 ${count} 个模型',
+	);
 
 	/// zh: '连接超时'
 	String get netTimeout => '连接超时';
@@ -1080,7 +909,7 @@ class Translations$assistant$zh {
 	String get notesFieldLabel => '说明';
 
 	/// zh: '已保存'
-	String get notesSaved => '已保存';
+	String get notesSaved => _root.common.saved;
 
 	/// zh: '助手记忆'
 	String get memoryTitle => '助手记忆';
@@ -1137,7 +966,7 @@ class Translations$assistant$zh {
 	String get memoryClearConfirm => '全部清空';
 
 	/// zh: '编辑'
-	String get memoryEdit => '编辑';
+	String get memoryEdit => _root.common.edit;
 
 	/// zh: '编辑记忆'
 	String get memoryEditTitle => '编辑记忆';
@@ -1389,7 +1218,7 @@ class Translations$assistant$zh {
 	String get localSearchPurpose => '用于搜索和 AI 助手';
 
 	/// zh: '其他'
-	String get localOther => '其他';
+	String get localOther => _root.common.other;
 
 	/// zh: '模型源'
 	String get localSource => '模型源';
@@ -1406,8 +1235,10 @@ class Translations$assistant$zh {
 	/// zh: '导入模型'
 	String get localImport => '导入模型';
 
-	/// zh: '已导入 {count} 个模型文件'
-	String localImportDone({required Object count}) => '已导入 ${count} 个模型文件';
+	/// zh: '(other) {已导入 {count} 个模型文件}'
+	String localImportDone({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已导入 ${count} 个模型文件',
+	);
 
 	/// zh: '所选模型已存在'
 	String get localImportExisting => '所选模型已存在';
@@ -1436,11 +1267,13 @@ class Translations$assistant$zh {
 	/// zh: '确定删除「{name}」？其 API Key 也会一并清除。'
 	String modelProviderDeleteContent({required Object name}) => '确定删除「${name}」？其 API Key 也会一并清除。';
 
-	/// zh: '{count} 个会话正在用它，之后会改用默认供应商回答。'
-	String modelProviderDeleteAffects({required Object count}) => '${count} 个会话正在用它，之后会改用默认供应商回答。';
+	/// zh: '(other) {{count} 个会话正在用它，之后会改用默认供应商回答。}'
+	String modelProviderDeleteAffects({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 个会话正在用它，之后会改用默认供应商回答。',
+	);
 
 	/// zh: '已删除'
-	String get modelProviderDeleted => '已删除';
+	String get modelProviderDeleted => _root.common.deleted;
 
 	/// zh: '新增供应商'
 	String get modelProviderEditNew => '新增供应商';
@@ -1473,7 +1306,7 @@ class Translations$assistant$zh {
 	String get modelProviderNeedModel => '请填写模型';
 
 	/// zh: '已保存'
-	String get modelProviderSaved => '已保存';
+	String get modelProviderSaved => _root.common.saved;
 
 	/// zh: '获取 API Key'
 	String get modelProviderGetApiKey => '获取 API Key';
@@ -1493,8 +1326,10 @@ class Translations$assistant$zh {
 	/// zh: '加载失败'
 	String get llmPickerLoadFailed => '加载失败';
 
-	/// zh: '{count} 个模型'
-	String llmPickerModelCount({required Object count}) => '${count} 个模型';
+	/// zh: '(other) {{count} 个模型}'
+	String llmPickerModelCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 个模型',
+	);
 
 	/// zh: '更新于 {time}'
 	String llmPickerUpdatedAt({required Object time}) => '更新于 ${time}';
@@ -1568,8 +1403,10 @@ class Translations$assistant$zh {
 	/// zh: '默认模型'
 	String get modelProviderDefaultModel => '默认模型';
 
-	/// zh: '共 {count} 个模型'
-	String modelListCount({required Object count}) => '共 ${count} 个模型';
+	/// zh: '(other) {共 {count} 个模型}'
+	String modelListCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '共 ${count} 个模型',
+	);
 
 	/// zh: '更新列表'
 	String get modelListUpdate => '更新列表';
@@ -1635,13 +1472,13 @@ class Translations$assistant$zh {
 	String get approvalConfirmTrash => '移入回收站';
 
 	/// zh: '删除'
-	String get approvalConfirmDelete => '删除';
+	String get approvalConfirmDelete => _root.common.delete;
 
 	/// zh: '记住'
 	String get approvalConfirmRemember => '记住';
 
 	/// zh: '分类'
-	String get approvalFieldCategory => '分类';
+	String get approvalFieldCategory => _root.common.category;
 
 	/// zh: '正文'
 	String get approvalFieldContent => '正文';
@@ -1653,13 +1490,15 @@ class Translations$assistant$zh {
 	String get approvalFieldPrepend => '前插';
 
 	/// zh: '名称'
-	String get approvalFieldName => '名称';
+	String get approvalFieldName => _root.common.name;
 
 	/// zh: '未分类'
 	String get approvalNoCategory => '未分类';
 
-	/// zh: '约 {count} 字'
-	String approvalContentNew({required Object count}) => '约 ${count} 字';
+	/// zh: '(other) {约 {count} 字}'
+	String approvalContentNew({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '约 ${count} 字',
+	);
 
 	/// zh: '整篇重写，约 {from} 字 → {to} 字'
 	String approvalContentRewrite({required Object from, required Object to}) => '整篇重写，约 ${from} 字 → ${to} 字';
@@ -1670,11 +1509,11 @@ class Translations$assistant$zh {
 	/// zh: '删了就找不回来'
 	String get approvalIrreversible => '删了就找不回来';
 
-	/// zh: '{count} 篇'
-	String approvalDiaryCount({required Object count}) => '${count} 篇';
+	/// zh: '(other) {{count} 篇}'
+	String approvalDiaryCount({required num count}) => _root.common.entryCount(count: count);
 
-	/// zh: '{count} 项'
-	String approvalItemCount({required Object count}) => '${count} 项';
+	/// zh: '(other) {{count} 项}'
+	String approvalItemCount({required num count}) => _root.common.itemCount(count: count);
 
 	/// zh: '分类改为 {name}'
 	String approvalCategoryTo({required Object name}) => '分类改为 ${name}';
@@ -1712,14 +1551,14 @@ class Translations$assistant$zh {
 	/// zh: '无结果'
 	String get toolNoMatch => '无结果';
 
-	/// zh: '{count} 篇'
-	String toolMatched({required Object count}) => '${count} 篇';
+	/// zh: '(other) {{count} 篇}'
+	String toolMatched({required num count}) => _root.common.entryCount(count: count);
 
 	/// zh: '{count} 篇全文'
 	String toolRead({required Object count}) => '${count} 篇全文';
 
-	/// zh: '{count} 项'
-	String toolListed({required Object count}) => '${count} 项';
+	/// zh: '(other) {{count} 项}'
+	String toolListed({required num count}) => _root.common.itemCount(count: count);
 
 	/// zh: '已更新'
 	String get toolUpdated => '已更新';
@@ -1730,14 +1569,14 @@ class Translations$assistant$zh {
 	/// zh: '{count} 篇已移入回收站'
 	String toolTrashedCount({required Object count}) => '${count} 篇已移入回收站';
 
-	/// zh: '{count} 篇'
-	String toolBatchDiaries({required Object count}) => '${count} 篇';
+	/// zh: '(other) {{count} 篇}'
+	String toolBatchDiaries({required num count}) => _root.common.entryCount(count: count);
 
-	/// zh: '{count} 项'
-	String toolBatchItems({required Object count}) => '${count} 项';
+	/// zh: '(other) {{count} 项}'
+	String toolBatchItems({required num count}) => _root.common.itemCount(count: count);
 
 	/// zh: '已删除'
-	String get toolDeleted => '已删除';
+	String get toolDeleted => _root.common.deleted;
 
 	/// zh: '日记链接'
 	String get toolLinksTitle => '日记链接';
@@ -1860,10 +1699,10 @@ class Translations$assistant$zh {
 	String get addContextTitle => '添加上下文';
 
 	/// zh: '文件'
-	String get addContextFile => '文件';
+	String get addContextFile => _root.common.file;
 
 	/// zh: '图片'
-	String get addContextImage => '图片';
+	String get addContextImage => _root.common.image;
 
 	/// zh: '文件过大（上限 512 KB）'
 	String get fileTooLarge => '文件过大（上限 512 KB）';
@@ -1871,8 +1710,10 @@ class Translations$assistant$zh {
 	/// zh: '不支持的文件（仅支持纯文本）'
 	String get fileUnsupportedText => '不支持的文件（仅支持纯文本）';
 
-	/// zh: '最多只能附加 {max} 个文件'
-	String fileLimitReached({required Object max}) => '最多只能附加 ${max} 个文件';
+	/// zh: '(other) {最多只能附加 {max} 个文件}'
+	String fileLimitReached({required num max}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(max,
+		other: '最多只能附加 ${max} 个文件',
+	);
 }
 
 // Path: common
@@ -1940,9 +1781,6 @@ class Translations$common$zh {
 	/// zh: '取消'
 	String get cancel => '取消';
 
-	/// zh: '隐藏'
-	String get hide => '隐藏';
-
 	/// zh: '撤销'
 	String get undo => '撤销';
 
@@ -1982,8 +1820,10 @@ class Translations$common$zh {
 	/// zh: '重试'
 	String get retry => '重试';
 
-	/// zh: '{count} 个分类'
-	String categoryCount({required Object count}) => '${count} 个分类';
+	/// zh: '(other) {{count} 个分类}'
+	String categoryCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 个分类',
+	);
 
 	/// zh: '文件名'
 	String get fileName => '文件名';
@@ -2062,6 +1902,46 @@ class Translations$common$zh {
 
 	/// zh: '+{count} 个文件'
 	String dropMore({required Object count}) => '+${count} 个文件';
+
+	/// zh: '已保存'
+	String get saved => '已保存';
+
+	/// zh: '已删除'
+	String get deleted => '已删除';
+
+	/// zh: '复制'
+	String get copy => '复制';
+
+	/// zh: '编辑'
+	String get edit => '编辑';
+
+	/// zh: '重命名'
+	String get rename => '重命名';
+
+	/// zh: '今天'
+	String get today => '今天';
+
+	/// zh: '其他'
+	String get other => '其他';
+
+	/// zh: '图片'
+	String get image => '图片';
+
+	/// zh: '文件'
+	String get file => '文件';
+
+	/// zh: '、'
+	String get listSep => '、';
+
+	/// zh: '(other) {{count} 篇}'
+	String entryCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 篇',
+	);
+
+	/// zh: '(other) {{count} 项}'
+	String itemCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 项',
+	);
 }
 
 // Path: desktop
@@ -2269,6 +2149,12 @@ class Translations$desktop$zh {
 
 	/// zh: '中断并退出'
 	String get interruptQuit => '中断并退出';
+
+	/// zh: '文件'
+	String get fileMenu => _root.common.file;
+
+	/// zh: '编辑'
+	String get editMenu => _root.common.edit;
 }
 
 // Path: diary
@@ -2318,8 +2204,10 @@ class Translations$diary$zh {
 	/// zh: '搜索'
 	String get search => '搜索';
 
-	/// zh: '共有 {count} 篇'
-	String searchResult({required Object count}) => '共有 ${count} 篇';
+	/// zh: '(other) {共有 {count} 篇}'
+	String searchResult({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '共有 ${count} 篇',
+	);
 
 	/// zh: '耗时 {ms}ms'
 	String searchTime({required Object ms}) => '耗时 ${ms}ms';
@@ -2429,8 +2317,18 @@ class Translations$diary$zh {
 	/// zh: '知识图谱'
 	String get knowledgeGraph => '知识图谱';
 
-	/// zh: '{nodes} 篇 · {edges} 条链接'
-	String graphCount({required Object nodes, required Object edges}) => '${nodes} 篇 · ${edges} 条链接';
+	/// zh: '(other) {{nodes} 篇}'
+	String graphNodesCount({required num nodes}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(nodes,
+		other: '${nodes} 篇',
+	);
+
+	/// zh: '(other) {{edges} 条链接}'
+	String graphEdgesCount({required num edges}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(edges,
+		other: '${edges} 条链接',
+	);
+
+	/// zh: '(other) {{nodes} 篇} · (other) {{edges} 条链接}'
+	String graphCount({required num nodes, required num edges}) => '${_root.diary.graphNodesCount(nodes: nodes)} · ${_root.diary.graphEdgesCount(edges: edges)}';
 
 	/// zh: '近一年'
 	String get graphTimeLast365 => '近一年';
@@ -2613,9 +2511,7 @@ class Translations$diary$zh {
 	String get sortModifiedFirst => '最近修改在前';
 
 	/// zh: '(other) {{count} 篇}'
-	String timelineMonthCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
-		other: '${count} 篇',
-	);
+	String timelineMonthCount({required num count}) => _root.common.entryCount(count: count);
 
 	/// zh: '近 7 天'
 	String get rangeLast7 => '近 7 天';
@@ -2644,7 +2540,7 @@ class Translations$diary$zh {
 	);
 
 	/// zh: '已删除'
-	String get categoryDeleted => '已删除';
+	String get categoryDeleted => _root.common.deleted;
 
 	/// zh: '暂无分类'
 	String get categoryEmpty => '暂无分类';
@@ -2652,14 +2548,16 @@ class Translations$diary$zh {
 	/// zh: '新建分类'
 	String get categoryNew => '新建分类';
 
-	/// zh: '{count} 篇日记'
-	String categoryDiaryCount({required Object count}) => '${count} 篇日记';
+	/// zh: '(other) {{count} 篇日记}'
+	String categoryDiaryCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 篇日记',
+	);
 
 	/// zh: '暂无日记'
 	String get categoryNoDiary => '暂无日记';
 
 	/// zh: '重命名'
-	String get rename => '重命名';
+	String get rename => _root.common.rename;
 
 	/// zh: '分类名称'
 	String get categoryNameHint => '分类名称';
@@ -2700,14 +2598,18 @@ class Translations$diary$zh {
 	/// zh: '清空回收站？'
 	String get recycleClearTitle => '清空回收站？';
 
-	/// zh: '将永久删除 {count} 条日记。此操作不可恢复。'
-	String recycleClearMessage({required Object count}) => '将永久删除 ${count} 条日记。此操作不可恢复。';
+	/// zh: '(other) {将永久删除 {count} 条日记。此操作不可恢复。}'
+	String recycleClearMessage({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '将永久删除 ${count} 条日记。此操作不可恢复。',
+	);
 
 	/// zh: '清空'
 	String get recycleClearConfirm => '清空';
 
-	/// zh: '已清空 {count} 条'
-	String recycleCleared({required Object count}) => '已清空 ${count} 条';
+	/// zh: '(other) {已清空 {count} 条}'
+	String recycleCleared({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已清空 ${count} 条',
+	);
 
 	/// zh: '回收站为空'
 	String get recycleEmpty => '回收站为空';
@@ -2833,7 +2735,7 @@ class Translations$diary$zh {
 	String get placeEditTitle => '编辑常用地点';
 
 	/// zh: '名称'
-	String get placeNameLabel => '名称';
+	String get placeNameLabel => _root.common.name;
 
 	/// zh: '名称不能为空'
 	String get placeNameEmpty => '名称不能为空';
@@ -2850,8 +2752,10 @@ class Translations$diary$zh {
 	/// zh: '{km} km'
 	String placeDistanceKilometers({required Object km}) => '${km} km';
 
-	/// zh: '{count} 篇日记'
-	String placeDiaryCount({required Object count}) => '${count} 篇日记';
+	/// zh: '(other) {{count} 篇日记}'
+	String placeDiaryCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 篇日记',
+	);
 
 	/// zh: '暂无日记'
 	String get placeNoDiary => '暂无日记';
@@ -2869,10 +2773,10 @@ class Translations$diary$zh {
 	String placeCreated({required Object name}) => '已添加「${name}」';
 
 	/// zh: '已保存'
-	String get placeSaved => '已保存';
+	String get placeSaved => _root.common.saved;
 
 	/// zh: '已删除'
-	String get placeDeleted => '已删除';
+	String get placeDeleted => _root.common.deleted;
 
 	/// zh: '保存失败'
 	String get placeSaveFailed => '保存失败';
@@ -2883,8 +2787,10 @@ class Translations$diary$zh {
 	/// zh: '合并'
 	String get placeMerge => '合并';
 
-	/// zh: '已选 {count} 个地点'
-	String placeSelectedTitle({required Object count}) => '已选 ${count} 个地点';
+	/// zh: '(other) {已选 {count} 个地点}'
+	String placeSelectedTitle({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已选 ${count} 个地点',
+	);
 
 	/// zh: '合并地点'
 	String get placeMergeSheetTitle => '合并地点';
@@ -2901,14 +2807,24 @@ class Translations$diary$zh {
 	/// zh: '确认合并地点？'
 	String get placeMergeConfirmTitle => '确认合并地点？';
 
-	/// zh: '「{name}」将合并 {count} 个地点，{diaries} 篇日记随之指向它，原地点会被删除。'
-	String placeMergeConfirmMessage({required Object name, required Object count, required Object diaries}) => '「${name}」将合并 ${count} 个地点，${diaries} 篇日记随之指向它，原地点会被删除。';
+	/// zh: '(other) {{count} 个地点}'
+	String placeMergePlacesCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 个地点',
+	);
+
+	/// zh: '(other) {{diaries} 篇日记}'
+	String placeMergeDiariesCount({required num diaries}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(diaries,
+		other: '${diaries} 篇日记',
+	);
+
+	/// zh: '「{name}」将合并 (other) {{count} 个地点}，(other) {{diaries} 篇日记}随之指向它，原地点会被删除。'
+	String placeMergeConfirmMessage({required Object name, required num count, required num diaries}) => '「${name}」将合并 ${_root.diary.placeMergePlacesCount(count: count)}，${_root.diary.placeMergeDiariesCount(diaries: diaries)}随之指向它，原地点会被删除。';
 
 	/// zh: '已合并为「{name}」'
 	String placeMerged({required Object name}) => '已合并为「${name}」';
 
 	/// zh: '撤销'
-	String get placeUndo => '撤销';
+	String get placeUndo => _root.common.undo;
 
 	/// zh: '已撤销合并'
 	String get placeUndone => '已撤销合并';
@@ -2926,7 +2842,7 @@ class Translations$diary$zh {
 	String get goForward => '前进';
 
 	/// zh: '编辑'
-	String get edit => '编辑';
+	String get edit => _root.common.edit;
 
 	/// zh: '分享'
 	String get share => '分享';
@@ -2940,14 +2856,16 @@ class Translations$diary$zh {
 	/// zh: '目录'
 	String get outline => '目录';
 
-	/// zh: '{count} 字'
-	String wordCount({required Object count}) => '${count} 字';
+	/// zh: '(other) {{count} 字}'
+	String wordCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 字',
+	);
 
 	/// zh: '保存中'
 	String get saving => '保存中';
 
 	/// zh: '已保存'
-	String get saved => '已保存';
+	String get saved => _root.common.saved;
 
 	/// zh: '未保存'
 	String get unsaved => '未保存';
@@ -2998,7 +2916,7 @@ class Translations$diary$zh {
 	String get writeDiary => '写日记';
 
 	/// zh: '其他'
-	String get otherGroup => '其他';
+	String get otherGroup => _root.common.other;
 
 	/// zh: '未分类'
 	String get uncategorized => '未分类';
@@ -3243,11 +3161,13 @@ class Translations$diary$zh {
 	/// zh: '彻底删除 {count} 篇'
 	String recyclePurgeCount({required Object count}) => '彻底删除 ${count} 篇';
 
-	/// zh: '将永久删除 {count} 篇日记。此操作不可恢复。'
-	String recyclePurgeMany({required Object count}) => '将永久删除 ${count} 篇日记。此操作不可恢复。';
+	/// zh: '(other) {将永久删除 {count} 篇日记。此操作不可恢复。}'
+	String recyclePurgeMany({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '将永久删除 ${count} 篇日记。此操作不可恢复。',
+	);
 
-	/// zh: '含 {photos}附件'
-	String recyclePurgeAttachment({required Object photos}) => '含 ${photos}附件';
+	/// zh: '含 {photos}'
+	String recyclePurgeAttachment({required Object photos}) => '含 ${photos}';
 
 	/// zh: '写第一篇日记'
 	String get writeFirstDiary => '写第一篇日记';
@@ -3290,201 +3210,6 @@ class Translations$editor$zh {
 
 	/// zh: '新建「{name}」'
 	String createTag({required Object name}) => '新建「${name}」';
-
-	/// zh: '升级数据迁移'
-	String get migrationTitle => '升级数据迁移';
-
-	/// zh: '发现旧版本日记数据'
-	String get legacyTitle => '发现旧版本日记数据';
-
-	/// zh: '检测到来自 v{version} 的数据。2.10.0 已不再提供旧数据库转换功能，原始数据完整保存在本机。'
-	String legacyIntro({required Object version}) => '检测到来自 v${version} 的数据。2.10.0 已不再提供旧数据库转换功能，原始数据完整保存在本机。';
-
-	/// zh: '检测到旧版本的数据。2.10.0 已不再提供旧数据库转换功能，原始数据完整保存在本机。'
-	String get legacyIntroUnknown => '检测到旧版本的数据。2.10.0 已不再提供旧数据库转换功能，原始数据完整保存在本机。';
-
-	/// zh: '旧数据库大小'
-	String get legacyDatabaseSize => '旧数据库大小';
-
-	/// zh: '媒体与字体'
-	String get legacyMedia => '媒体与字体';
-
-	/// zh: '{count} 个文件 · {size}'
-	String legacyMediaSummary({required Object count, required Object size}) => '${count} 个文件 · ${size}';
-
-	/// zh: '导出数据'
-	String get legacyExport => '导出数据';
-
-	/// zh: '放弃旧数据，直接使用'
-	String get legacyAbandon => '放弃旧数据，直接使用';
-
-	/// zh: '正在导出备份'
-	String get legacyExporting => '正在导出备份';
-
-	/// zh: '已处理 {done} / {total} 个文件'
-	String legacyProgress({required Object done, required Object total}) => '已处理 ${done} / ${total} 个文件';
-
-	/// zh: '请勿离开应用。取消操作会在当前文件处理完毕后生效。'
-	String get legacyKeepOpen => '请勿离开应用。取消操作会在当前文件处理完毕后生效。';
-
-	/// zh: '备份已生成'
-	String get legacyGenerated => '备份已生成';
-
-	/// zh: '备份目前仅保存在应用内。请先将它保存到应用外，卸载后才能保留。'
-	String get legacyGeneratedNote => '备份目前仅保存在应用内。请先将它保存到应用外，卸载后才能保留。';
-
-	/// zh: '分享备份'
-	String get legacyShare => '分享备份';
-
-	/// zh: '我已保存'
-	String get legacyShareConfirmed => '我已保存';
-
-	/// zh: '备份已保存'
-	String get legacySaved => '备份已保存';
-
-	/// zh: '你已分享 {name}。卸载前，请确认文件已保存在应用外。'
-	String legacySharedVerified({required Object name}) => '你已分享 ${name}。卸载前，请确认文件已保存在应用外。';
-
-	/// zh: '1. 卸载心绪日记 2.10.0，保留备份文件。'
-	String get legacyRecoverOne => '1. 卸载心绪日记 2.10.0，保留备份文件。';
-
-	/// zh: '2. 安装 2.7.3，导入刚刚保存的 ZIP 备份。'
-	String get legacyRecoverTwo => '2. 安装 2.7.3，导入刚刚保存的 ZIP 备份。';
-
-	/// zh: '3. 覆盖安装 2.9.2，打开应用并完成数据迁移。'
-	String get legacyRecoverThree => '3. 覆盖安装 2.9.2，打开应用并完成数据迁移。';
-
-	/// zh: '4. 覆盖安装 2.10.0。'
-	String get legacyRecoverFour => '4. 覆盖安装 2.10.0。';
-
-	/// zh: '打开版本下载页'
-	String get legacyOpenReleases => '打开版本下载页';
-
-	/// zh: '完成，退出应用'
-	String get legacyFinishExit => '完成，退出应用';
-
-	/// zh: '备份导出失败'
-	String get legacyExportFailed => '备份导出失败';
-
-	/// zh: '剩余空间不足，无法生成备份。请释放空间后重试。'
-	String get legacySpaceError => '剩余空间不足，无法生成备份。请释放空间后重试。';
-
-	/// zh: '“{name}”超过备份格式的 4 GiB 限制，请手动另存该文件。'
-	String legacyLargeFile({required Object name}) => '“${name}”超过备份格式的 4 GiB 限制，请手动另存该文件。';
-
-	/// zh: '无法读取源文件或写入备份。请检查设备存储后重试。'
-	String get legacyExportError => '无法读取源文件或写入备份。请检查设备存储后重试。';
-
-	/// zh: '未能分享备份，请重试。'
-	String get legacyShareFailed => '未能分享备份，请重试。';
-
-	/// zh: '无法打开版本下载页。'
-	String get legacyOpenFailed => '无法打开版本下载页。';
-
-	/// zh: '未能完成本机数据检查'
-	String get legacyProbeFailed => '未能完成本机数据检查';
-
-	/// zh: '请重试以检查数据并继续启动应用。'
-	String get legacyProbeNote => '请重试以检查数据并继续启动应用。';
-
-	/// zh: '确认放弃旧数据'
-	String get legacyAbandonConfirm => '确认放弃旧数据';
-
-	/// zh: '备份尚未确认保存到应用外。放弃后，旧日记将无法通过本应用找回。'
-	String get legacyAbandonWarning => '备份尚未确认保存到应用外。放弃后，旧日记将无法通过本应用找回。';
-
-	/// zh: '备份已保存。确定放弃旧日记并继续使用应用吗？'
-	String get legacyAbandonSaved => '备份已保存。确定放弃旧日记并继续使用应用吗？';
-
-	/// zh: '我了解'
-	String get legacyUnderstand => '我了解';
-
-	/// zh: '日记格式转换'
-	String get migrationStepEditor => '日记格式转换';
-
-	/// zh: '旧格式正文转换为新编辑器格式，转换前自动备份原文'
-	String get migrationStepEditorDesc => '旧格式正文转换为新编辑器格式，转换前自动备份原文';
-
-	/// zh: '新版编辑器需要把日记升级到新格式，完成后才能继续使用。'
-	String get migrationContentIntro => '新版编辑器需要把日记升级到新格式，完成后才能继续使用。';
-
-	/// zh: '日记格式升级'
-	String get migrationStepContent => '日记格式升级';
-
-	/// zh: '升级到新版编辑器格式，升级前自动备份全部日记'
-	String get migrationStepContentDesc => '升级到新版编辑器格式，升级前自动备份全部日记';
-
-	/// zh: '全部日记已升级到新格式'
-	String get migrationContentDoneSubtitle => '全部日记已升级到新格式';
-
-	/// zh: '开始迁移'
-	String get migrationStart => '开始迁移';
-
-	/// zh: '退出应用'
-	String get migrationExit => '退出应用';
-
-	/// zh: '迁移过程中请勿退出应用；迁移成功前不会删除任何旧数据'
-	String get migrationLandingNote => '迁移过程中请勿退出应用；迁移成功前不会删除任何旧数据';
-
-	/// zh: '正在迁移数据'
-	String get migrationRunningTitle => '正在迁移数据';
-
-	/// zh: '请保持应用在前台，不要关闭应用'
-	String get migrationRunningSubtitle => '请保持应用在前台，不要关闭应用';
-
-	/// zh: '完成'
-	String get migrationStageDone => '完成';
-
-	/// zh: '未开始'
-	String get migrationStagePending => '未开始';
-
-	/// zh: '失败'
-	String get migrationStageFailed => '失败';
-
-	/// zh: '{count} 篇失败'
-	String migrationStageFailedCount({required Object count}) => '${count} 篇失败';
-
-	/// zh: '迁移成功前不会删除任何旧数据'
-	String get migrationDataSafeNote => '迁移成功前不会删除任何旧数据';
-
-	/// zh: '部分数据迁移失败'
-	String get migrationFailedTitle => '部分数据迁移失败';
-
-	/// zh: '{count} 篇日记迁移失败，其余已完成。原文已自动备份，重试不会丢失数据。'
-	String migrationFailedSubtitle({required Object count}) => '${count} 篇日记迁移失败，其余已完成。原文已自动备份，重试不会丢失数据。';
-
-	/// zh: '迁移出错'
-	String get migrationErrorTitle => '迁移出错';
-
-	/// zh: '迁移过程中出现错误。原文已自动备份，重试不会丢失数据。'
-	String get migrationErrorSubtitle => '迁移过程中出现错误。原文已自动备份，重试不会丢失数据。';
-
-	/// zh: '重试'
-	String get migrationRetry => '重试';
-
-	/// zh: '分享失败日志'
-	String get migrationShareLog => '分享失败日志';
-
-	/// zh: '日志仅包含错误信息，不含日记内容；迁移成功前不会删除任何旧数据'
-	String get migrationFailedNote => '日志仅包含错误信息，不含日记内容；迁移成功前不会删除任何旧数据';
-
-	/// zh: '迁移完成'
-	String get migrationDoneTitle => '迁移完成';
-
-	/// zh: '日记'
-	String get migrationSummaryDiaries => '日记';
-
-	/// zh: '{count} 篇'
-	String migrationSummaryDiariesCount({required Object count}) => '${count} 篇';
-
-	/// zh: '分类'
-	String get migrationSummaryCategories => '分类';
-
-	/// zh: '{count} 个'
-	String migrationSummaryCategoriesCount({required Object count}) => '${count} 个';
-
-	/// zh: '开始使用'
-	String get migrationEnter => '开始使用';
 
 	late final Translations$editor$toolbar$zh toolbar = Translations$editor$toolbar$zh.internal(_root);
 	late final Translations$editor$content$zh content = Translations$editor$content$zh.internal(_root);
@@ -3538,26 +3263,8 @@ class Translations$editor$zh {
 	/// zh: '支持图片、音频、视频与常见附件；按 Esc 取消拖放'
 	String get dropCancel => '支持图片、音频、视频与常见附件；按 Esc 取消拖放';
 
-	/// zh: '正在将日记升级到新版编辑器格式，请保持应用开启，不要退出'
-	String get migrationDesktopIntro => '正在将日记升级到新版编辑器格式，请保持应用开启，不要退出';
-
-	/// zh: '已自动备份原文并转换全部旧格式正文'
-	String get migrationConverted => '已自动备份原文并转换全部旧格式正文';
-
-	/// zh: '正在升级富文本结构与搜索索引…'
-	String get migrationUpgrading => '正在升级富文本结构与搜索索引…';
-
-	/// zh: '校验数据并启动'
-	String get migrationVerify => '校验数据并启动';
-
-	/// zh: '核对条目总数并恢复主窗口'
-	String get migrationVerifyDetail => '核对条目总数并恢复主窗口';
-
-	/// zh: '等待中'
-	String get migrationWaiting => '等待中';
-
-	/// zh: '迁移成功前不会删除任何旧数据；如意外中断，下次打开会自动续传'
-	String get migrationDesktopNote => '迁移成功前不会删除任何旧数据；如意外中断，下次打开会自动续传';
+	/// zh: '继续录音'
+	String get recordResume => '继续录音';
 }
 
 // Path: export
@@ -3607,8 +3314,28 @@ class Translations$export$zh {
 	/// zh: '恢复完成：{summary}'
 	String restoreDone({required Object summary}) => '恢复完成：${summary}';
 
-	/// zh: '日记 {diary} 条 / 分类 {category} 条 / 标签 {tag} 条 / 媒体 {media} 个'
-	String restoreSummary({required Object diary, required Object category, required Object tag, required Object media}) => '日记 ${diary} 条 / 分类 ${category} 条 / 标签 ${tag} 条 / 媒体 ${media} 个';
+	/// zh: '(other) {日记 {diary} 条}'
+	String restoreSummaryDiaries({required num diary}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(diary,
+		other: '日记 ${diary} 条',
+	);
+
+	/// zh: '(other) {分类 {category} 条}'
+	String restoreSummaryCategories({required num category}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(category,
+		other: '分类 ${category} 条',
+	);
+
+	/// zh: '(other) {标签 {tag} 条}'
+	String restoreSummaryTags({required num tag}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(tag,
+		other: '标签 ${tag} 条',
+	);
+
+	/// zh: '(other) {媒体 {media} 个}'
+	String restoreSummaryMedia({required num media}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(media,
+		other: '媒体 ${media} 个',
+	);
+
+	/// zh: '(other) {日记 {diary} 条} / (other) {分类 {category} 条} / (other) {标签 {tag} 条} / (other) {媒体 {media} 个}'
+	String restoreSummary({required num diary, required num category, required num tag, required num media}) => '${_root.export.restoreSummaryDiaries(diary: diary)} / ${_root.export.restoreSummaryCategories(category: category)} / ${_root.export.restoreSummaryTags(tag: tag)} / ${_root.export.restoreSummaryMedia(media: media)}';
 
 	/// zh: '{base}，跳过 {skipped} 条（本机内容更新）'
 	String restoreSummarySkipped({required Object base, required Object skipped}) => '${base}，跳过 ${skipped} 条（本机内容更新）';
@@ -3658,8 +3385,8 @@ class Translations$export$zh {
 	/// zh: '统计中…'
 	String get counting => '统计中…';
 
-	/// zh: '{count} 篇'
-	String entryCount({required Object count}) => '${count} 篇';
+	/// zh: '(other) {{count} 篇}'
+	String entryCount({required num count}) => _root.common.entryCount(count: count);
 
 	/// zh: '合并成一个文件'
 	String get mergeIntoOneFile => '合并成一个文件';
@@ -3744,20 +3471,28 @@ class Translations$export$zh {
 	/// zh: '请先选择一个字体'
 	String get pickFontFirst => '请先选择一个字体';
 
-	/// zh: '导出 {count} 篇'
-	String runButton({required Object count}) => '导出 ${count} 篇';
+	/// zh: '(other) {导出 {count} 篇}'
+	String runButton({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '导出 ${count} 篇',
+	);
 
 	/// zh: '导出完成，但有几处没带上'
 	String get partialTitle => '导出完成，但有几处没带上';
 
-	/// zh: '所选 {requested} 篇日记中只有 {actual} 篇可导出。'
-	String partialEntries({required Object requested, required Object actual}) => '所选 ${requested} 篇日记中只有 ${actual} 篇可导出。';
+	/// zh: '(other) {所选 {requested} 篇日记中只有 {actual} 篇可导出。}'
+	String partialEntries({required num actual, required Object requested}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(actual,
+		other: '所选 ${requested} 篇日记中只有 ${actual} 篇可导出。',
+	);
 
-	/// zh: '{count} 个媒体文件找不到，已跳过'
-	String skippedMedia({required Object count}) => '${count} 个媒体文件找不到，已跳过';
+	/// zh: '(other) {{count} 个媒体文件找不到，已跳过}'
+	String skippedMedia({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 个媒体文件找不到，已跳过',
+	);
 
-	/// zh: '有 {count} 种内容这个版本还导不出：{types}'
-	String unsupportedNodes({required Object count, required Object types}) => '有 ${count} 种内容这个版本还导不出：${types}';
+	/// zh: '(other) {有 {count} 种内容这个版本还导不出：{types}}'
+	String unsupportedNodes({required num count, required Object types}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '有 ${count} 种内容这个版本还导不出：${types}',
+	);
 
 	/// zh: '全部日记'
 	String get scopeAll => '全部日记';
@@ -3784,7 +3519,7 @@ class Translations$export$zh {
 	String dateRangeValue({required Object from, required Object to}) => '${from} 至 ${to}';
 
 	/// zh: '全选'
-	String get selectAll => '全选';
+	String get selectAll => _root.common.selectAll;
 
 	/// zh: '还没有选择'
 	String get nothingSelected => '还没有选择';
@@ -3832,22 +3567,22 @@ class Translations$export$zh {
 	String get progressSerializing => '正在生成文件…';
 
 	/// zh: '视频'
-	String get mediaVideo => '视频';
+	String get mediaVideo => _root.common.video;
 
 	/// zh: '音频'
-	String get mediaAudio => '音频';
+	String get mediaAudio => _root.common.audio;
 
 	/// zh: '附件'
 	String get mediaAttachment => '附件';
 
 	/// zh: '图片'
-	String get formatImage => '图片';
+	String get formatImage => _root.common.image;
 
 	/// zh: '导出为图片'
 	String get titleImage => '导出为图片';
 
 	/// zh: '图片'
-	String get sectionImage => '图片';
+	String get sectionImage => _root.common.image;
 
 	/// zh: '包含地点'
 	String get includePosition => '包含地点';
@@ -3892,7 +3627,7 @@ class Translations$export$zh {
 	String get importTitle => '从 Markdown 导入';
 
 	/// zh: '文件'
-	String get importSectionFile => '文件';
+	String get importSectionFile => _root.common.file;
 
 	/// zh: '选择文件'
 	String get importPickFile => '选择文件';
@@ -3903,8 +3638,8 @@ class Translations$export$zh {
 	/// zh: '正在读取…'
 	String get importScanning => '正在读取…';
 
-	/// zh: '{count} 篇'
-	String importDetected({required Object count}) => '${count} 篇';
+	/// zh: '(other) {{count} 篇}'
+	String importDetected({required num count}) => _root.common.entryCount(count: count);
 
 	/// zh: '格式说明'
 	String get importSpec => '格式说明';
@@ -3924,14 +3659,31 @@ class Translations$export$zh {
 	/// zh: '日记.zip ├── 2026-09-06-晴天.md ├── 2026-09-07-散步.md └── assets/ ├── image/a.jpg └── video/b.mp4 2026-09-06-晴天.md --- title: "晴天" time: 2026-09-06T10:30:00+08:00 mood: good category: "生活" tags: ["周末"] --- 今天出门走了走。 ![](assets/image/a.jpg)'
 	String get importSpecExample => '日记.zip\n├── 2026-09-06-晴天.md\n├── 2026-09-07-散步.md\n└── assets/\n    ├── image/a.jpg\n    └── video/b.mp4\n\n2026-09-06-晴天.md\n---\ntitle: "晴天"\ntime: 2026-09-06T10:30:00+08:00\nmood: good\ncategory: "生活"\ntags: ["周末"]\n---\n\n今天出门走了走。\n![](assets/image/a.jpg)';
 
-	/// zh: '导入 {count} 篇'
-	String importRunButton({required Object count}) => '导入 ${count} 篇';
+	/// zh: '(other) {导入 {count} 篇}'
+	String importRunButton({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '导入 ${count} 篇',
+	);
 
 	/// zh: '正在导入 {done}/{total}'
 	String importProgress({required Object done, required Object total}) => '正在导入 ${done}/${total}';
 
-	/// zh: '日记 {diary} 篇 / 新建分类 {category} 个 / 新建地点 {place} 个'
-	String importSummary({required Object diary, required Object category, required Object place}) => '日记 ${diary} 篇 / 新建分类 ${category} 个 / 新建地点 ${place} 个';
+	/// zh: '(other) {日记 {diary} 篇}'
+	String importSummaryDiaries({required num diary}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(diary,
+		other: '日记 ${diary} 篇',
+	);
+
+	/// zh: '(other) {新建分类 {category} 个}'
+	String importSummaryCategories({required num category}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(category,
+		other: '新建分类 ${category} 个',
+	);
+
+	/// zh: '(other) {新建地点 {place} 个}'
+	String importSummaryPlaces({required num place}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(place,
+		other: '新建地点 ${place} 个',
+	);
+
+	/// zh: '(other) {日记 {diary} 篇} / (other) {新建分类 {category} 个} / (other) {新建地点 {place} 个}'
+	String importSummary({required num diary, required num category, required num place}) => '${_root.export.importSummaryDiaries(diary: diary)} / ${_root.export.importSummaryCategories(category: category)} / ${_root.export.importSummaryPlaces(place: place)}';
 
 	/// zh: '{base}，跳过 {skipped} 篇（已存在）'
 	String importSummarySkipped({required Object base, required Object skipped}) => '${base}，跳过 ${skipped} 篇（已存在）';
@@ -3954,8 +3706,10 @@ class Translations$export$zh {
 	/// zh: '包里没有找到 .md 文件'
 	String get importEmpty => '包里没有找到 .md 文件';
 
-	/// zh: '{count} 个媒体文件无法导入（缺失或无法读取），已按普通链接保留'
-	String importMissingMedia({required Object count}) => '${count} 个媒体文件无法导入（缺失或无法读取），已按普通链接保留';
+	/// zh: '(other) {{count} 个媒体文件无法导入（缺失或无法读取），已按普通链接保留}'
+	String importMissingMedia({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 个媒体文件无法导入（缺失或无法读取），已按普通链接保留',
+	);
 
 	/// zh: '导出范围'
 	String get scopeTitle => '导出范围';
@@ -4076,6 +3830,9 @@ class Translations$export$zh {
 
 	/// zh: '也可直接拖入 .zip 备份或 .md 文件'
 	String get dropHint => '也可直接拖入 .zip 备份或 .md 文件';
+
+	/// zh: '{label}：{name}'
+	String mediaTitled({required Object label, required Object name}) => '${label}：${name}';
 }
 
 // Path: insights
@@ -4186,10 +3943,10 @@ class Translations$insights$zh {
 	String get view => '查看';
 
 	/// zh: '未记录'
-	String get unrecorded => '未记录';
+	String get unrecorded => _root.common.moodUnset;
 
 	/// zh: '今天'
-	String get today => '今天';
+	String get today => _root.common.today;
 
 	/// zh: '本周日记'
 	String get weekDiaries => '本周日记';
@@ -4240,7 +3997,7 @@ class Translations$insights$zh {
 	String get loadError => '加载失败';
 
 	/// zh: '重试'
-	String get retry => '重试';
+	String get retry => _root.common.retry;
 
 	/// zh: '上一期'
 	String get previousPeriod => '上一期';
@@ -4337,8 +4094,10 @@ class Translations$lock$zh {
 	/// zh: '输入访问密码'
 	String get prompt => '输入访问密码';
 
-	/// zh: '密码错误，还剩 {count} 次'
-	String attemptsLeft({required Object count}) => '密码错误，还剩 ${count} 次';
+	/// zh: '(other) {密码错误，还剩 {count} 次}'
+	String attemptsLeft({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '密码错误，还剩 ${count} 次',
+	);
 
 	/// zh: '尝试过多，{seconds} 秒后重试'
 	String cooldown({required Object seconds}) => '尝试过多，${seconds} 秒后重试';
@@ -4422,6 +4181,192 @@ class Translations$lock$zh {
 	String get setupAction => '设置应用锁';
 }
 
+// Path: mcp
+class Translations$mcp$zh {
+	Translations$mcp$zh.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh: 'MCP 服务'
+	String get pageTitle => 'MCP 服务';
+
+	/// zh: '已关闭'
+	String get statusStopped => '已关闭';
+
+	/// zh: '启动中…'
+	String get statusStarting => '启动中…';
+
+	/// zh: '运行中'
+	String get statusRunning => '运行中';
+
+	/// zh: '地址已复制'
+	String get endpointCopied => '地址已复制';
+
+	/// zh: '令牌'
+	String get tokenTitle => '令牌';
+
+	/// zh: '复制'
+	String get copy => _root.common.copy;
+
+	/// zh: '令牌已复制'
+	String get tokenCopied => '令牌已复制';
+
+	/// zh: '重新生成令牌'
+	String get tokenRegenerate => '重新生成令牌';
+
+	/// zh: '重新生成访问令牌？'
+	String get tokenRegenerateTitle => '重新生成访问令牌？';
+
+	/// zh: '旧令牌会立即失效，已连接的客户端需要换用新令牌。'
+	String get tokenRegenerateMessage => '旧令牌会立即失效，已连接的客户端需要换用新令牌。';
+
+	/// zh: '重新生成'
+	String get tokenRegenerateConfirm => '重新生成';
+
+	/// zh: '已生成新令牌'
+	String get tokenRegenerated => '已生成新令牌';
+
+	/// zh: '持有令牌即可读写你的日记'
+	String get securityHint => '持有令牌即可读写你的日记';
+
+	/// zh: '局域网访问'
+	String get lanTitle => '局域网访问';
+
+	/// zh: '开启局域网访问？'
+	String get lanConfirmTitle => '开启局域网访问？';
+
+	/// zh: '同一网络中的其他人可能看到传输内容，包括令牌和日记。请仅在可信网络中开启。'
+	String get lanConfirmMessage => '同一网络中的其他人可能看到传输内容，包括令牌和日记。请仅在可信网络中开启。';
+
+	/// zh: '开启'
+	String get lanConfirm => '开启';
+
+	/// zh: '端口'
+	String get portTitle => '端口';
+
+	/// zh: '端口 {port} 已被占用'
+	String portInUse({required Object port}) => '端口 ${port} 已被占用';
+
+	/// zh: '请输入 1024–65535 之间的数字'
+	String get portInvalid => '请输入 1024–65535 之间的数字';
+
+	/// zh: 'MCP 服务运行中'
+	String get keepAliveNotificationText => 'MCP 服务运行中';
+
+	/// zh: '停止'
+	String get keepAliveStop => '停止';
+
+	/// zh: 'MCP 服务'
+	String get keepAliveChannelName => 'MCP 服务';
+
+	/// zh: '后台运行'
+	String get keepAlivePermissionTitle => '后台运行';
+
+	/// zh: '{granted}/{total}'
+	String keepAlivePermissionSummary({required Object granted, required Object total}) => '${granted}/${total}';
+
+	/// zh: '已就绪'
+	String get keepAlivePermissionReady => '已就绪';
+
+	/// zh: '电池优化'
+	String get keepAliveBatteryTitle => '电池优化';
+
+	/// zh: '通知'
+	String get keepAliveNotificationPermissionTitle => '通知';
+
+	/// zh: '应用设置'
+	String get keepAliveOpenSettings => '应用设置';
+
+	/// zh: '完成'
+	String get keepAliveDone => _root.common.done;
+
+	/// zh: '无法打开系统设置，请前往应用信息手动开启'
+	String get keepAliveRequestFailed => '无法打开系统设置，请前往应用信息手动开启';
+
+	/// zh: '启动失败'
+	String get statusFailedTitle => '启动失败';
+
+	/// zh: '仅本机'
+	String get microLocal => '仅本机';
+
+	/// zh: '端口 {port}'
+	String microPort({required Object port}) => '端口 ${port}';
+
+	/// zh: '本机'
+	String get addressLocal => '本机';
+
+	/// zh: '局域网'
+	String get addressLan => '局域网';
+
+	/// zh: '未开启'
+	String get lanOff => '未开启';
+
+	/// zh: '未连接 Wi-Fi'
+	String get noWifi => '未连接 Wi-Fi';
+
+	/// zh: '复制地址'
+	String get copyAddress => '复制地址';
+
+	/// zh: '复制客户端配置'
+	String get copyConfig => '复制客户端配置';
+
+	/// zh: '配置已复制'
+	String get configCopied => '配置已复制';
+
+	/// zh: '设置'
+	String get groupSettings => '设置';
+
+	/// zh: '已关闭'
+	String get keepAliveBatteryOff => '已关闭';
+
+	/// zh: '去关闭'
+	String get keepAliveBatteryTurnOff => '去关闭';
+
+	/// zh: '已开启'
+	String get keepAliveNotificationsOn => '已开启';
+
+	/// zh: '去开启'
+	String get keepAliveNotificationsTurnOn => '去开启';
+
+	/// zh: '服务'
+	String get service => '服务';
+
+	/// zh: '启用 MCP 服务'
+	String get enable => '启用 MCP 服务';
+
+	/// zh: '本机地址'
+	String get localAddress => '本机地址';
+
+	/// zh: '局域网地址'
+	String get lanAddress => '局域网地址';
+
+	/// zh: '客户端配置'
+	String get clientConfig => '客户端配置';
+
+	/// zh: '包含 URL 与 Bearer 令牌，用于 Claude Desktop / Cursor'
+	String get configHint => '包含 URL 与 Bearer 令牌，用于 Claude Desktop / Cursor';
+
+	/// zh: '开启服务后即可从 Claude Desktop / Cursor 连接本机日记库'
+	String get offHint => '开启服务后即可从 Claude Desktop / Cursor 连接本机日记库';
+
+	/// zh: '复制配置'
+	String get copyConfigShort => '复制配置';
+
+	/// zh: '仅在可信网络中开启'
+	String get lanHint => '仅在可信网络中开启';
+
+	/// zh: '{port}（冲突）'
+	String portConflict({required Object port}) => '${port}（冲突）';
+
+	/// zh: '端口 {port} 已被占用，请在下方更换端口后重试'
+	String portHint({required Object port}) => '端口 ${port} 已被占用，请在下方更换端口后重试';
+
+	/// zh: '请将其作为 HTTP Header 中的 Authorization: Bearer 令牌使用。重新生成后旧令牌将立即失效。'
+	String get tokenHint => '请将其作为 HTTP Header 中的 Authorization: Bearer 令牌使用。重新生成后旧令牌将立即失效。';
+}
+
 // Path: media
 class Translations$media$zh {
 	Translations$media$zh.internal(this._root);
@@ -4434,10 +4379,10 @@ class Translations$media$zh {
 	String get title => '附件库';
 
 	/// zh: '图片'
-	String get typeImage => '图片';
+	String get typeImage => _root.common.image;
 
 	/// zh: '文件'
-	String get typeFile => '文件';
+	String get typeFile => _root.common.file;
 
 	/// zh: '这里还没有图片'
 	String get emptyImage => '这里还没有图片';
@@ -4461,7 +4406,7 @@ class Translations$media$zh {
 	String get shareFailed => '无法分享这个文件';
 
 	/// zh: '重命名'
-	String get rename => '重命名';
+	String get rename => _root.common.rename;
 
 	/// zh: '(other) {{count} 张照片}'
 	String imageCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
@@ -4631,11 +4576,15 @@ class Translations$media$zh {
 	/// zh: '退出全屏'
 	String get exitFullscreen => '退出全屏';
 
-	/// zh: '后退 {seconds} 秒'
-	String back({required Object seconds}) => '后退 ${seconds} 秒';
+	/// zh: '(other) {后退 {seconds} 秒}'
+	String back({required num seconds}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(seconds,
+		other: '后退 ${seconds} 秒',
+	);
 
-	/// zh: '前进 {seconds} 秒'
-	String forward({required Object seconds}) => '前进 ${seconds} 秒';
+	/// zh: '(other) {前进 {seconds} 秒}'
+	String forward({required num seconds}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(seconds,
+		other: '前进 ${seconds} 秒',
+	);
 
 	/// zh: '播放速度'
 	String get speed => '播放速度';
@@ -4645,6 +4594,242 @@ class Translations$media$zh {
 
 	/// zh: '取消静音'
 	String get unmute => '取消静音';
+
+	/// zh: '(other) {已达到选择上限，跳过了 {count} 张图片。}'
+	String imagesSkipped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已达到选择上限，跳过了 ${count} 张图片。',
+	);
+}
+
+// Path: migration
+class Translations$migration$zh {
+	Translations$migration$zh.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh: '升级数据迁移'
+	String get title => '升级数据迁移';
+
+	/// zh: '发现旧版本日记数据'
+	String get legacyTitle => '发现旧版本日记数据';
+
+	/// zh: '检测到来自 v{version} 的数据。2.10.0 已不再提供旧数据库转换功能，原始数据完整保存在本机。'
+	String legacyIntro({required Object version}) => '检测到来自 v${version} 的数据。2.10.0 已不再提供旧数据库转换功能，原始数据完整保存在本机。';
+
+	/// zh: '检测到旧版本的数据。2.10.0 已不再提供旧数据库转换功能，原始数据完整保存在本机。'
+	String get legacyIntroUnknown => '检测到旧版本的数据。2.10.0 已不再提供旧数据库转换功能，原始数据完整保存在本机。';
+
+	/// zh: '旧数据库大小'
+	String get legacyDatabaseSize => '旧数据库大小';
+
+	/// zh: '媒体与字体'
+	String get legacyMedia => '媒体与字体';
+
+	/// zh: '(other) {{count} 个文件 · {size}}'
+	String legacyMediaSummary({required num count, required Object size}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 个文件 · ${size}',
+	);
+
+	/// zh: '导出数据'
+	String get legacyExport => '导出数据';
+
+	/// zh: '放弃旧数据，直接使用'
+	String get legacyAbandon => '放弃旧数据，直接使用';
+
+	/// zh: '正在导出备份'
+	String get legacyExporting => '正在导出备份';
+
+	/// zh: '(other) {已处理 {done} / {total} 个文件}'
+	String legacyProgress({required num total, required Object done}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(total,
+		other: '已处理 ${done} / ${total} 个文件',
+	);
+
+	/// zh: '请勿离开应用。取消操作会在当前文件处理完毕后生效。'
+	String get legacyKeepOpen => '请勿离开应用。取消操作会在当前文件处理完毕后生效。';
+
+	/// zh: '备份已生成'
+	String get legacyGenerated => '备份已生成';
+
+	/// zh: '备份目前仅保存在应用内。请先将它保存到应用外，卸载后才能保留。'
+	String get legacyGeneratedNote => '备份目前仅保存在应用内。请先将它保存到应用外，卸载后才能保留。';
+
+	/// zh: '分享备份'
+	String get legacyShare => '分享备份';
+
+	/// zh: '我已保存'
+	String get legacyShareConfirmed => '我已保存';
+
+	/// zh: '备份已保存'
+	String get legacySaved => '备份已保存';
+
+	/// zh: '你已分享 {name}。卸载前，请确认文件已保存在应用外。'
+	String legacySharedVerified({required Object name}) => '你已分享 ${name}。卸载前，请确认文件已保存在应用外。';
+
+	/// zh: '1. 卸载 Moodiary 2.10.0，保留备份文件。'
+	String get legacyRecoverOne => '1. 卸载 Moodiary 2.10.0，保留备份文件。';
+
+	/// zh: '2. 安装 2.7.3，导入刚刚保存的 ZIP 备份。'
+	String get legacyRecoverTwo => '2. 安装 2.7.3，导入刚刚保存的 ZIP 备份。';
+
+	/// zh: '3. 覆盖安装 2.9.2，打开应用并完成数据迁移。'
+	String get legacyRecoverThree => '3. 覆盖安装 2.9.2，打开应用并完成数据迁移。';
+
+	/// zh: '4. 覆盖安装 2.10.0。'
+	String get legacyRecoverFour => '4. 覆盖安装 2.10.0。';
+
+	/// zh: '打开版本下载页'
+	String get legacyOpenReleases => '打开版本下载页';
+
+	/// zh: '完成，退出应用'
+	String get legacyFinishExit => '完成，退出应用';
+
+	/// zh: '备份导出失败'
+	String get legacyExportFailed => '备份导出失败';
+
+	/// zh: '剩余空间不足，无法生成备份。请释放空间后重试。'
+	String get legacySpaceError => '剩余空间不足，无法生成备份。请释放空间后重试。';
+
+	/// zh: '「{name}」超过备份格式的 4 GiB 限制，请手动另存该文件。'
+	String legacyLargeFile({required Object name}) => '「${name}」超过备份格式的 4 GiB 限制，请手动另存该文件。';
+
+	/// zh: '无法读取源文件或写入备份。请检查设备存储后重试。'
+	String get legacyExportError => '无法读取源文件或写入备份。请检查设备存储后重试。';
+
+	/// zh: '未能分享备份，请重试。'
+	String get legacyShareFailed => '未能分享备份，请重试。';
+
+	/// zh: '无法打开版本下载页。'
+	String get legacyOpenFailed => '无法打开版本下载页。';
+
+	/// zh: '未能完成本机数据检查'
+	String get legacyProbeFailed => '未能完成本机数据检查';
+
+	/// zh: '请重试以检查数据并继续启动应用。'
+	String get legacyProbeNote => '请重试以检查数据并继续启动应用。';
+
+	/// zh: '确认放弃旧数据'
+	String get legacyAbandonConfirm => '确认放弃旧数据';
+
+	/// zh: '备份尚未确认保存到应用外。放弃后，旧日记将无法通过本应用找回。'
+	String get legacyAbandonWarning => '备份尚未确认保存到应用外。放弃后，旧日记将无法通过本应用找回。';
+
+	/// zh: '备份已保存。确定放弃旧日记并继续使用应用吗？'
+	String get legacyAbandonSaved => '备份已保存。确定放弃旧日记并继续使用应用吗？';
+
+	/// zh: '我了解'
+	String get legacyUnderstand => '我了解';
+
+	/// zh: '日记格式转换'
+	String get stepEditor => '日记格式转换';
+
+	/// zh: '旧格式正文转换为新编辑器格式，转换前自动备份原文'
+	String get stepEditorDesc => '旧格式正文转换为新编辑器格式，转换前自动备份原文';
+
+	/// zh: '新版编辑器需要把日记升级到新格式，完成后才能继续使用。'
+	String get contentIntro => '新版编辑器需要把日记升级到新格式，完成后才能继续使用。';
+
+	/// zh: '日记格式升级'
+	String get stepContent => '日记格式升级';
+
+	/// zh: '升级到新版编辑器格式，升级前自动备份全部日记'
+	String get stepContentDesc => '升级到新版编辑器格式，升级前自动备份全部日记';
+
+	/// zh: '全部日记已升级到新格式'
+	String get contentDoneSubtitle => '全部日记已升级到新格式';
+
+	/// zh: '开始迁移'
+	String get start => '开始迁移';
+
+	/// zh: '退出应用'
+	String get exit => '退出应用';
+
+	/// zh: '迁移过程中请勿退出应用；迁移成功前不会删除任何旧数据'
+	String get landingNote => '迁移过程中请勿退出应用；迁移成功前不会删除任何旧数据';
+
+	/// zh: '正在迁移数据'
+	String get runningTitle => '正在迁移数据';
+
+	/// zh: '请保持应用在前台，不要关闭应用'
+	String get runningSubtitle => '请保持应用在前台，不要关闭应用';
+
+	/// zh: '完成'
+	String get stageDone => _root.common.done;
+
+	/// zh: '未开始'
+	String get stagePending => '未开始';
+
+	/// zh: '失败'
+	String get stageFailed => '失败';
+
+	/// zh: '{count} 篇失败'
+	String stageFailedCount({required Object count}) => '${count} 篇失败';
+
+	/// zh: '迁移成功前不会删除任何旧数据'
+	String get dataSafeNote => '迁移成功前不会删除任何旧数据';
+
+	/// zh: '部分数据迁移失败'
+	String get failedTitle => '部分数据迁移失败';
+
+	/// zh: '(other) {{count} 篇日记迁移失败，其余已完成。原文已自动备份，重试不会丢失数据。}'
+	String failedSubtitle({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 篇日记迁移失败，其余已完成。原文已自动备份，重试不会丢失数据。',
+	);
+
+	/// zh: '迁移出错'
+	String get errorTitle => '迁移出错';
+
+	/// zh: '迁移过程中出现错误。原文已自动备份，重试不会丢失数据。'
+	String get errorSubtitle => '迁移过程中出现错误。原文已自动备份，重试不会丢失数据。';
+
+	/// zh: '重试'
+	String get retry => _root.common.retry;
+
+	/// zh: '分享失败日志'
+	String get shareLog => '分享失败日志';
+
+	/// zh: '日志仅包含错误信息，不含日记内容；迁移成功前不会删除任何旧数据'
+	String get failedNote => '日志仅包含错误信息，不含日记内容；迁移成功前不会删除任何旧数据';
+
+	/// zh: '迁移完成'
+	String get doneTitle => '迁移完成';
+
+	/// zh: '日记'
+	String get summaryDiaries => '日记';
+
+	/// zh: '{count} 篇'
+	String summaryDiariesCount({required Object count}) => '${count} 篇';
+
+	/// zh: '分类'
+	String get summaryCategories => '分类';
+
+	/// zh: '{count} 个'
+	String summaryCategoriesCount({required Object count}) => '${count} 个';
+
+	/// zh: '开始使用'
+	String get enter => '开始使用';
+
+	/// zh: '正在将日记升级到新版编辑器格式，请保持应用开启，不要退出'
+	String get desktopIntro => '正在将日记升级到新版编辑器格式，请保持应用开启，不要退出';
+
+	/// zh: '已自动备份原文并转换全部旧格式正文'
+	String get converted => '已自动备份原文并转换全部旧格式正文';
+
+	/// zh: '正在升级富文本结构与搜索索引…'
+	String get upgrading => '正在升级富文本结构与搜索索引…';
+
+	/// zh: '校验数据并启动'
+	String get verify => '校验数据并启动';
+
+	/// zh: '核对条目总数并恢复主窗口'
+	String get verifyDetail => '核对条目总数并恢复主窗口';
+
+	/// zh: '等待中'
+	String get waiting => '等待中';
+
+	/// zh: '迁移成功前不会删除任何旧数据；如意外中断，下次打开会自动续传'
+	String get desktopNote => '迁移成功前不会删除任何旧数据；如意外中断，下次打开会自动续传';
 }
 
 // Path: picker
@@ -4659,7 +4844,7 @@ class Translations$picker$zh {
 	String get recentAlbum => '最近';
 
 	/// zh: '完成'
-	String get done => '完成';
+	String get done => _root.common.done;
 
 	/// zh: '完成 {count}/{max}'
 	String doneCount({required Object count, required Object max}) => '完成 ${count}/${max}';
@@ -4693,11 +4878,6 @@ class Translations$picker$zh {
 
 	/// zh: '拍摄失败'
 	String get captureFailed => '拍摄失败';
-
-	/// zh: '(other) {已达到选择上限，跳过了 {count} 张图片。}'
-	String imagesSkipped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
-		other: '已达到选择上限，跳过了 ${count} 张图片。',
-	);
 }
 
 // Path: reminder
@@ -4741,7 +4921,7 @@ class Translations$reminder$zh {
 	String next({required Object day, required Object time}) => '下次提醒：${day} ${time}';
 
 	/// zh: '今天'
-	String get today => '今天';
+	String get today => _root.common.today;
 
 	/// zh: '明天'
 	String get tomorrow => '明天';
@@ -4781,7 +4961,7 @@ class Translations$reminder$zh {
 	];
 
 	/// zh: '、'
-	String get daySeparator => '、';
+	String get daySeparator => _root.common.listSep;
 
 	/// zh: '通知'
 	String get notifications => '通知';
@@ -4873,9 +5053,6 @@ class Translations$share$zh {
 	/// zh: '分享这篇日记'
 	String get sheetTitle => '分享这篇日记';
 
-	/// zh: '导出为图片或文档，范围只有这一篇'
-	String get sheetSubtitle => '导出为图片或文档，范围只有这一篇';
-
 	/// zh: '长图 · 可存相册'
 	String get optionImageSubtitle => '长图 · 可存相册';
 
@@ -4915,8 +5092,10 @@ class Translations$share$zh {
 	/// zh: '已保存到相册'
 	String get savedToAlbum => '已保存到相册';
 
-	/// zh: '已保存 {count} 张到相册'
-	String savedToAlbumCount({required Object count}) => '已保存 ${count} 张到相册';
+	/// zh: '(other) {已保存 {count} 张到相册}'
+	String savedToAlbumCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已保存 ${count} 张到相册',
+	);
 
 	/// zh: '保存失败，检查相册权限'
 	String get saveToAlbumFailed => '保存失败，检查相册权限';
@@ -4946,7 +5125,7 @@ class Translations$storage$zh {
 	String get reclaimable => '可释放';
 
 	/// zh: '媒体'
-	String get media => '媒体';
+	String get media => _root.common.media;
 
 	/// zh: '缓存'
 	String get cache => '缓存';
@@ -4958,7 +5137,7 @@ class Translations$storage$zh {
 	String get model => '本地模型';
 
 	/// zh: '其他'
-	String get other => '其他';
+	String get other => _root.common.other;
 
 	/// zh: '字体'
 	String get font => '字体';
@@ -4987,8 +5166,10 @@ class Translations$storage$zh {
 	/// zh: '正在统计 · {area}'
 	String scanning({required Object area}) => '正在统计 · ${area}';
 
-	/// zh: '{count} 个文件'
-	String fileCount({required Object count}) => '${count} 个文件';
+	/// zh: '(other) {{count} 个文件}'
+	String fileCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 个文件',
+	);
 
 	/// zh: '统计完成'
 	String get complete => '统计完成';
@@ -5008,8 +5189,10 @@ class Translations$storage$zh {
 	/// zh: '已释放 {size}'
 	String freed({required Object size}) => '已释放 ${size}';
 
-	/// zh: '清理 {count} 项？'
-	String confirmTitle({required Object count}) => '清理 ${count} 项？';
+	/// zh: '(other) {清理 {count} 项？}'
+	String confirmTitle({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '清理 ${count} 项？',
+	);
 
 	/// zh: '合计'
 	String get total => '合计';
@@ -5018,7 +5201,7 @@ class Translations$storage$zh {
 	String warning({required Object names}) => '${names}删除后无法恢复';
 
 	/// zh: '取消'
-	String get cancel => '取消';
+	String get cancel => _root.common.cancel;
 
 	/// zh: '清理'
 	String get confirm => '清理';
@@ -5030,13 +5213,13 @@ class Translations$storage$zh {
 	String get failed => '统计失败';
 
 	/// zh: '重试'
-	String get retry => '重试';
+	String get retry => _root.common.retry;
 
 	/// zh: '清理失败，请重试'
 	String get cleanFailed => '清理失败，请重试';
 
 	/// zh: '、'
-	String get listSeparator => '、';
+	String get listSeparator => _root.common.listSep;
 
 	/// zh: '在访达中显示'
 	String get showInFinder => '在访达中显示';
@@ -5080,8 +5263,10 @@ class Translations$sync$zh {
 	/// zh: '另一台设备可能正在升级云端，停止后可接手续传。'
 	String get cloudUpgrade => '另一台设备可能正在升级云端，停止后可接手续传。';
 
-	/// zh: '云端重置未完成，剩余 {count} 个文件'
-	String cloudWipe({required Object count}) => '云端重置未完成，剩余 ${count} 个文件';
+	/// zh: '(other) {云端重置未完成，剩余 {count} 个文件}'
+	String cloudWipe({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '云端重置未完成，剩余 ${count} 个文件',
+	);
 
 	/// zh: '云端索引丢失，重置后由本机重新上传'
 	String get cloudMissing => '云端索引丢失，重置后由本机重新上传';
@@ -5164,8 +5349,8 @@ class Translations$sync$zh {
 	/// zh: '此云端需要恢复密钥，请更新应用。'
 	String get cloudRecoveryMessage => '此云端需要恢复密钥，请更新应用。';
 
-	/// zh: '其它设备解锁时需要这个密码。'
-	String get cloudWrapMessage => '其它设备解锁时需要这个密码。';
+	/// zh: '其他设备解锁时需要这个密码。'
+	String get cloudWrapMessage => '其他设备解锁时需要这个密码。';
 
 	/// zh: '处理'
 	String get cloudResolve => '处理';
@@ -5177,7 +5362,7 @@ class Translations$sync$zh {
 	String get cloudResumeEnable => '继续开启';
 
 	/// zh: '重置'
-	String get cloudReset => '重置';
+	String get cloudReset => _root.common.reset;
 
 	/// zh: '设置'
 	String get cloudSet => '设置';
@@ -5212,14 +5397,14 @@ class Translations$sync$zh {
 	/// zh: '设置加密密码'
 	String get keySetTitle => '设置加密密码';
 
-	/// zh: '其它设备解锁时需要输入这个密码'
-	String get keySetSubtitle => '其它设备解锁时需要输入这个密码';
+	/// zh: '其他设备解锁时需要输入这个密码'
+	String get keySetSubtitle => '其他设备解锁时需要输入这个密码';
 
 	/// zh: '修改加密密码'
 	String get keyChangeTitle => '修改加密密码';
 
-	/// zh: '其它设备下次同步时需要输入新密码'
-	String get keyChangeSubtitle => '其它设备下次同步时需要输入新密码';
+	/// zh: '其他设备下次同步时需要输入新密码'
+	String get keyChangeSubtitle => '其他设备下次同步时需要输入新密码';
 
 	/// zh: '确认密码'
 	String get keyConfirm => '确认密码';
@@ -5233,8 +5418,10 @@ class Translations$sync$zh {
 	/// zh: '请先检查所有云端配置'
 	String get cloudOptions => '请先检查所有云端配置';
 
-	/// zh: '有 {count} 项更改待关闭日记后同步'
-	String cloudDeferred({required Object count}) => '有 ${count} 项更改待关闭日记后同步';
+	/// zh: '(other) {有 {count} 项更改待关闭日记后同步}'
+	String cloudDeferred({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '有 ${count} 项更改待关闭日记后同步',
+	);
 
 	/// zh: '请关闭日记后重新发送'
 	String get cloudResend => '请关闭日记后重新发送';
@@ -5254,11 +5441,13 @@ class Translations$sync$zh {
 	/// zh: '保留本机密钥'
 	String get cloudLocal => '保留本机密钥';
 
-	/// zh: '其它设备请更新到新版，否则将停止同步。'
-	String get cloudOther => '其它设备请更新到新版，否则将停止同步。';
+	/// zh: '其他设备请更新到新版，否则将停止同步。'
+	String get cloudOther => '其他设备请更新到新版，否则将停止同步。';
 
-	/// zh: '升级会将文件与路径绑定，防止文件被替换。将下载并重新加密 {count} 个文件。建议连接 Wi-Fi、接上电源并保持应用在前台。'
-	String cloudGuide({required Object count}) => '升级会将文件与路径绑定，防止文件被替换。将下载并重新加密 ${count} 个文件。建议连接 Wi-Fi、接上电源并保持应用在前台。';
+	/// zh: '(other) {升级会将文件与路径绑定，防止文件被替换。将下载并重新加密 {count} 个文件。建议连接 Wi-Fi、接上电源并保持应用在前台。}'
+	String cloudGuide({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '升级会将文件与路径绑定，防止文件被替换。将下载并重新加密 ${count} 个文件。建议连接 Wi-Fi、接上电源并保持应用在前台。',
+	);
 
 	/// zh: '开始升级'
 	String get cloudStart => '开始升级';
@@ -5272,8 +5461,10 @@ class Translations$sync$zh {
 	/// zh: '升级完成'
 	String get cloudDone => '升级完成';
 
-	/// zh: '{count} 个云端文件未通过加密校验'
-	String cloudRejected({required Object count}) => '${count} 个云端文件未通过加密校验';
+	/// zh: '(other) {{count} 个云端文件未通过加密校验}'
+	String cloudRejected({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 个云端文件未通过加密校验',
+	);
 
 	/// zh: '请在原设备重新保存，或重置云端。'
 	String get cloudSource => '请在原设备重新保存，或重置云端。';
@@ -5293,17 +5484,17 @@ class Translations$sync$zh {
 	/// zh: '云端数据已变更，请查看最新状态后重试。'
 	String get cloudChanged => '云端数据已变更，请查看最新状态后重试。';
 
-	/// zh: '更换密钥后，其它云端会出现密钥冲突。'
-	String get cloudRotateWarning => '更换密钥后，其它云端会出现密钥冲突。';
+	/// zh: '更换密钥后，其他云端会出现密钥冲突。'
+	String get cloudRotateWarning => '更换密钥后，其他云端会出现密钥冲突。';
 
 	/// zh: 'WebDAV'
 	String get backupSyncWebdav => 'WebDAV';
 
 	/// zh: '未配置'
-	String get backupSyncWebdavNoOption => '未配置';
+	String get backupSyncWebdavNoOption => _root.common.notConfigured;
 
 	/// zh: '已配置'
-	String get backupSyncWebdavOption => '已配置';
+	String get backupSyncWebdavOption => _root.common.configured;
 
 	/// zh: '服务器地址'
 	String get webdavOptionServer => '服务器地址';
@@ -5392,9 +5583,6 @@ class Translations$sync$zh {
 	/// zh: '连接失败：{error}'
 	String connectFailed({required Object error}) => '连接失败：${error}';
 
-	/// zh: '请先完成配置'
-	String get configureFirst => '请先完成配置';
-
 	/// zh: '完成：{message}'
 	String doneToast({required Object message}) => '完成：${message}';
 
@@ -5443,8 +5631,8 @@ class Translations$sync$zh {
 	/// zh: '接收'
 	String get lanReceive => '接收';
 
-	/// zh: '等待其它设备发送到本机'
-	String get lanReceiveSubtitle => '等待其它设备发送到本机';
+	/// zh: '等待其他设备发送到本机'
+	String get lanReceiveSubtitle => '等待其他设备发送到本机';
 
 	/// zh: '加密'
 	String get encryptionSection => '加密';
@@ -5455,17 +5643,17 @@ class Translations$sync$zh {
 	/// zh: '自动同步'
 	String get autoSync => '自动同步';
 
-	/// zh: '修改后自动上传，并定时检查其它设备的变更'
-	String get autoSyncSubtitle => '修改后自动上传，并定时检查其它设备的变更';
+	/// zh: '修改后自动上传，并定时检查其他设备的变更'
+	String get autoSyncSubtitle => '修改后自动上传，并定时检查其他设备的变更';
 
 	/// zh: '检查间隔'
 	String get pollInterval => '检查间隔';
 
-	/// zh: '每隔此时间在后台拉取其它设备的变更'
-	String get pollIntervalSubtitle => '每隔此时间在后台拉取其它设备的变更';
+	/// zh: '每隔此时间在后台拉取其他设备的变更'
+	String get pollIntervalSubtitle => '每隔此时间在后台拉取其他设备的变更';
 
-	/// zh: '每隔此时间在后台跑一次双向同步。间隔越短，与其它设备的变更同步越及时；但每次轮询都会抢占远端锁、读取清单并发起网络请求 —— 间隔过短会显著增加流量与耗电，还可能触发 WebDAV / S3 服务端限流甚至临时封禁。建议不低于 30 秒。'
-	String get pollIntervalNote => '每隔此时间在后台跑一次双向同步。间隔越短，与其它设备的变更同步越及时；但每次轮询都会抢占远端锁、读取清单并发起网络请求 —— 间隔过短会显著增加流量与耗电，还可能触发 WebDAV / S3 服务端限流甚至临时封禁。建议不低于 30 秒。';
+	/// zh: '每隔此时间在后台跑一次双向同步。间隔越短，与其他设备的变更同步越及时；但每次轮询都会抢占远端锁、读取清单并发起网络请求 —— 间隔过短会显著增加流量与耗电，还可能触发 WebDAV / S3 服务端限流甚至临时封禁。建议不低于 30 秒。'
+	String get pollIntervalNote => '每隔此时间在后台跑一次双向同步。间隔越短，与其他设备的变更同步越及时；但每次轮询都会抢占远端锁、读取清单并发起网络请求 —— 间隔过短会显著增加流量与耗电，还可能触发 WebDAV / S3 服务端限流甚至临时封禁。建议不低于 30 秒。';
 
 	/// zh: '网络'
 	String get networkSection => '网络';
@@ -5493,14 +5681,8 @@ class Translations$sync$zh {
 	/// zh: '{minutes} 分 {seconds} 秒'
 	String minutesSeconds({required Object minutes, required Object seconds}) => '${minutes} 分 ${seconds} 秒';
 
-	/// zh: '选择日期'
-	String get logPickDate => '选择日期';
-
-	/// zh: '按日期筛选'
-	String get logFilterByDate => '按日期筛选';
-
 	/// zh: '今天'
-	String get logToday => '今天';
+	String get logToday => _root.common.today;
 
 	/// zh: '（今天）'
 	String get logTodaySuffix => '（今天）';
@@ -5511,8 +5693,10 @@ class Translations$sync$zh {
 	/// zh: '将删除内存中的事件流和按天滚动的所有 jsonl 文件，操作不可恢复。'
 	String get logClearMessage => '将删除内存中的事件流和按天滚动的所有 jsonl 文件，操作不可恢复。';
 
-	/// zh: '{count} 条'
-	String logEventCount({required Object count}) => '${count} 条';
+	/// zh: '(other) {{count} 条}'
+	String logEventCount({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 条',
+	);
 
 	/// zh: '该日期暂无同步事件'
 	String get logEmpty => '该日期暂无同步事件';
@@ -5524,7 +5708,7 @@ class Translations$sync$zh {
 	String get logDetail => '事件详情';
 
 	/// zh: '复制'
-	String get logCopy => '复制';
+	String get logCopy => _root.common.copy;
 
 	/// zh: '同步开始'
 	String get kindSyncStart => '同步开始';
@@ -5577,20 +5761,20 @@ class Translations$sync$zh {
 	/// zh: '同步分类删除'
 	String get kindCategoryTombstonePull => '同步分类删除';
 
-	/// zh: '地点上传'
-	String get kindPlaceUpload => '地点上传';
+	/// zh: '上传地点'
+	String get kindPlaceUpload => '上传地点';
 
-	/// zh: '地点下载'
-	String get kindPlaceDownload => '地点下载';
+	/// zh: '下载地点'
+	String get kindPlaceDownload => '下载地点';
 
-	/// zh: '地点跳过'
-	String get kindPlaceSkip => '地点跳过';
+	/// zh: '跳过地点'
+	String get kindPlaceSkip => '跳过地点';
 
-	/// zh: '地点删除推送'
-	String get kindPlaceTombstonePush => '地点删除推送';
+	/// zh: '推送地点删除'
+	String get kindPlaceTombstonePush => '推送地点删除';
 
-	/// zh: '地点删除应用'
-	String get kindPlaceTombstonePull => '地点删除应用';
+	/// zh: '同步地点删除'
+	String get kindPlaceTombstonePull => '同步地点删除';
 
 	/// zh: '上传媒体'
 	String get kindMediaUpload => '上传媒体';
@@ -5712,9 +5896,6 @@ class Translations$sync$zh {
 	/// zh: '已同步'
 	String get statusSynced => '已同步';
 
-	/// zh: '上次同步 '
-	String get statusLastSync => '上次同步 ';
-
 	/// zh: '尚未同步'
 	String get statusNever => '尚未同步';
 
@@ -5728,7 +5909,7 @@ class Translations$sync$zh {
 	String get rowTag => '标签';
 
 	/// zh: '媒体'
-	String get rowMedia => '媒体';
+	String get rowMedia => _root.common.media;
 
 	/// zh: '正在同步'
 	String get statusRunning => '正在同步';
@@ -5829,8 +6010,23 @@ class Translations$sync$zh {
 	/// zh: '内容已是最新，没有变更'
 	String get lanUpToDate => '内容已是最新，没有变更';
 
-	/// zh: '日记 {diary} 条 · 分类 {category} 条 · 标签 {tag} 条'
-	String lanReceived({required Object diary, required Object category, required Object tag}) => '日记 ${diary} 条 · 分类 ${category} 条 · 标签 ${tag} 条';
+	/// zh: '(other) {日记 {diary} 条}'
+	String lanReceivedDiaries({required num diary}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(diary,
+		other: '日记 ${diary} 条',
+	);
+
+	/// zh: '(other) {分类 {category} 条}'
+	String lanReceivedCategories({required num category}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(category,
+		other: '分类 ${category} 条',
+	);
+
+	/// zh: '(other) {标签 {tag} 条}'
+	String lanReceivedTags({required num tag}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(tag,
+		other: '标签 ${tag} 条',
+	);
+
+	/// zh: '(other) {日记 {diary} 条} · (other) {分类 {category} 条} · (other) {标签 {tag} 条}'
+	String lanReceived({required num diary, required num category, required num tag}) => '${_root.sync.lanReceivedDiaries(diary: diary)} · ${_root.sync.lanReceivedCategories(category: category)} · ${_root.sync.lanReceivedTags(tag: tag)}';
 
 	/// zh: '{base}（{failed} 条失败）'
 	String lanReceivedFailed({required Object base, required Object failed}) => '${base}（${failed} 条失败）';
@@ -5946,11 +6142,15 @@ class Translations$sync$zh {
 	/// zh: '正在清空云端'
 	String get keyWiping => '正在清空云端';
 
-	/// zh: '已清空 {count} 个文件'
-	String keyWiped({required Object count}) => '已清空 ${count} 个文件';
+	/// zh: '(other) {已清空 {count} 个文件}'
+	String keyWiped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已清空 ${count} 个文件',
+	);
 
-	/// zh: '{failed} 个文件未能删除，可稍后再次重置'
-	String keyWipePartial({required Object failed}) => '${failed} 个文件未能删除，可稍后再次重置';
+	/// zh: '(other) {{failed} 个文件未能删除，可稍后再次重置}'
+	String keyWipePartial({required num failed}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(failed,
+		other: '${failed} 个文件未能删除，可稍后再次重置',
+	);
 
 	/// zh: '云端未加密'
 	String get keyRemoteDecryptedTitle => '云端未加密';
@@ -5961,9 +6161,6 @@ class Translations$sync$zh {
 	/// zh: '本机也关闭加密'
 	String get keyRemoteDecryptedTurnOff => '本机也关闭加密';
 
-	/// zh: '云端已是明文而本机开着加密，同步已暂停，请到同步设置中处理'
-	String get errRemoteDecrypted => '云端已是明文而本机开着加密，同步已暂停，请到同步设置中处理';
-
 	/// zh: '云端由另一把密钥加密，本机密钥解不开，已中止同步以免覆盖云端密钥文件'
 	String get errKeyConflict => '云端由另一把密钥加密，本机密钥解不开，已中止同步以免覆盖云端密钥文件';
 
@@ -5972,21 +6169,6 @@ class Translations$sync$zh {
 
 	/// zh: '远端密钥文件已损坏（非 JSON 对象）'
 	String get errKeyfileCorrupt => '远端密钥文件已损坏（非 JSON 对象）';
-
-	/// zh: '远端密钥文件已损坏（KDF 参数缺失）'
-	String get errKeyfileKdfMissing => '远端密钥文件已损坏（KDF 参数缺失）';
-
-	/// zh: '远端密钥文件的 KDF 参数超出允许范围'
-	String get errKeyfileKdfRange => '远端密钥文件的 KDF 参数超出允许范围';
-
-	/// zh: '远端密钥文件解析失败：{error}'
-	String errKeyfileParse({required Object error}) => '远端密钥文件解析失败：${error}';
-
-	/// zh: '远端密钥文件已损坏（字段缺失）'
-	String get errKeyfileFields => '远端密钥文件已损坏（字段缺失）';
-
-	/// zh: '远端密钥文件版本不兼容（v{version}，本机支持 ≤ v{supported}），请升级客户端'
-	String errKeyfileVersion({required Object version, required Object supported}) => '远端密钥文件版本不兼容（v${version}，本机支持 ≤ v${supported}），请升级客户端';
 
 	/// zh: '备份格式版本不兼容：数据是 v{remote}，本机支持 v{local}。请用对应版本的客户端处理，不要用当前版本覆盖它'
 	String errManifestVersion({required Object remote, required Object local}) => '备份格式版本不兼容：数据是 v${remote}，本机支持 v${local}。请用对应版本的客户端处理，不要用当前版本覆盖它';
@@ -6000,17 +6182,11 @@ class Translations$sync$zh {
 	/// zh: '远端 manifest 已损坏（非 JSON 对象），已中止同步以防丢失远端条目'
 	String get errManifestCorrupt => '远端 manifest 已损坏（非 JSON 对象），已中止同步以防丢失远端条目';
 
-	/// zh: '远端 manifest 格式异常，无法重新加密'
-	String get errManifestReCipher => '远端 manifest 格式异常，无法重新加密';
+	/// zh: 'manifest 写入被其他设备并发覆盖，已中止重新加密'
+	String get errManifestRace => 'manifest 写入被其他设备并发覆盖，已中止重新加密';
 
-	/// zh: 'manifest 写入被其它设备并发覆盖，已中止重新加密'
-	String get errManifestRace => 'manifest 写入被其它设备并发覆盖，已中止重新加密';
-
-	/// zh: 'manifest 写入被其它设备并发覆盖，已中止本次推送（本地与远端数据均未被破坏，请重试）'
-	String get errManifestRacePush => 'manifest 写入被其它设备并发覆盖，已中止本次推送（本地与远端数据均未被破坏，请重试）';
-
-	/// zh: '无法确认云端密钥文件的归属（清单读不到或已损坏），已中止本次同步以免覆盖它'
-	String get errKeyfileOwnerUnknown => '无法确认云端密钥文件的归属（清单读不到或已损坏），已中止本次同步以免覆盖它';
+	/// zh: 'manifest 写入被其他设备并发覆盖，已中止本次推送（本地与远端数据均未被破坏，请重试）'
+	String get errManifestRacePush => 'manifest 写入被其他设备并发覆盖，已中止本次推送（本地与远端数据均未被破坏，请重试）';
 
 	/// zh: '本机没有密钥文件（keys.json）缓存，无法初始化加密远端。请在备份与同步中设置加密密码后重试。'
 	String get errKeyfileNoLocalCache => '本机没有密钥文件（keys.json）缓存，无法初始化加密远端。请在备份与同步中设置加密密码后重试。';
@@ -6066,9 +6242,6 @@ class Translations$sync$zh {
 	/// zh: '尚未配置同步后端'
 	String get errNoBackend => '尚未配置同步后端';
 
-	/// zh: '远端 manifest 格式异常'
-	String get errManifestBroken => '远端 manifest 格式异常';
-
 	/// zh: '上传 / 导出中：{backend}'
 	String uploading({required Object backend}) => '上传 / 导出中：${backend}';
 
@@ -6090,11 +6263,15 @@ class Translations$sync$zh {
 	/// zh: '远端为空（尚未上传任何备份）'
 	String get warnRemoteEmpty => '远端为空（尚未上传任何备份）';
 
-	/// zh: '{count} 个条目同步失败已跳过'
-	String warnFailedSkipped({required Object count}) => '${count} 个条目同步失败已跳过';
+	/// zh: '(other) {{count} 个条目同步失败已跳过}'
+	String warnFailedSkipped({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '${count} 个条目同步失败已跳过',
+	);
 
-	/// zh: '有 {count} 个媒体文件没有下载成功，相关日记的图片/录音可能缺失'
-	String warnMediaFailed({required Object count}) => '有 ${count} 个媒体文件没有下载成功，相关日记的图片/录音可能缺失';
+	/// zh: '(other) {有 {count} 个媒体文件没有下载成功，相关日记的图片/录音可能缺失}'
+	String warnMediaFailed({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '有 ${count} 个媒体文件没有下载成功，相关日记的图片/录音可能缺失',
+	);
 
 	/// zh: '已手动停止，剩余条目将在下次同步继续'
 	String get warnStopped => '已手动停止，剩余条目将在下次同步继续';
@@ -6102,11 +6279,33 @@ class Translations$sync$zh {
 	/// zh: '{count} 条失败'
 	String warnFailedCount({required Object count}) => '${count} 条失败';
 
-	/// zh: '日记 {diary} + 分类 {category} + 标签 {tag} + 媒体 {media}（耗时 {ms}ms）'
-	String reCipherSummary({required Object diary, required Object category, required Object tag, required Object media, required Object ms}) => '日记 ${diary} + 分类 ${category} + 标签 ${tag} + 媒体 ${media}（耗时 ${ms}ms）';
+	/// zh: '(other) {日记 {diary}}'
+	String reCipherSummaryDiaries({required num diary}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(diary,
+		other: '日记 ${diary}',
+	);
 
-	/// zh: '{base} {failed} 个对象失败已跳过'
-	String reCipherFailedSuffix({required Object base, required Object failed}) => '${base}\n${failed} 个对象失败已跳过';
+	/// zh: '(other) {分类 {category}}'
+	String reCipherSummaryCategories({required num category}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(category,
+		other: '分类 ${category}',
+	);
+
+	/// zh: '(other) {标签 {tag}}'
+	String reCipherSummaryTags({required num tag}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(tag,
+		other: '标签 ${tag}',
+	);
+
+	/// zh: '(other) {媒体 {media}}'
+	String reCipherSummaryMedia({required num media}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(media,
+		other: '媒体 ${media}',
+	);
+
+	/// zh: '(other) {日记 {diary}} + (other) {分类 {category}} + (other) {标签 {tag}} + (other) {媒体 {media}}（耗时 {ms}ms）'
+	String reCipherSummary({required Object ms, required num diary, required num category, required num tag, required num media}) => '${_root.sync.reCipherSummaryDiaries(diary: diary)} + ${_root.sync.reCipherSummaryCategories(category: category)} + ${_root.sync.reCipherSummaryTags(tag: tag)} + ${_root.sync.reCipherSummaryMedia(media: media)}（耗时 ${ms}ms）';
+
+	/// zh: '(other) {{base} {failed} 个对象失败已跳过}'
+	String reCipherFailedSuffix({required num failed, required Object base}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(failed,
+		other: '${base}\n${failed} 个对象失败已跳过',
+	);
 
 	/// zh: '准备'
 	String get stepPrepare => '准备';
@@ -6138,26 +6337,40 @@ class Translations$sync$zh {
 	/// zh: '没有需要同步的内容'
 	String get summaryUpToDate => '没有需要同步的内容';
 
-	/// zh: '上传 {count} 篇日记'
-	String summaryUploadedDiaries({required Object count}) => '上传 ${count} 篇日记';
+	/// zh: '(other) {上传 {count} 篇日记}'
+	String summaryUploadedDiaries({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '上传 ${count} 篇日记',
+	);
 
-	/// zh: '上传 {count} 个分类'
-	String summaryUploadedCategories({required Object count}) => '上传 ${count} 个分类';
+	/// zh: '(other) {上传 {count} 个分类}'
+	String summaryUploadedCategories({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '上传 ${count} 个分类',
+	);
 
-	/// zh: '上传 {count} 个标签'
-	String summaryUploadedTags({required Object count}) => '上传 ${count} 个标签';
+	/// zh: '(other) {上传 {count} 个标签}'
+	String summaryUploadedTags({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '上传 ${count} 个标签',
+	);
 
-	/// zh: '下载 {count} 篇日记'
-	String summaryDownloadedDiaries({required Object count}) => '下载 ${count} 篇日记';
+	/// zh: '(other) {下载 {count} 篇日记}'
+	String summaryDownloadedDiaries({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '下载 ${count} 篇日记',
+	);
 
-	/// zh: '下载 {count} 个分类'
-	String summaryDownloadedCategories({required Object count}) => '下载 ${count} 个分类';
+	/// zh: '(other) {下载 {count} 个分类}'
+	String summaryDownloadedCategories({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '下载 ${count} 个分类',
+	);
 
-	/// zh: '下载 {count} 个标签'
-	String summaryDownloadedTags({required Object count}) => '下载 ${count} 个标签';
+	/// zh: '(other) {下载 {count} 个标签}'
+	String summaryDownloadedTags({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '下载 ${count} 个标签',
+	);
 
-	/// zh: '媒体 {count} 个'
-	String summaryMedia({required Object count}) => '媒体 ${count} 个';
+	/// zh: '(other) {媒体 {count} 个}'
+	String summaryMedia({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '媒体 ${count} 个',
+	);
 
 	/// zh: '配对码错误次数过多，本次接收已锁定，请重新开始接收以更换配对码'
 	String get lanAuthLocked => '配对码错误次数过多，本次接收已锁定，请重新开始接收以更换配对码';
@@ -6177,14 +6390,13 @@ class Translations$sync$zh {
 	/// zh: 'Bucket「{bucket}」不存在'
 	String errBucketMissing({required Object bucket}) => 'Bucket「${bucket}」不存在';
 
-	/// zh: '自动同步中：{backend}'
-	String syncingAuto({required Object backend}) => '自动同步中：${backend}';
-
 	/// zh: '{seconds} 秒'
 	String elapsedSeconds({required Object seconds}) => '${seconds} 秒';
 
-	/// zh: '本地 {count} 篇待上传'
-	String pendingLocal({required Object count}) => '本地 ${count} 篇待上传';
+	/// zh: '(other) {本地 {count} 篇待上传}'
+	String pendingLocal({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '本地 ${count} 篇待上传',
+	);
 
 	/// zh: '已连接'
 	String get healthConnected => '已连接';
@@ -6361,6 +6573,39 @@ class Translations$sync$zh {
 
 	/// zh: '在发送方设备的「局域网发送」页面输入上方 6 位数字即可开始接收。'
 	String get lanPairHint => '在发送方设备的「局域网发送」页面输入上方 6 位数字即可开始接收。';
+
+	/// zh: '本地备份'
+	String get localArchiveBackend => '本地备份';
+
+	/// zh: '{status}（{time}）'
+	String healthStatusSince({required Object status, required Object time}) => '${status}（${time}）';
+
+	/// zh: '配对码不正确'
+	String get errLanPinMismatch => '配对码不正确';
+
+	/// zh: '对方正忙，请稍后再试'
+	String get errLanPeerBusy => '对方正忙，请稍后再试';
+
+	/// zh: '对方处理失败（{status}）'
+	String errLanPeerFailedStatus({required Object status}) => '对方处理失败（${status}）';
+
+	/// zh: '对方处理失败：{detail}'
+	String errLanPeerFailedDetail({required Object detail}) => '对方处理失败：${detail}';
+
+	/// zh: '传输中断，请确认对方仍停留在接收页后重试'
+	String get errLanUploadInterrupted => '传输中断，请确认对方仍停留在接收页后重试';
+
+	/// zh: '连接超时，请检查地址和网络'
+	String get errLanTimeout => '连接超时，请检查地址和网络';
+
+	/// zh: '无法连接对方设备，请确认两台设备连接同一 Wi-Fi'
+	String get errLanUnreachable => '无法连接对方设备，请确认两台设备连接同一 Wi-Fi';
+
+	/// zh: '网络异常：{message}'
+	String errLanNetwork({required Object message}) => '网络异常：${message}';
+
+	/// zh: '未知端点'
+	String get errLanUnknownEndpoint => '未知端点';
 }
 
 // Path: ui
@@ -6456,7 +6701,7 @@ class Translations$editor$toolbar$zh {
 	String get task => '待办';
 
 	/// zh: '图片'
-	String get image => '图片';
+	String get image => _root.common.image;
 
 	/// zh: '链接'
 	String get link => '链接';
@@ -6528,13 +6773,13 @@ class Translations$editor$toolbar$zh {
 	String get camera => '拍照';
 
 	/// zh: '视频'
-	String get video => '视频';
+	String get video => _root.common.video;
 
 	/// zh: '录音'
 	String get record => '录音';
 
 	/// zh: '音频'
-	String get audio => '音频';
+	String get audio => _root.common.audio;
 
 	/// zh: '附件'
 	String get attachment => '附件';
@@ -6564,13 +6809,13 @@ class Translations$editor$toolbar$zh {
 	String get moveDown => '下移';
 
 	/// zh: '删除'
-	String get delete => '删除';
+	String get delete => _root.common.delete;
 
 	/// zh: '打开'
 	String get open => '打开';
 
 	/// zh: '重命名'
-	String get rename => '重命名';
+	String get rename => _root.common.rename;
 
 	/// zh: '样式'
 	String get style => '样式';
@@ -6660,7 +6905,7 @@ class Translations$editor$toolbar$zh {
 	String get linkUrl => '链接地址';
 
 	/// zh: '撤销'
-	String get undo => '撤销';
+	String get undo => _root.common.undo;
 
 	/// zh: '重做'
 	String get redo => '重做';
@@ -6744,7 +6989,7 @@ class Translations$editor$content$zh {
 	String get videoProgress => '视频进度';
 
 	/// zh: '复制'
-	String get codeCopy => '复制';
+	String get codeCopy => _root.common.copy;
 
 	/// zh: '已复制'
 	String get codeCopied => '已复制';
@@ -6783,7 +7028,7 @@ class Translations$editor$meta$zh {
 	String get place => '位置';
 
 	/// zh: '分类'
-	String get category => '分类';
+	String get category => _root.common.category;
 
 	/// zh: '标签'
 	String get tag => '标签';
@@ -6795,7 +7040,7 @@ class Translations$editor$meta$zh {
 	String get removeTag => '删除标签';
 
 	/// zh: '未记录'
-	String get moodUnset => '未记录';
+	String get moodUnset => _root.common.moodUnset;
 
 	/// zh: '不记录心情'
 	String get moodClear => '不记录心情';

@@ -36,45 +36,39 @@ void main() {
     String? level,
     List<ProviderModels>? groups,
   }) {
-    return TranslationProvider(
-      child: MuiTestApp(
-        locale: const Locale('zh'),
-        home: MScaffold(
-          body: Builder(
-            builder: (context) => MButton(
-              variant: .plain,
-              onPressed: () async {
-                opened = true;
-                choice = await showMobileChatModelPicker(
-                  context,
-                  groups:
-                      groups ??
-                      [
-                        (
-                          provider: alpha,
-                          options: [
-                            _option('a', levels: ['low', 'high']),
-                            _option('b'),
-                          ],
-                          hasKey: true,
-                        ),
-                        (
-                          provider: beta,
-                          options: [_option('c')],
-                          hasKey: false,
-                        ),
-                      ],
-                  providerId: alpha.id,
-                  modelId: modelId,
-                  level: level,
-                  catalogUpdatedAt: 0,
-                  onDownloadCatalog: () async => const [],
-                  onManageProviders: () {},
-                  onFillKey: (_) {},
-                );
-              },
-              label: 'open',
-            ),
+    return MuiTestApp(
+      locale: const Locale('zh'),
+      home: MScaffold(
+        body: Builder(
+          builder: (context) => MButton(
+            variant: .plain,
+            onPressed: () async {
+              opened = true;
+              choice = await showMobileChatModelPicker(
+                context,
+                groups:
+                    groups ??
+                    [
+                      (
+                        provider: alpha,
+                        options: [
+                          _option('a', levels: ['low', 'high']),
+                          _option('b'),
+                        ],
+                        hasKey: true,
+                      ),
+                      (provider: beta, options: [_option('c')], hasKey: false),
+                    ],
+                providerId: alpha.id,
+                modelId: modelId,
+                level: level,
+                catalogUpdatedAt: 0,
+                onDownloadCatalog: () async => const [],
+                onManageProviders: () {},
+                onFillKey: (_) {},
+              );
+            },
+            label: 'open',
           ),
         ),
       ),
@@ -175,30 +169,26 @@ void main() {
       sortOrder: 0,
     );
     await tester.pumpWidget(
-      TranslationProvider(
-        child: MuiTestApp(
-          locale: const Locale('zh'),
-          home: MScaffold(
-            body: Builder(
-              builder: (context) => MButton(
-                variant: .plain,
-                label: 'open',
-                onPressed: () async {
-                  choice = await showMobileChatModelPicker(
-                    context,
-                    groups: [
-                      (provider: preset, options: const [], hasKey: true),
-                    ],
-                    providerId: preset.id,
-                    modelId: 'claude-sonnet-4-5',
-                    level: null,
-                    catalogUpdatedAt: 0,
-                    onDownloadCatalog: () async => const [],
-                    onManageProviders: () {},
-                    onFillKey: (_) {},
-                  );
-                },
-              ),
+      MuiTestApp(
+        locale: const Locale('zh'),
+        home: MScaffold(
+          body: Builder(
+            builder: (context) => MButton(
+              variant: .plain,
+              label: 'open',
+              onPressed: () async {
+                choice = await showMobileChatModelPicker(
+                  context,
+                  groups: [(provider: preset, options: const [], hasKey: true)],
+                  providerId: preset.id,
+                  modelId: 'claude-sonnet-4-5',
+                  level: null,
+                  catalogUpdatedAt: 0,
+                  onDownloadCatalog: () async => const [],
+                  onManageProviders: () {},
+                  onFillKey: (_) {},
+                );
+              },
             ),
           ),
         ),

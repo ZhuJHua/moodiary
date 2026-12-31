@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -96,7 +95,7 @@ class _McpTile extends ConsumerWidget {
     final enabled = ref.watch(kvValueProvider(MoodiaryKVs.mcpEnabled));
     final state = ref.watch(mcpServerStateProvider);
     return MListTile(
-      title: context.l10n.app.mcpPageTitle,
+      title: context.l10n.mcp.pageTitle,
       subtitle: _summary(context, state, enabled: enabled),
       leading: _lead(context, LucideIcons.server),
       trailing: _chevron(context),
@@ -109,14 +108,13 @@ class _McpTile extends ConsumerWidget {
     McpServerState state, {
     required bool enabled,
   }) {
-    final l10n = context.l10n.app;
-    if (!enabled) return l10n.mcpStatusStopped;
+    final l10n = context.l10n.mcp;
+    if (!enabled) return l10n.statusStopped;
     return switch (state.status) {
-      .running =>
-        state.endpoints.firstOrNull?.toString() ?? l10n.mcpStatusRunning,
-      .starting => l10n.mcpStatusStarting,
-      .failed => l10n.mcpStatusFailedTitle,
-      .stopped => l10n.mcpStatusStopped,
+      .running => state.endpoints.firstOrNull?.toString() ?? l10n.statusRunning,
+      .starting => l10n.statusStarting,
+      .failed => l10n.statusFailedTitle,
+      .stopped => l10n.statusStopped,
     };
   }
 }
@@ -280,7 +278,7 @@ class _MoreSection extends ConsumerWidget {
           ],
           onChanged: (language) {
             MoodiaryKVs.language.set(language.languageCode);
-            unawaited(applyStoredLanguage());
+            applyStoredLanguage();
           },
         ),
         MListTile(

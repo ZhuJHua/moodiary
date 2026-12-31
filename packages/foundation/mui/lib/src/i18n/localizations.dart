@@ -10,6 +10,35 @@ import 'strings.g.dart';
 
 export 'strings.g.dart' show MuiLocalizationsData;
 
+String _zhCardinal(
+  num n, {
+  String? zero,
+  String? one,
+  String? two,
+  String? few,
+  String? many,
+  String? other,
+}) => switch (n) {
+  0 => zero ?? other ?? '$n',
+  1 => one ?? other ?? '$n',
+  _ => other ?? '$n',
+};
+
+String _zhOrdinal(
+  num n, {
+  String? zero,
+  String? one,
+  String? two,
+  String? few,
+  String? many,
+  String? other,
+}) => other ?? '$n';
+
+MuiLocalizationsData _buildLocale(MuiLocale locale) => locale.buildSync(
+  cardinalResolver: locale == MuiLocale.zh ? _zhCardinal : null,
+  ordinalResolver: locale == MuiLocale.zh ? _zhOrdinal : null,
+);
+
 class GlobalMuiLocalizations
     extends LocalizationsDelegate<MuiLocalizationsData> {
   const GlobalMuiLocalizations();
@@ -28,7 +57,7 @@ class GlobalMuiLocalizations
       scriptCode: locale.scriptCode,
       countryCode: locale.countryCode,
     );
-    return SynchronousFuture(match.buildSync());
+    return SynchronousFuture(_buildLocale(match));
   }
 
   @override
@@ -49,7 +78,7 @@ abstract final class MuiLocalizations {
     final locale = AppLocaleUtils.parseLocaleParts(
       languageCode: Localizations.maybeLocaleOf(context)?.languageCode ?? 'zh',
     );
-    return _fallback.putIfAbsent(locale, locale.buildSync);
+    return _fallback.putIfAbsent(locale, () => _buildLocale(locale));
   }
 
   static final _fallback = <MuiLocale, MuiLocalizationsData>{};

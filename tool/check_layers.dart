@@ -4,6 +4,7 @@ import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/source/line_info.dart';
+import 'package:yaml/yaml.dart';
 
 const String _baselinePath = 'tool/layer_baseline.txt';
 final _directiveUriRe = RegExp(
@@ -255,6 +256,18 @@ final Map<String, String> _appPubNames = {
 };
 
 final Map<String, List<File>> _dartFileCache = {};
+final Map<String, ({CompilationUnit unit, LineInfo lineInfo})> _astCache = {};
+
+({CompilationUnit unit, LineInfo lineInfo}) _parseDartFile(File file) {
+  final path = file.path.replaceAll('\\', '/');
+  return _astCache.putIfAbsent(path, () {
+    final parsed = parseString(
+      content: file.readAsStringSync(),
+      throwIfDiagnostics: false,
+    );
+    return (unit: parsed.unit, lineInfo: parsed.lineInfo);
+  });
+}
 
 final _workspaceDirs = [
   for (final layer in Directory('packages').listSync().whereType<Directory>())
@@ -308,8 +321,13 @@ const _widgetPrimitives = {
   'RawDialogRoute': 'MSheet, MAlert or MPopover',
 };
 
-Iterable<String> checkUiBoundary(String source, String path) sync* {
-  final unit = parseString(content: source, throwIfDiagnostics: false).unit;
+Iterable<String> checkUiBoundary(String source, String path) =>
+    _checkUiBoundaryUnit(
+      parseString(content: source, throwIfDiagnostics: false).unit,
+      path,
+    );
+
+Iterable<String> _checkUiBoundaryUnit(CompilationUnit unit, String path) sync* {
   for (final directive in unit.directives.whereType<NamespaceDirective>()) {
     for (final literal in [
       directive.uri,
@@ -368,8 +386,8 @@ Iterable<String> _checkUiBoundaries() sync* {
   for (final dir in ['', for (final pkg in _workspaceDirs) '$pkg/']) {
     for (final tree in ['lib', 'test', 'integration_test', 'tool', 'hook']) {
       for (final file in _dartFiles('$dir$tree')) {
-        yield* checkUiBoundary(
-          file.readAsStringSync(),
+        yield* _checkUiBoundaryUnit(
+          _parseDartFile(file).unit,
           file.path.replaceAll('\\', '/'),
         );
       }
@@ -914,8 +932,16 @@ class _BusinessRadiusVisitor extends RecursiveAstVisitor<void> {
 
 List<String> businessRadiusViolations(String rel, String source) {
   final parsed = parseString(content: source, throwIfDiagnostics: false);
-  final visitor = _BusinessRadiusVisitor(rel, parsed.lineInfo);
-  parsed.unit.accept(visitor);
+  return _businessRadiusViolationsUnit(rel, parsed.unit, parsed.lineInfo);
+}
+
+List<String> _businessRadiusViolationsUnit(
+  String rel,
+  CompilationUnit unit,
+  LineInfo lineInfo,
+) {
+  final visitor = _BusinessRadiusVisitor(rel, lineInfo);
+  unit.accept(visitor);
   return visitor.violations;
 }
 
@@ -931,11 +957,803 @@ List<String> _checkBusinessRadiusLiterals() {
       if (!rel.contains('/lib/')) continue;
       if (rel.endsWith('.g.dart') || rel.endsWith('.freezed.dart')) continue;
       if (_radiusAllowlist.keys.any(rel.startsWith)) continue;
-      out.addAll(businessRadiusViolations(rel, entity.readAsStringSync()));
+      final parsed = _parseDartFile(entity);
+      out.addAll(
+        _businessRadiusViolationsUnit(rel, parsed.unit, parsed.lineInfo),
+      );
     }
   }
   out.sort();
   return out;
+}
+
+const Set<String> _i18nPluralBranchKeys = {
+  'zero',
+  'one',
+  'two',
+  'few',
+  'many',
+  'other',
+};
+final RegExp _i18nModifierRe = RegExp(r'^([\w-]+)\((.+)\)$');
+final RegExp _i18nLinkedRe = RegExp(
+  r'(?<!\\)@:(?:(\.?\w[\w|.]*\w|\.?\w)|\{(\.?\w[\w|.]*\w|\.?\w)\})',
+);
+final RegExp _i18nYamlFileRe = RegExp(r'^([a-zA-Z0-9]+)_(zh|en)\.i18n\.yaml$');
+
+const Map<String, String> _hostExclusiveNamespaces = {
+  'desktop': 'desktop/',
+  'picker': 'mobile/',
+};
+
+String _capitalize(String s) =>
+    s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+
+String _stripI18nModifiers(String rawKey) =>
+    _i18nModifierRe.firstMatch(rawKey)?.group(1) ?? rawKey;
+
+bool _hasI18nMapModifier(String rawKey) {
+  final modStr = _i18nModifierRe.firstMatch(rawKey)?.group(2);
+  if (modStr == null) return false;
+  return modStr.split(',').any((m) => m.trim() == 'map');
+}
+
+class _I18nCatalog {
+  final Set<String> namespaces = {};
+  final Set<String> leafKeys = {};
+  final Set<String> objectPaths = {};
+  final Map<String, String> classNameToPath = {
+    'Translations': '',
+    'TranslationsZh': '',
+    'TranslationsEn': '',
+  };
+  final Map<String, Set<String>> links = {};
+
+  static _I18nCatalog loadFromDir(String dirPath) {
+    final catalog = _I18nCatalog();
+    final dir = Directory(dirPath);
+    if (!dir.existsSync()) return catalog;
+
+    final files = dir.listSync(recursive: false).whereType<File>().toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    final enFiles = <(String, File)>[];
+
+    for (final file in files) {
+      final name = file.path.replaceAll('\\', '/').split('/').last;
+      final match = _i18nYamlFileRe.firstMatch(name);
+      if (match == null) continue;
+      final ns = match.group(1)!;
+      final locale = match.group(2)!;
+      if (locale == 'zh') {
+        final doc = loadYaml(file.readAsStringSync());
+        if (doc is YamlMap) {
+          catalog.namespaces.add(ns);
+          catalog.objectPaths.add(ns);
+          catalog._registerObjectClassNames(ns);
+          catalog._collectStructure(ns, ns, doc);
+        }
+      } else {
+        enFiles.add((ns, file));
+      }
+    }
+
+    // Collect @: links from both zh (already collected) and en YAML files.
+    for (final (ns, file) in enFiles) {
+      final doc = loadYaml(file.readAsStringSync());
+      if (doc is YamlMap) {
+        catalog._collectLinksOnly(ns, ns, doc);
+      }
+    }
+    return catalog;
+  }
+
+  void _registerObjectClassNames(String objPath) {
+    final dollarPath = objPath.replaceAll('.', r'$');
+    final pascalPath = objPath.split('.').map(_capitalize).join();
+    for (final suffix in ['zh', 'en']) {
+      classNameToPath['Translations\$$dollarPath\$$suffix'] = objPath;
+      classNameToPath['_Translations\$$dollarPath\$$suffix'] = objPath;
+    }
+    for (final suffix in ['Zh', 'En']) {
+      classNameToPath['Translations$pascalPath$suffix'] = objPath;
+      classNameToPath['_Translations$pascalPath$suffix'] = objPath;
+    }
+  }
+
+  void _collectStructure(String ns, String prefix, YamlMap map) {
+    for (final entry in map.entries) {
+      final rawKey = entry.key.toString();
+      final key = _stripI18nModifiers(rawKey);
+      final path = '$prefix.$key';
+      final value = entry.value;
+      if (value is YamlMap) {
+        final isMap = _hasI18nMapModifier(rawKey);
+        final isPlural =
+            !isMap &&
+            value.isNotEmpty &&
+            value.keys.every(
+              (k) => _i18nPluralBranchKeys.contains(k.toString()),
+            );
+        if (isPlural || isMap) {
+          leafKeys.add(path);
+          for (final branch in value.values) {
+            if (branch is String) _recordLinks(ns, path, branch);
+          }
+        } else {
+          objectPaths.add(path);
+          _registerObjectClassNames(path);
+          _collectStructure(ns, path, value);
+        }
+      } else if (value is YamlList) {
+        leafKeys.add(path);
+        for (final item in value) {
+          if (item is String) _recordLinks(ns, path, item);
+        }
+      } else if (value is String) {
+        leafKeys.add(path);
+        _recordLinks(ns, path, value);
+      }
+    }
+  }
+
+  void _collectLinksOnly(String ns, String prefix, YamlMap map) {
+    for (final entry in map.entries) {
+      final rawKey = entry.key.toString();
+      final key = _stripI18nModifiers(rawKey);
+      final path = '$prefix.$key';
+      final value = entry.value;
+      if (value is YamlMap) {
+        final isMap = _hasI18nMapModifier(rawKey);
+        final isPlural =
+            !isMap &&
+            value.isNotEmpty &&
+            value.keys.every(
+              (k) => _i18nPluralBranchKeys.contains(k.toString()),
+            );
+        if (isPlural || isMap) {
+          for (final branch in value.values) {
+            if (branch is String) _recordLinks(ns, path, branch);
+          }
+        } else {
+          _collectLinksOnly(ns, path, value);
+        }
+      } else if (value is YamlList) {
+        for (final item in value) {
+          if (item is String) _recordLinks(ns, path, item);
+        }
+      } else if (value is String) {
+        _recordLinks(ns, path, value);
+      }
+    }
+  }
+
+  void _recordLinks(String ns, String referrerPath, String text) {
+    for (final match in _i18nLinkedRe.allMatches(text)) {
+      final rawTarget = (match.group(1) ?? match.group(2))!;
+      final String target;
+      if (rawTarget.startsWith('.')) {
+        final dot = referrerPath.lastIndexOf('.');
+        final parent = dot == -1 ? '' : referrerPath.substring(0, dot);
+        target = parent.isEmpty ? rawTarget.substring(1) : '$parent$rawTarget';
+      } else if (rawTarget.contains('.')) {
+        target = rawTarget;
+      } else {
+        target = '$ns.$rawTarget';
+      }
+      links.putIfAbsent(referrerPath, () => {}).add(target);
+    }
+  }
+
+  Set<String> expandTransitiveUsage(Set<String> directUsed) {
+    final used = <String>{...directUsed};
+    final queue = List<String>.from(directUsed);
+    while (queue.isNotEmpty) {
+      final current = queue.removeLast();
+      final targets = links[current];
+      if (targets == null) continue;
+      for (final target in targets) {
+        if (leafKeys.contains(target)) {
+          if (used.add(target)) queue.add(target);
+        } else if (objectPaths.contains(target)) {
+          final prefix = '$target.';
+          for (final leaf in leafKeys) {
+            if (leaf.startsWith(prefix) && used.add(leaf)) {
+              queue.add(leaf);
+            }
+          }
+        }
+      }
+    }
+    return used;
+  }
+}
+
+class _I18nAstVisitor extends RecursiveAstVisitor<void> {
+  _I18nAstVisitor({
+    required this.relPath,
+    required this.lineInfo,
+    required this.catalog,
+    required this.trackUsed,
+    required this.usedLeaves,
+    required this.boundaryViolations,
+  }) : _allowImplicitL10n = !relPath.startsWith('packages/foundation/');
+
+  final String relPath;
+  final LineInfo lineInfo;
+  final _I18nCatalog catalog;
+  final bool trackUsed;
+  final Set<String> usedLeaves;
+  final List<String> boundaryViolations;
+  final bool _allowImplicitL10n;
+
+  final List<Map<String, Set<String>?>> _scopes = [];
+  final List<Map<String, Set<String>?>> _fnReturnScopes = [];
+  final List<Set<String>?> _cascadeTargets = [];
+  final Map<AstNode, Set<String>?> _exprCache = {};
+  final Set<(int, String)> _seenBoundary = {};
+
+  void _pushScope() {
+    _scopes.add({});
+    _fnReturnScopes.add({});
+  }
+
+  void _popScope() {
+    _scopes.removeLast();
+    _fnReturnScopes.removeLast();
+  }
+
+  Set<String>? _lookup(String name) {
+    for (var i = _scopes.length - 1; i >= 0; i--) {
+      final scope = _scopes[i];
+      if (scope.containsKey(name)) return scope[name];
+    }
+    return null;
+  }
+
+  Set<String>? _lookupFnReturn(String name) {
+    for (var i = _fnReturnScopes.length - 1; i >= 0; i--) {
+      final scope = _fnReturnScopes[i];
+      if (scope.containsKey(name)) return scope[name];
+    }
+    return null;
+  }
+
+  void _bind(String name, Set<String>? paths) {
+    _scopes.last[name] = paths;
+  }
+
+  void _bindFnReturn(String name, Set<String>? paths) {
+    _fnReturnScopes.last[name] = paths;
+  }
+
+  Set<String>? _typePaths(TypeAnnotation? type) {
+    if (type is! NamedType) return null;
+    final path = catalog.classNameToPath[type.name.lexeme];
+    return path == null ? null : {path};
+  }
+
+  void _checkNamespaceBoundary(String ns, String detail, int offset) {
+    final requiredPrefix = _hostExclusiveNamespaces[ns];
+    if (requiredPrefix == null) return;
+    if (relPath.startsWith(requiredPrefix)) return;
+    final line = lineInfo.getLocation(offset).lineNumber;
+    if (_seenBoundary.add((line, ns))) {
+      boundaryViolations.add(
+        '$relPath:$line: 命名空间 $ns 只能在 $requiredPrefix 下访问（$detail）',
+      );
+    }
+  }
+
+  Set<String>? _advance(Set<String> bases, String member, int offset) {
+    final next = <String>{};
+    for (final base in bases) {
+      final candidate = base.isEmpty ? member : '$base.$member';
+      if (base.isEmpty) {
+        if (!catalog.namespaces.contains(member)) continue;
+        _checkNamespaceBoundary(member, candidate, offset);
+        next.add(candidate);
+      } else {
+        final ns = candidate.split('.').first;
+        if (catalog.leafKeys.contains(candidate)) {
+          _checkNamespaceBoundary(ns, candidate, offset);
+          if (trackUsed) usedLeaves.add(candidate);
+        } else if (catalog.objectPaths.contains(candidate)) {
+          _checkNamespaceBoundary(ns, candidate, offset);
+          next.add(candidate);
+        }
+      }
+    }
+    return next.isEmpty ? null : next;
+  }
+
+  Set<String>? _union(Set<String>? a, Set<String>? b) {
+    if (a == null || a.isEmpty) return b;
+    if (b == null || b.isEmpty) return a;
+    return {...a, ...b};
+  }
+
+  Set<String>? _resolveExpr(Expression expr) {
+    if (_exprCache.containsKey(expr)) return _exprCache[expr];
+    final result = _computeExpr(expr);
+    _exprCache[expr] = result;
+    return result;
+  }
+
+  Set<String>? _computeExpr(Expression expr) {
+    if (expr is SimpleIdentifier) {
+      return _lookup(expr.name);
+    }
+    if (expr is ParenthesizedExpression) {
+      return _resolveExpr(expr.expression);
+    }
+    if (expr is PostfixExpression && expr.operator.lexeme == '!') {
+      return _resolveExpr(expr.operand);
+    }
+    if (expr is AsExpression) {
+      return _typePaths(expr.type) ?? _resolveExpr(expr.expression);
+    }
+    if (expr is BinaryExpression && expr.operator.lexeme == '??') {
+      return _union(
+        _resolveExpr(expr.leftOperand),
+        _resolveExpr(expr.rightOperand),
+      );
+    }
+    if (expr is ConditionalExpression) {
+      return _union(
+        _resolveExpr(expr.thenExpression),
+        _resolveExpr(expr.elseExpression),
+      );
+    }
+    if (expr is SwitchExpression) {
+      Set<String>? acc;
+      for (final c in expr.cases) {
+        acc = _union(acc, _resolveExpr(c.expression));
+      }
+      return acc;
+    }
+    if (expr is CascadeExpression) {
+      return _resolveExpr(expr.target);
+    }
+    if (expr is PrefixedIdentifier) {
+      final base = _resolveExpr(expr.prefix);
+      if (base != null) {
+        return _advance(base, expr.identifier.name, expr.identifier.offset);
+      }
+      if (_allowImplicitL10n) {
+        final prop = expr.identifier.name;
+        if (prop == 'l10n' || prop == 'translations') {
+          return const {''};
+        }
+        if (prop == 'currentTranslations' &&
+            expr.prefix.name == 'AppLocaleController') {
+          return const {''};
+        }
+      }
+      return null;
+    }
+    if (expr is PropertyAccess) {
+      final target = expr.target;
+      final prop = expr.propertyName.name;
+      if (target == null) {
+        final cascadeBase = _cascadeTargets.isNotEmpty
+            ? _cascadeTargets.last
+            : null;
+        if (cascadeBase != null) {
+          return _advance(cascadeBase, prop, expr.propertyName.offset);
+        }
+        return null;
+      }
+      if (target is ThisExpression) {
+        return _lookup(prop);
+      }
+      final base = _resolveExpr(target);
+      if (base != null) {
+        return _advance(base, prop, expr.propertyName.offset);
+      }
+      if (_allowImplicitL10n && (prop == 'l10n' || prop == 'translations')) {
+        return const {''};
+      }
+      return null;
+    }
+    if (expr is MethodInvocation) {
+      final target = expr.target;
+      final name = expr.methodName.name;
+      if (target == null) {
+        final cascadeBase = _cascadeTargets.isNotEmpty
+            ? _cascadeTargets.last
+            : null;
+        if (cascadeBase != null) {
+          return _advance(cascadeBase, name, expr.methodName.offset);
+        }
+        return _lookupFnReturn(name);
+      }
+      if (target is ThisExpression) {
+        return _lookupFnReturn(name);
+      }
+      final base = _resolveExpr(target);
+      if (base != null) {
+        return _advance(base, name, expr.methodName.offset);
+      }
+      if (_allowImplicitL10n) {
+        if (target is SimpleIdentifier &&
+            target.name == 'AppLocaleController' &&
+            (name == 'translationsOf' || name == 'forLocale')) {
+          return const {''};
+        }
+        if (target is SimpleIdentifier &&
+            target.name == 'Localizations' &&
+            name == 'of') {
+          final typeArgs = expr.typeArguments?.arguments;
+          if (typeArgs != null && typeArgs.length == 1) {
+            return _typePaths(typeArgs.first);
+          }
+        }
+        if ((name == 'buildSync' || name == 'build') &&
+            target is PrefixedIdentifier &&
+            target.prefix.name == 'AppLocale') {
+          return const {''};
+        }
+      }
+      return null;
+    }
+    return null;
+  }
+
+  void _bindFormalParameters(FormalParameterList? params) {
+    if (params == null) return;
+    for (final param in params.parameters) {
+      final name = param.name?.lexeme;
+      if (name == null) continue;
+      if (param is FieldFormalParameter) {
+        if (param.type != null) {
+          _bind(
+            name,
+            param.functionTypedSuffix == null ? _typePaths(param.type) : null,
+          );
+        }
+      } else {
+        _bind(
+          name,
+          param.functionTypedSuffix == null ? _typePaths(param.type) : null,
+        );
+      }
+    }
+  }
+
+  void _preScanMembers(NodeList<ClassMember> members) {
+    for (final member in members) {
+      if (member is FieldDeclaration) {
+        final typePaths = _typePaths(member.fields.type);
+        for (final v in member.fields.variables) {
+          if (typePaths != null) {
+            _bind(v.name.lexeme, typePaths);
+          } else if (member.fields.type != null) {
+            _bind(v.name.lexeme, null);
+          }
+        }
+      } else if (member is MethodDeclaration) {
+        final retPaths = _typePaths(member.returnType);
+        if (member.isGetter) {
+          if (retPaths != null) {
+            _bind(member.name.lexeme, retPaths);
+          } else if (member.returnType != null) {
+            _bind(member.name.lexeme, null);
+          }
+        } else if (!member.isSetter && retPaths != null) {
+          _bindFnReturn(member.name.lexeme, retPaths);
+        }
+      }
+    }
+  }
+
+  @override
+  void visitCompilationUnit(CompilationUnit node) {
+    _pushScope();
+    if (_allowImplicitL10n) {
+      _bind('l10n', const {''});
+    }
+    for (final decl in node.declarations) {
+      if (decl is TopLevelVariableDeclaration) {
+        final typePaths = _typePaths(decl.variables.type);
+        for (final v in decl.variables.variables) {
+          if (typePaths != null) {
+            _bind(v.name.lexeme, typePaths);
+          } else if (decl.variables.type != null) {
+            _bind(v.name.lexeme, null);
+          }
+        }
+      } else if (decl is FunctionDeclaration) {
+        final retPaths = _typePaths(decl.returnType);
+        if (decl.isGetter) {
+          if (retPaths != null) {
+            _bind(decl.name.lexeme, retPaths);
+          } else if (decl.returnType != null) {
+            _bind(decl.name.lexeme, null);
+          }
+        } else if (!decl.isSetter && retPaths != null) {
+          _bindFnReturn(decl.name.lexeme, retPaths);
+        }
+      }
+    }
+    super.visitCompilationUnit(node);
+    _popScope();
+  }
+
+  @override
+  void visitClassDeclaration(ClassDeclaration node) {
+    _pushScope();
+    _preScanMembers(node.body.members);
+    super.visitClassDeclaration(node);
+    _popScope();
+  }
+
+  @override
+  void visitMixinDeclaration(MixinDeclaration node) {
+    _pushScope();
+    _preScanMembers(node.body.members);
+    super.visitMixinDeclaration(node);
+    _popScope();
+  }
+
+  @override
+  void visitEnumDeclaration(EnumDeclaration node) {
+    _pushScope();
+    _preScanMembers(node.body.members);
+    super.visitEnumDeclaration(node);
+    _popScope();
+  }
+
+  @override
+  void visitExtensionDeclaration(ExtensionDeclaration node) {
+    _pushScope();
+    _preScanMembers(node.body.members);
+    super.visitExtensionDeclaration(node);
+    _popScope();
+  }
+
+  @override
+  void visitExtensionTypeDeclaration(ExtensionTypeDeclaration node) {
+    _pushScope();
+    _preScanMembers(node.body.members);
+    super.visitExtensionTypeDeclaration(node);
+    _popScope();
+  }
+
+  @override
+  void visitMethodDeclaration(MethodDeclaration node) {
+    _pushScope();
+    _bindFormalParameters(node.parameters);
+    super.visitMethodDeclaration(node);
+    if (node.isGetter && node.returnType == null) {
+      final body = node.body;
+      if (body is ExpressionFunctionBody) {
+        final inferred = _resolveExpr(body.expression);
+        if (inferred != null && _scopes.length >= 2) {
+          _scopes[_scopes.length - 2][node.name.lexeme] = inferred;
+        }
+      }
+    }
+    _popScope();
+  }
+
+  @override
+  void visitConstructorDeclaration(ConstructorDeclaration node) {
+    _pushScope();
+    _bindFormalParameters(node.parameters);
+    super.visitConstructorDeclaration(node);
+    _popScope();
+  }
+
+  @override
+  void visitFunctionDeclaration(FunctionDeclaration node) {
+    final retPaths = _typePaths(node.returnType);
+    if (node.isGetter) {
+      if (retPaths != null) {
+        _bind(node.name.lexeme, retPaths);
+      } else if (node.returnType != null) {
+        _bind(node.name.lexeme, null);
+      }
+    } else if (!node.isSetter && retPaths != null) {
+      _bindFnReturn(node.name.lexeme, retPaths);
+    }
+    super.visitFunctionDeclaration(node);
+    if (node.isGetter && node.returnType == null) {
+      final body = node.functionExpression.body;
+      if (body is ExpressionFunctionBody) {
+        final inferred = _resolveExpr(body.expression);
+        if (inferred != null) {
+          _bind(node.name.lexeme, inferred);
+        }
+      }
+    }
+  }
+
+  @override
+  void visitFunctionExpression(FunctionExpression node) {
+    _pushScope();
+    _bindFormalParameters(node.parameters);
+    super.visitFunctionExpression(node);
+    _popScope();
+  }
+
+  @override
+  void visitBlock(Block node) {
+    _pushScope();
+    super.visitBlock(node);
+    _popScope();
+  }
+
+  @override
+  void visitForStatement(ForStatement node) {
+    _pushScope();
+    super.visitForStatement(node);
+    _popScope();
+  }
+
+  @override
+  void visitForElement(ForElement node) {
+    _pushScope();
+    super.visitForElement(node);
+    _popScope();
+  }
+
+  @override
+  void visitSwitchExpressionCase(SwitchExpressionCase node) {
+    _pushScope();
+    super.visitSwitchExpressionCase(node);
+    _popScope();
+  }
+
+  @override
+  void visitSwitchPatternCase(SwitchPatternCase node) {
+    _pushScope();
+    super.visitSwitchPatternCase(node);
+    _popScope();
+  }
+
+  @override
+  void visitCatchClause(CatchClause node) {
+    _pushScope();
+    if (node.exceptionParameter != null) {
+      _bind(node.exceptionParameter!.name.lexeme, null);
+    }
+    if (node.stackTraceParameter != null) {
+      _bind(node.stackTraceParameter!.name.lexeme, null);
+    }
+    super.visitCatchClause(node);
+    _popScope();
+  }
+
+  @override
+  void visitVariableDeclarationList(VariableDeclarationList node) {
+    node.metadata.accept(this);
+    node.type?.accept(this);
+    final typePaths = _typePaths(node.type);
+    for (final v in node.variables) {
+      v.metadata.accept(this);
+      final init = v.initializer;
+      if (init != null) {
+        init.accept(this);
+      }
+      final inferred = typePaths ?? (init != null ? _resolveExpr(init) : null);
+      _bind(v.name.lexeme, inferred);
+    }
+  }
+
+  @override
+  void visitDeclaredIdentifier(DeclaredIdentifier node) {
+    super.visitDeclaredIdentifier(node);
+    _bind(node.name.lexeme, _typePaths(node.type));
+  }
+
+  @override
+  void visitDeclaredVariablePattern(DeclaredVariablePattern node) {
+    super.visitDeclaredVariablePattern(node);
+    _bind(node.name.lexeme, _typePaths(node.type));
+  }
+
+  @override
+  void visitAssignmentExpression(AssignmentExpression node) {
+    node.rightHandSide.accept(this);
+    node.leftHandSide.accept(this);
+    if (node.leftHandSide case final SimpleIdentifier id) {
+      final rhsPaths = _resolveExpr(node.rightHandSide);
+      if (rhsPaths != null) {
+        for (var i = _scopes.length - 1; i >= 0; i--) {
+          final scope = _scopes[i];
+          if (scope.containsKey(id.name)) {
+            scope[id.name] = _union(scope[id.name], rhsPaths);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  @override
+  void visitCascadeExpression(CascadeExpression node) {
+    node.target.accept(this);
+    final targetPaths = _resolveExpr(node.target);
+    _exprCache[node] = targetPaths;
+    _cascadeTargets.add(targetPaths);
+    node.cascadeSections.accept(this);
+    _cascadeTargets.removeLast();
+  }
+
+  @override
+  void visitNamedType(NamedType node) {
+    final name = node.name.lexeme;
+    if (name.startsWith('Translations')) {
+      final path = catalog.classNameToPath[name];
+      if (path != null && path.isNotEmpty) {
+        _checkNamespaceBoundary(path.split('.').first, name, node.offset);
+      } else if (name.startsWith(r'Translations$desktop$') ||
+          name.startsWith('TranslationsDesktop')) {
+        _checkNamespaceBoundary('desktop', name, node.offset);
+      } else if (name.startsWith(r'Translations$picker$') ||
+          name.startsWith('TranslationsPicker')) {
+        _checkNamespaceBoundary('picker', name, node.offset);
+      }
+    }
+    super.visitNamedType(node);
+  }
+
+  @override
+  void visitPrefixedIdentifier(PrefixedIdentifier node) {
+    _resolveExpr(node);
+    super.visitPrefixedIdentifier(node);
+  }
+
+  @override
+  void visitPropertyAccess(PropertyAccess node) {
+    _resolveExpr(node);
+    super.visitPropertyAccess(node);
+  }
+
+  @override
+  void visitMethodInvocation(MethodInvocation node) {
+    _resolveExpr(node);
+    super.visitMethodInvocation(node);
+  }
+}
+
+({List<String> boundaryViolations, List<String> deadKeys}) _checkI18nGates() {
+  final catalog = _I18nCatalog.loadFromDir('i18n/flutter');
+  if (catalog.leafKeys.isEmpty) {
+    return (
+      boundaryViolations: const ['i18n/flutter: 找不到任何 *_zh.i18n.yaml 翻译键定义'],
+      deadKeys: const [],
+    );
+  }
+
+  final boundaryViolations = <String>[];
+  final directUsed = <String>{};
+
+  for (final root in ['packages', ..._appDirs]) {
+    for (final file in _dartFiles(root)) {
+      final rel = file.path.replaceAll('\\', '/');
+      if (rel.endsWith('.g.dart') || rel.endsWith('.freezed.dart')) continue;
+      final isLib = rel.contains('/lib/');
+      final isTest = rel.contains('/test/');
+      if (!isLib && !isTest) continue;
+
+      final parsed = _parseDartFile(file);
+      final visitor = _I18nAstVisitor(
+        relPath: rel,
+        lineInfo: parsed.lineInfo,
+        catalog: catalog,
+        trackUsed: isLib,
+        usedLeaves: directUsed,
+        boundaryViolations: boundaryViolations,
+      );
+      parsed.unit.accept(visitor);
+    }
+  }
+
+  final used = catalog.expandTransitiveUsage(directUsed);
+  final deadKeys = catalog.leafKeys.difference(used).toList()..sort();
+  boundaryViolations.sort();
+  return (boundaryViolations: boundaryViolations, deadKeys: deadKeys);
 }
 
 void main(List<String> args) {
@@ -1064,6 +1882,28 @@ void main(List<String> args) {
     stderr.writeln('  → 见 _nativePkgOwners。');
     exit(1);
   }
+
+  final i18nGates = _checkI18nGates();
+  var i18nFailed = false;
+  if (i18nGates.boundaryViolations.isEmpty) {
+    stdout.writeln('✅ 宿主专属翻译命名空间（desktop / picker）边界检查通过。');
+  } else {
+    i18nFailed = true;
+    stderr.writeln('❌ 宿主专属翻译命名空间违规 ${i18nGates.boundaryViolations.length} 处：');
+    for (final v in i18nGates.boundaryViolations) {
+      stderr.writeln('  ✗ $v');
+    }
+  }
+  if (i18nGates.deadKeys.isEmpty) {
+    stdout.writeln('✅ i18n 翻译键无死键（AST 词法作用域检查通过）。');
+  } else {
+    i18nFailed = true;
+    stderr.writeln('❌ 发现未在生产代码使用的 i18n 死键 ${i18nGates.deadKeys.length} 个：');
+    for (final k in i18nGates.deadKeys) {
+      stderr.writeln('  ✗ $k');
+    }
+  }
+  if (i18nFailed) exit(1);
 
   final appLibDirs = [
     for (final dir in _appDirs)

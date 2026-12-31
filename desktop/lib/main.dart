@@ -51,7 +51,7 @@ class _MainWindowRoot extends StatelessWidget {
         builder: (_, child) => WindowFrame(showDivider: false, child: child!),
         onQuit: desktopWindow.requestExit,
       ),
-      child: TranslationProvider(child: const DesktopApp()),
+      child: const DesktopApp(),
     );
   }
 }
@@ -89,16 +89,22 @@ class _DesktopAppState extends ConsumerState<DesktopApp> {
     final router = ref.watch(appRouterProvider);
     final theme = settings.resolveTheme(context);
     _syncMainAppearance(theme);
-    return MuiApp.router(
-      onGenerateTitle: (context) => context.l10n.common.appName,
-      routerConfig: router,
-      debugShowCheckedModeBanner: false,
-      theme: theme,
-      locale: TranslationProvider.of(context).flutterLocale,
-      supportedLocales: AppLocaleUtils.supportedLocales,
-      builder: (context, child) => MoodPaletteScope(
-        palette: MoodPalette.fromName(palette),
-        child: DesktopWorkspace(router: router, child: child!),
+    return SystemLocaleObserver(
+      child: ValueListenableBuilder<AppLocale>(
+        valueListenable: AppLocaleController.listenable,
+        builder: (context, appLocale, _) => MuiApp.router(
+          onGenerateTitle: (context) => context.l10n.common.appName,
+          routerConfig: router,
+          debugShowCheckedModeBanner: false,
+          theme: theme,
+          locale: appLocale.flutterLocale,
+          localizationsDelegates: const [GlobalAppLocalizations.delegate],
+          supportedLocales: AppLocaleUtils.supportedLocales,
+          builder: (context, child) => MoodPaletteScope(
+            palette: MoodPalette.fromName(palette),
+            child: DesktopWorkspace(router: router, child: child!),
+          ),
+        ),
       ),
     );
   }

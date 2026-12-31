@@ -24,7 +24,6 @@ void main() {
   late CategoryRepository categories;
   late DesktopOrganizerHost host;
   late String action;
-  setUpAll(setupPluralResolvers);
   setUp(() async {
     KVStore.installForTesting(MemoryKVStorage());
     addTearDown(KVStore.resetForTesting);
@@ -72,14 +71,12 @@ void main() {
           categoryRepositoryProvider.overrideWithValue(categories),
           placeRepositoryProvider.overrideWithValue(places),
         ],
-        child: TranslationProvider(
-          child: MuiTestApp(
-            density: const MuiDensity.pointer(),
-            locale: const Locale('zh'),
-            navigatorKey: key,
-            builder: (_, child) => MToastHost(navigatorKey: key, child: child!),
-            home: MScaffold(body: page),
-          ),
+        child: MuiTestApp(
+          density: const MuiDensity.pointer(),
+          locale: const Locale('zh'),
+          navigatorKey: key,
+          builder: (_, child) => MToastHost(navigatorKey: key, child: child!),
+          home: MScaffold(body: page),
         ),
       ),
     );

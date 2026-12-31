@@ -64,8 +64,10 @@ class MuiLocalizationsDataEn extends MuiLocalizationsData with BaseTranslations<
 	@override String get selectDate => 'Select date';
 	@override String get selectDateRange => 'Select date range';
 	@override String get selectAnotherDate => 'Select another date';
-	@override String get selectedSingleDay => '1 day';
-	@override String selectedDays({required int count}) => '${count} days';
+	@override String selectedDays({required int count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 day',
+		other: '${count} days',
+	);
 	@override String get inRange => 'In range';
 	@override String get today => 'Today';
 	@override String get invalidDate => 'Enter a date within the allowed range';

@@ -109,14 +109,14 @@ class _MobileMigrationPageState extends ConsumerState<MobileMigrationPage> {
 
   String _stageTitle(BuildContext context, MigrationStage stage) =>
       switch (stage) {
-        .editor => context.l10n.editor.migrationStepEditor,
-        .content => context.l10n.editor.migrationStepContent,
+        .editor => context.l10n.migration.stepEditor,
+        .content => context.l10n.migration.stepContent,
       };
 
   String _stageDescription(BuildContext context, MigrationStage stage) =>
       switch (stage) {
-        .editor => context.l10n.editor.migrationStepEditorDesc,
-        .content => context.l10n.editor.migrationStepContentDesc,
+        .editor => context.l10n.migration.stepEditorDesc,
+        .content => context.l10n.migration.stepContentDesc,
       };
 
   Widget _buildLanding(BuildContext context) {
@@ -128,8 +128,8 @@ class _MobileMigrationPageState extends ConsumerState<MobileMigrationPage> {
         MigrationHeader(
           icon: LucideIcons.database,
           color: theme.colors.accentText,
-          title: l10n.editor.migrationTitle,
-          subtitle: l10n.editor.migrationContentIntro,
+          title: l10n.migration.title,
+          subtitle: l10n.migration.contentIntro,
         ),
         const SizedBox(height: 32),
         MigrationCard(
@@ -145,18 +145,18 @@ class _MobileMigrationPageState extends ConsumerState<MobileMigrationPage> {
         const Spacer(),
         SizedBox(
           height: 48,
-          child: MButton(label: l10n.editor.migrationStart, onPressed: _run),
+          child: MButton(label: l10n.migration.start, onPressed: _run),
         ),
         const SizedBox(height: 8),
         SizedBox(
           height: 48,
           child: MButton(
             variant: .plain,
-            label: l10n.editor.migrationExit,
+            label: l10n.migration.exit,
             onPressed: SystemNavigator.pop,
           ),
         ),
-        MigrationFootnote(text: l10n.editor.migrationLandingNote),
+        MigrationFootnote(text: l10n.migration.landingNote),
       ],
     );
   }
@@ -170,8 +170,8 @@ class _MobileMigrationPageState extends ConsumerState<MobileMigrationPage> {
         MigrationHeader(
           icon: LucideIcons.refreshCw,
           color: theme.colors.accentText,
-          title: l10n.editor.migrationRunningTitle,
-          subtitle: l10n.editor.migrationRunningSubtitle,
+          title: l10n.migration.runningTitle,
+          subtitle: l10n.migration.runningSubtitle,
         ),
         const SizedBox(height: 32),
         MigrationCard(
@@ -181,7 +181,7 @@ class _MobileMigrationPageState extends ConsumerState<MobileMigrationPage> {
                 MigrationStepRow(
                   icon: LucideIcons.circleCheck,
                   title: _stageTitle(context, stage),
-                  trailing: l10n.editor.migrationStageDone,
+                  trailing: l10n.migration.stageDone,
                 )
               else if (stage == controller.activeStage)
                 MigrationStepRow(
@@ -197,12 +197,12 @@ class _MobileMigrationPageState extends ConsumerState<MobileMigrationPage> {
                 MigrationStepRow(
                   icon: _stageIcon(stage),
                   title: _stageTitle(context, stage),
-                  trailing: l10n.editor.migrationStagePending,
+                  trailing: l10n.migration.stagePending,
                 ),
           ],
         ),
         const Spacer(),
-        MigrationFootnote(text: l10n.editor.migrationDataSafeNote),
+        MigrationFootnote(text: l10n.migration.dataSafeNote),
       ],
     );
   }
@@ -217,13 +217,11 @@ class _MobileMigrationPageState extends ConsumerState<MobileMigrationPage> {
           icon: LucideIcons.circleAlert,
           color: theme.colors.danger.text,
           title: controller.editorFailed > 0
-              ? l10n.editor.migrationFailedTitle
-              : l10n.editor.migrationErrorTitle,
+              ? l10n.migration.failedTitle
+              : l10n.migration.errorTitle,
           subtitle: controller.editorFailed > 0
-              ? l10n.editor.migrationFailedSubtitle(
-                  count: controller.editorFailed,
-                )
-              : l10n.editor.migrationErrorSubtitle,
+              ? l10n.migration.failedSubtitle(count: controller.editorFailed)
+              : l10n.migration.errorSubtitle,
         ),
         const SizedBox(height: 32),
         MigrationCard(
@@ -235,30 +233,30 @@ class _MobileMigrationPageState extends ConsumerState<MobileMigrationPage> {
                   iconColor: theme.colors.danger.text,
                   title: _stageTitle(context, stage),
                   trailing: stage == .editor && controller.editorFailed > 0
-                      ? l10n.editor.migrationStageFailedCount(
+                      ? l10n.migration.stageFailedCount(
                           count: controller.editorFailed,
                         )
-                      : l10n.editor.migrationStageFailed,
+                      : l10n.migration.stageFailed,
                   trailingError: true,
                 )
               else if (controller.completed.contains(stage))
                 MigrationStepRow(
                   icon: LucideIcons.circleCheck,
                   title: _stageTitle(context, stage),
-                  trailing: l10n.editor.migrationStageDone,
+                  trailing: l10n.migration.stageDone,
                 )
               else
                 MigrationStepRow(
                   icon: _stageIcon(stage),
                   title: _stageTitle(context, stage),
-                  trailing: l10n.editor.migrationStagePending,
+                  trailing: l10n.migration.stagePending,
                 ),
           ],
         ),
         const Spacer(),
         SizedBox(
           height: 48,
-          child: MButton(label: l10n.editor.migrationRetry, onPressed: _run),
+          child: MButton(label: l10n.migration.retry, onPressed: _run),
         ),
         if (controller.logPath != null) ...[
           const SizedBox(height: 8),
@@ -266,7 +264,7 @@ class _MobileMigrationPageState extends ConsumerState<MobileMigrationPage> {
             height: 48,
             child: MButton(
               variant: .outlined,
-              label: l10n.editor.migrationShareLog,
+              label: l10n.migration.shareLog,
               onPressed: _shareLog,
               icon: const Icon(LucideIcons.share2, size: 18),
             ),
@@ -277,11 +275,11 @@ class _MobileMigrationPageState extends ConsumerState<MobileMigrationPage> {
           height: 48,
           child: MButton(
             variant: .plain,
-            label: l10n.editor.migrationExit,
+            label: l10n.migration.exit,
             onPressed: SystemNavigator.pop,
           ),
         ),
-        MigrationFootnote(text: l10n.editor.migrationFailedNote),
+        MigrationFootnote(text: l10n.migration.failedNote),
       ],
     );
   }
@@ -295,21 +293,21 @@ class _MobileMigrationPageState extends ConsumerState<MobileMigrationPage> {
         MigrationHeader(
           icon: LucideIcons.circleCheck,
           color: theme.colors.accentText,
-          title: l10n.editor.migrationDoneTitle,
-          subtitle: l10n.editor.migrationContentDoneSubtitle,
+          title: l10n.migration.doneTitle,
+          subtitle: l10n.migration.contentDoneSubtitle,
         ),
         const SizedBox(height: 32),
         MigrationCard(
           children: [
             MigrationSummaryRow(
-              label: l10n.editor.migrationSummaryDiaries,
-              value: l10n.editor.migrationSummaryDiariesCount(
+              label: l10n.migration.summaryDiaries,
+              value: l10n.migration.summaryDiariesCount(
                 count: controller.summaryDiaries,
               ),
             ),
             MigrationSummaryRow(
-              label: l10n.editor.migrationSummaryCategories,
-              value: l10n.editor.migrationSummaryCategoriesCount(
+              label: l10n.migration.summaryCategories,
+              value: l10n.migration.summaryCategoriesCount(
                 count: controller.summaryCategories,
               ),
             ),
@@ -319,7 +317,7 @@ class _MobileMigrationPageState extends ConsumerState<MobileMigrationPage> {
         SizedBox(
           height: 48,
           child: MButton(
-            label: l10n.editor.migrationEnter,
+            label: l10n.migration.enter,
             onPressed: () => const DiaryHomeRoute().go(context),
           ),
         ),

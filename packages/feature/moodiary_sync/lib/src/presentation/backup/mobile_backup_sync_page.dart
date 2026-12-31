@@ -67,7 +67,10 @@ class _RemoteSectionState extends ConsumerState<_RemoteSection> {
       context.l10n.common.configured,
       if (short != null)
         status.health.isBad && since != null
-            ? '$short（${TimeFormat.clock(since)}）'
+            ? context.l10n.sync.healthStatusSince(
+                status: short,
+                time: TimeFormat.clock(since),
+              )
             : short,
     ].join(' · ');
     return Row(

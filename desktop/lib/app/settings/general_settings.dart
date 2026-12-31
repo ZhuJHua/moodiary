@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -33,7 +31,7 @@ class DesktopGeneralSettingsPage extends ConsumerWidget {
               ],
               onChanged: (lang) {
                 MoodiaryKVs.language.set(lang.languageCode);
-                unawaited(applyStoredLanguage());
+                applyStoredLanguage();
               },
             ),
           ],

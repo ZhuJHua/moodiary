@@ -1,0 +1,59 @@
+pageTitle: MCP server
+statusStopped: 'Off'
+statusStarting: Starting…
+statusRunning: Running
+endpointCopied: Address copied
+tokenTitle: Token
+copy: '@:common.copy'
+tokenCopied: Token copied
+tokenRegenerate: Regenerate token
+tokenRegenerateTitle: Regenerate the access token?
+tokenRegenerateMessage: The old token stops working at once. Connected clients need the new one.
+tokenRegenerateConfirm: Regenerate
+tokenRegenerated: New token generated
+securityHint: Anyone with the token can read and edit your entries
+lanTitle: LAN access
+lanConfirmTitle: Turn on LAN access?
+lanConfirmMessage: Others on the same network may see the traffic, including the token and your entries. Only turn this on for trusted networks.
+lanConfirm: Turn on
+portTitle: Port
+portInUse: 'Port {port} is already in use'
+portInvalid: Enter a number between 1024 and 65535
+keepAliveNotificationText: MCP server running
+keepAliveStop: Stop
+keepAliveChannelName: MCP server
+keepAlivePermissionTitle: Background running
+keepAlivePermissionSummary: '{granted}/{total}'
+keepAlivePermissionReady: Ready
+keepAliveBatteryTitle: Battery optimization
+keepAliveNotificationPermissionTitle: Notifications
+keepAliveOpenSettings: App settings
+keepAliveDone: '@:common.done'
+keepAliveRequestFailed: "Couldn't open system settings — allow it in app info"
+statusFailedTitle: "Couldn't start"
+microLocal: This device only
+microPort: 'Port {port}'
+addressLocal: This device
+addressLan: LAN
+lanOff: 'Off'
+noWifi: No Wi-Fi
+copyAddress: Copy address
+copyConfig: Copy client config
+configCopied: Config copied
+groupSettings: Settings
+keepAliveBatteryOff: 'Off'
+keepAliveBatteryTurnOff: Turn off
+keepAliveNotificationsOn: 'On'
+keepAliveNotificationsTurnOn: Turn on
+service: Service
+enable: Enable MCP server
+localAddress: Local address
+lanAddress: LAN address
+clientConfig: Client configuration
+configHint: Includes the URL and bearer token for Claude Desktop or Cursor
+offHint: Enable the server to connect Claude Desktop or Cursor to local entries
+copyConfigShort: Copy config
+lanHint: Only enable on trusted networks
+portConflict: '{port} (in use)'
+portHint: 'Port {port} is in use. Choose another port below and try again.'
+tokenHint: 'Use this token in the Authorization: Bearer HTTP header. Regenerating it immediately invalidates the old token.'

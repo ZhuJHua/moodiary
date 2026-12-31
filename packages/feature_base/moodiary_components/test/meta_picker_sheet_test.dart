@@ -79,7 +79,7 @@ Finder _remove(String label) => find.descendant(
 
 bool _doneEnabled(WidgetTester tester) =>
     tester
-        .getSemantics(find.text(l10n.picker.done))
+        .getSemantics(find.text(l10n.common.done))
         .flagsCollection
         .isEnabled ==
     .isTrue;
@@ -129,7 +129,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(_remove(name), findsOneWidget);
     }
-    await tester.tap(find.text(l10n.picker.done));
+    await tester.tap(find.text(l10n.common.done));
     await tester.pumpAndSettle();
     expect(result, ['a', 'b', 'c', 'Zed', 'Delta']);
   });
@@ -259,7 +259,7 @@ void main() {
         options: options.sublist(0, 8),
       );
       expect(find.byType(MField), findsNothing);
-      expect(find.text(l10n.picker.done), findsNothing);
+      expect(find.text(l10n.common.done), findsNothing);
       await tester.tap(_optionsMatching('None'));
       await tester.pumpAndSettle();
       expect(result, [null]);

@@ -37,7 +37,7 @@ fvm dart tool/task.dart gen            # gen-rust + i18n + pigeon
 
 # Lint & Test
 fvm dart tool/task.dart analyze        # generated-binding checks + layer checks + dart format check (tracked files) + flutter analyze (whole repo; --diff=<ref> limits format and analyze to affected packages, as test does)
-fvm dart tool/task.dart test           # affected packages only: changed vs --diff=<ref> (default: the merge-base with origin/develop, plus uncommitted/untracked; commit ranges like HEAD^1..HEAD inspect committed diffs only) plus transitive dependents; files under a package's rust/ crate don't count; root config/tool/i18n changes or --all run everything
+fvm dart tool/task.dart test           # affected packages only: changed vs --diff=<ref> (default: the merge-base with origin/develop, plus uncommitted/untracked; commit ranges like HEAD^1..HEAD inspect committed diffs only) plus transitive dependents; files under a package's rust/ crate don't count; root config/tool changes or --all run everything
 (cd mobile && fvm flutter test)        # mobile/ only
 (cd desktop && fvm flutter test)       # desktop/ only
 for d in packages/foundation/*/rust; do (cd "$d" && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test); done
@@ -111,7 +111,7 @@ Within `core` and `feature_base`, dependencies may only point to an earlier tier
 - **`moodiary_storage` stays at tier 0**: `moodiary_startup` passes `rootDir` and `secureKv` to `MmkvKVStorage.create`; storage does not resolve the file layout.
 - **`moodiary_logging` stays in foundation** because the release log path is injected via `AppLogger.configure`; reading `AppFiles` directly would float the package above core, out of reach of almost everyone.
 
-**core knows no domain type** (`Diary` / `Category` / `Font`): domain models live in `moodiary_models`, schema tables in `moodiary_data`. `moodiary_i18n` belongs in core even though its namespaces carry feature names: that knowledge is JSON keys, not type dependencies.
+**core knows no domain type** (`Diary` / `Category` / `Font`): domain models live in `moodiary_models`, schema tables in `moodiary_data`. `moodiary_i18n` belongs in core even though its namespaces carry feature names: that knowledge is YAML keys, not type dependencies.
 
 ### Package barrels: bare exports, visibility in the file
 
@@ -153,15 +153,15 @@ Routes carry no path or query parameters, because the app never targets the web.
 - `colors.status(...)` exposes fixed Radix red (danger), grass (success), amber (warning) and blue (info), each with `solid`, `solidHover`, `solidPressed`, `onSolid`, `subtle`, `subtleHover`, `subtlePressed`, `onSubtle`, `text` and `border`. Heatmaps use `chartLow` and `chartHigh` as endpoints, and graph edges use `chartIncoming` and `chartOutgoing`.
 - mui has zero `moodiary_*` deps and ships its own slang strings.
 
-### i18n: slang, not gen-l10n (both modes in [moodiary_i18n/AGENTS.md](packages/core/moodiary_i18n/AGENTS.md))
+### i18n: slang, not gen-l10n (details in [moodiary_i18n/AGENTS.md](packages/core/moodiary_i18n/AGENTS.md))
 
-Two unrelated slang outputs: the App (default mode, `Translations` / top-level `l10n`) and mui (`locale_handling: false` + hand-written delegate, `context.muiL10n`). **i18n** is the mechanism, **l10n** the resolved strings, **Localizations** only Flutter's chain (mui alone).
+Two independent slang outputs, both configured with `locale_handling: false` and `lazy: false` behind a `LocalizationsDelegate`: the App (`GlobalAppLocalizations` + `AppLocaleController` for non-UI top-level `l10n`, `context.l10n` in widgets) and mui (`GlobalMuiLocalizations`, `context.muiL10n`). **i18n** is the mechanism, **l10n** the resolved strings, **Localizations** Flutter's delegate chain.
 
-- Widgets use `context.l10n.xxx` (rebuilds on language change); services / export / callbacks use top-level `l10n.xxx`. Parameters are named. Write `l10n.xxx.yyy` in full.
+- Widgets use `context.l10n.xxx` (rebuilds on language change); services / export / callbacks use top-level `l10n.xxx`. Parameters are named.
 - One namespace file per feature, under `i18n/flutter` (Dart); feature packages do not install slang (mui excepted).
-- After editing `i18n/flutter/*.i18n.json` run `fvm dart tool/task.dart i18n` (generated files are committed).
+- After editing `i18n/flutter/*.i18n.yaml` (or `packages/foundation/mui/lib/src/i18n/*.i18n.yaml`) run `fvm dart tool/task.dart i18n` (generated files are committed).
 - Text for the model (prompts, tool descriptions, tool results) is hardcoded English and never enters i18n; text for the user goes through slang.
-- Some Chinese literals are kept on purpose (sync log lines, font family names, legal text); check moodiary_i18n's list before translating one.
+- Some Chinese literals are kept on purpose (font family names, legal text, stress-test marker); check moodiary_i18n's list before translating one.
 
 ### KV: MMKV, synchronous
 

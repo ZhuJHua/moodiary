@@ -20,11 +20,9 @@ Widget _host(Widget child) => ProviderScope(
       now: DateTime(2026, 11, 24, 21, 30),
     )),
   ],
-  child: TranslationProvider(
-    child: MuiTestApp(
-      locale: const Locale('zh'),
-      home: MScaffold(body: child),
-    ),
+  child: MuiTestApp(
+    locale: const Locale('zh'),
+    home: MScaffold(body: child),
   ),
 );
 
@@ -52,10 +50,10 @@ MSheetScaffold<ReminderEditResult> _sheet(WidgetTester tester) =>
     );
 
 void main() {
-  setUp(() async {
+  setUp(() {
     KVStore.installForTesting(MemoryKVStorage());
     addTearDown(KVStore.resetForTesting);
-    await LocaleSettings.setLocale(AppLocale.zh);
+    AppLocaleController.setLocale(AppLocale.zh);
   });
 
   testWidgets('saving keeps the selected time, weekdays and enabled state', (

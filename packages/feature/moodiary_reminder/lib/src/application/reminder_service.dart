@@ -96,7 +96,6 @@ class ReminderService {
   final NotificationPermission permission;
   final _taps = StreamController<void>.broadcast();
   final _lock = Lock();
-  StreamSubscription<void>? _locale;
   List<Reminder>? _reminders;
   Future<void>? _initialization;
   AppLifecycleListener? _lifecycle;
@@ -149,7 +148,7 @@ class ReminderService {
     if (_disposed) return;
     MoodiaryKVs.reminders.getNotifier().addListener(_remindersChanged);
     MoodiaryKVs.reminderEnabled.getNotifier().addListener(_changed);
-    _locale = LocaleSettings.getLocaleStream().listen((_) => _refresh());
+    AppLocaleController.listenable.addListener(_refresh);
     _lifecycle = AppLifecycleListener(onResume: _onResume);
     await _onResume();
   }
@@ -291,10 +290,9 @@ class ReminderService {
     if (_initialization != null) _notifications.setTapHandler(null);
     _debounce?.cancel();
     _lifecycle?.dispose();
-    final subscription = _locale;
+    AppLocaleController.listenable.removeListener(_refresh);
     MoodiaryKVs.reminders.getNotifier().removeListener(_remindersChanged);
     MoodiaryKVs.reminderEnabled.getNotifier().removeListener(_changed);
-    await subscription?.cancel();
     await _changes.close();
     await _taps.close();
   }
