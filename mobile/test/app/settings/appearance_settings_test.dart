@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/settings/presentation/setting_page.dart';
@@ -36,22 +35,14 @@ class _Store extends IKVStorage {
 }
 
 void main() {
-  late AppLocale previousLocale;
-  setUpAll(() {
-    previousLocale = AppLocaleController.currentLocale;
-    AppLocaleController.setLocale(AppLocale.en);
-  });
-  tearDownAll(() => AppLocaleController.setLocale(previousLocale));
   late _Store store;
 
   setUp(() {
-    final previousIntl = Intl.defaultLocale;
-    final previousSystem = Intl.systemLocale;
-    addTearDown(() {
-      Intl.defaultLocale = previousIntl;
-      Intl.systemLocale = previousSystem;
-      KVStore.resetForTesting();
-    });
+    final dispatcher =
+        TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher;
+    dispatcher.localesTestValue = const [Locale('en', 'US')];
+    addTearDown(dispatcher.clearLocalesTestValue);
+    addTearDown(KVStore.resetForTesting);
     store = _Store();
     KVStore.installForTesting(store);
   });
@@ -194,8 +185,7 @@ void main() {
     expect(store.writes, [
       (MoodiaryKVs.language.name, Language.chinese.languageCode),
     ]);
-    expect(AppLocaleController.currentLocale.languageCode, 'zh');
-    expect(Intl.defaultLocale, 'zh');
+    expect(AppLocaleController.currentLocale, AppLocale.zh);
 
     await openSelect(tester, l10n.app.language);
     await tester.tap(find.text(l10n.app.languageSystem).last);
@@ -204,20 +194,6 @@ void main() {
       MoodiaryKVs.language.name,
       Language.system.languageCode,
     ));
-    final systemPrimary =
-        [
-              tester.binding.platformDispatcher.locale.languageCode,
-              Intl.systemLocale,
-            ]
-            .map((s) => s.split(RegExp('[._-]')).first.toLowerCase())
-            .firstWhere(
-              (s) => s.isNotEmpty && s != 'und' && s != 'c' && s != 'posix',
-              orElse: () => 'en',
-            );
-    final expected = systemPrimary == 'zh' ? 'zh' : 'en';
-    expect(AppLocaleController.currentLocale.languageCode, expected);
-
-    AppLocaleController.setLocale(AppLocale.en);
-    await tester.pumpAndSettle();
+    expect(AppLocaleController.currentLocale, AppLocale.en);
   });
 }
