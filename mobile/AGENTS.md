@@ -13,4 +13,4 @@
 
 - Mount `MuiApp.router` and keep the route's `MToastHost` in its builder. The app always uses touch density.
 - Pass the same router to `ReminderNavigation` from `moodiary_reminder`. It defers notification taps on lock and migration routes using `isGateRoute` from `moodiary_router`. Pass the router to `AppLockObserver` from `moodiary_lock` for lock-on-hide.
-- Wrap `MuiApp.router` in `AppLocaleScope`, passing `appLocale.flutterLocale`, `GlobalAppLocalizations.delegate`, and `AppLocaleUtils.supportedLocales`. `MuiApp` adds the `mui` and `Widgets` localization delegates; `PickerScope` installs third-party Material localizations.
+- Watch `appLocaleProvider` in `Moodiary` and pass `appLocale.flutterLocale`, `GlobalAppLocalizations.delegate`, `GlobalPickerLocalizations.delegate` (`lib/app/picker/i18n/`), and `AppLocaleController.supportedLocales` to `MuiApp.router`. `MuiApp` adds the `mui` and `Widgets` localization delegates; `PickerScope` installs `GlobalPickerLocalizations.delegate` alongside third-party Material localizations.

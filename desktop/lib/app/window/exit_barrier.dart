@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_desktop/app/i18n/localizations.dart';
 import 'package:moodiary_files/moodiary_files.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
@@ -103,8 +104,8 @@ class ExitBarrier {
     _presenting = true;
     final closed = MAlert.notice(
       context,
-      title: l10n.desktop.exitBlocked,
-      message: l10n.desktop.exitBlockedMessage,
+      title: desktopL10n.exitBlocked,
+      message: desktopL10n.exitBlockedMessage,
       icon: LucideIcons.triangleAlert,
     );
     _presenting = false;
@@ -124,7 +125,7 @@ class ExitBarrier {
       if (context != null && context.mounted) {
         indicator = MBlockingTask.run(
           context,
-          label: l10n.desktop.savingChanges,
+          label: desktopL10n.savingChanges,
         );
       }
     });
@@ -172,8 +173,8 @@ class ExitBarrier {
       _presenting = true;
       final result = MAlert.confirm(
         context,
-        title: single?.title ?? l10n.desktop.exitTasks,
-        message: single?.message ?? l10n.desktop.exitMessage,
+        title: single?.title ?? desktopL10n.exitTasks,
+        message: single?.message ?? desktopL10n.exitMessage,
         icon: single?.icon ?? LucideIcons.triangleAlert,
         content: single == null
             ? Column(
@@ -186,8 +187,8 @@ class ExitBarrier {
                 ],
               )
             : null,
-        cancelLabel: single?.cancel ?? l10n.desktop.stay,
-        confirmLabel: single?.confirm ?? l10n.desktop.quitAnyway,
+        cancelLabel: single?.cancel ?? desktopL10n.stay,
+        confirmLabel: single?.confirm ?? desktopL10n.quitAnyway,
         isDestructive: true,
       );
       _presenting = false;
@@ -240,19 +241,19 @@ class _Task {
   };
   String get title => switch (kind) {
     .edits => l10n.diary.saveFailed,
-    .sync => l10n.desktop.exitSync,
-    .backup => l10n.desktop.exitExport,
-    .export => l10n.desktop.exportRunning,
-    .restore => l10n.desktop.exitRestore,
+    .sync => desktopL10n.exitSync,
+    .backup => desktopL10n.exitExport,
+    .export => desktopL10n.exportRunning,
+    .restore => desktopL10n.exitRestore,
     .markdownImport => l10n.export.importTitle,
-    .send || .receive => l10n.desktop.exitLan,
+    .send || .receive => desktopL10n.exitLan,
   };
   Widget row(BuildContext context) {
     final type = context.theme.typography;
     final c = context.theme.colors;
     final failure = kind == .edits;
     final label = switch (kind) {
-      .edits => l10n.desktop.pendingChanges,
+      .edits => desktopL10n.pendingChanges,
       .send => l10n.sync.lanSendTitle,
       .receive => l10n.sync.lanReceiveTitle,
       _ => title,
@@ -286,26 +287,26 @@ class _Task {
 
   String get message {
     final text = switch (kind) {
-      .edits => l10n.desktop.unsavedEdits,
-      .sync => l10n.desktop.exitSyncMessage,
-      .backup || .export => l10n.desktop.exitExportMessage,
-      .restore => l10n.desktop.exitRestoreMessage,
-      .markdownImport => l10n.desktop.exitMessage,
-      .send || .receive => l10n.desktop.exitLanMessage,
+      .edits => desktopL10n.unsavedEdits,
+      .sync => desktopL10n.exitSyncMessage,
+      .backup || .export => desktopL10n.exitExportMessage,
+      .restore => desktopL10n.exitRestoreMessage,
+      .markdownImport => desktopL10n.exitMessage,
+      .send || .receive => desktopL10n.exitLanMessage,
     };
     return detail == null ? text : '$detail\n$text';
   }
 
   String get cancel => switch (kind) {
     .edits => l10n.common.cancel,
-    .backup || .export => l10n.desktop.continueExport,
-    _ => l10n.desktop.wait,
+    .backup || .export => desktopL10n.continueExport,
+    _ => desktopL10n.wait,
   };
   String get confirm => switch (kind) {
-    .edits => l10n.desktop.quitAnyway,
-    .sync => l10n.desktop.stopQuit,
-    .backup || .export => l10n.desktop.cancelQuit,
-    _ => l10n.desktop.interruptQuit,
+    .edits => desktopL10n.quitAnyway,
+    .sync => desktopL10n.stopQuit,
+    .backup || .export => desktopL10n.cancelQuit,
+    _ => desktopL10n.interruptQuit,
   };
 }
 

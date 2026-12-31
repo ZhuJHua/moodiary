@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:moodiary_files/moodiary_files.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_logging/moodiary_logging.dart';
 import 'package:moodiary_mobile/app/picker/asset_file.dart';
 import 'package:moodiary_mobile/app/picker/camera.dart';
 import 'package:moodiary_mobile/app/picker/capture_tile.dart';
+import 'package:moodiary_mobile/app/picker/i18n/localizations.dart';
 import 'package:moodiary_mobile/app/picker/picker_delegate.dart';
 import 'package:moodiary_mobile/app/picker/picker_route.dart';
 import 'package:moodiary_mobile/app/picker/picker_scope.dart';
@@ -60,7 +60,7 @@ abstract final class MAssetPicker {
       provider: provider,
       initialPermission: permission,
       mui: theme,
-      recentLabel: context.l10n.picker.recentAlbum,
+      recentLabel: context.pickerL10n.recentAlbum,
       textDelegate: assetPickerTextDelegateFromLocale(
         Localizations.maybeLocaleOf(context),
       ),
@@ -114,7 +114,7 @@ abstract final class MAssetPicker {
         : await MoodiaryCamera.takePhoto();
     if (entity == null) {
       if (context.mounted) {
-        toast.error(message: context.l10n.picker.captureFailed);
+        toast.error(message: context.pickerL10n.captureFailed);
       }
       return;
     }
@@ -146,7 +146,7 @@ abstract final class MAssetPicker {
     } catch (e) {
       logger.d('picker permission check failed: $e');
       if (context.mounted) {
-        toast.error(message: context.l10n.picker.permissionDenied);
+        toast.error(message: context.pickerL10n.permissionDenied);
       }
       return null;
     }

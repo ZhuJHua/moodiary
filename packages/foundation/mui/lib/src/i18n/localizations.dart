@@ -34,6 +34,9 @@ String _zhOrdinal(
   String? other,
 }) => other ?? '$n';
 
+MuiLocale _resolveLocale(String? languageCode) =>
+    languageCode == 'en' ? MuiLocale.en : MuiLocale.zh;
+
 MuiLocalizationsData _buildLocale(MuiLocale locale) => locale.buildSync(
   cardinalResolver: locale == MuiLocale.zh ? _zhCardinal : null,
   ordinalResolver: locale == MuiLocale.zh ? _zhOrdinal : null,
@@ -52,12 +55,7 @@ class GlobalMuiLocalizations
   Future<MuiLocalizationsData> load(Locale locale) {
     // Fills the tables in place; the returned future carries nothing.
     unawaited(initializeDateFormatting());
-    final match = AppLocaleUtils.parseLocaleParts(
-      languageCode: locale.languageCode,
-      scriptCode: locale.scriptCode,
-      countryCode: locale.countryCode,
-    );
-    return SynchronousFuture(_buildLocale(match));
+    return SynchronousFuture(_buildLocale(_resolveLocale(locale.languageCode)));
   }
 
   @override
@@ -75,8 +73,8 @@ abstract final class MuiLocalizations {
     );
     if (data != null) return data;
     assert(allowFallback, 'Missing GlobalMuiLocalizations.delegate');
-    final locale = AppLocaleUtils.parseLocaleParts(
-      languageCode: Localizations.maybeLocaleOf(context)?.languageCode ?? 'zh',
+    final locale = _resolveLocale(
+      Localizations.maybeLocaleOf(context)?.languageCode,
     );
     return _fallback.putIfAbsent(locale, () => _buildLocale(locale));
   }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_desktop/app/di/app_startup.dart';
 import 'package:moodiary_desktop/app/di/overrides.dart';
+import 'package:moodiary_desktop/app/i18n/localizations.dart';
 import 'package:moodiary_desktop/app/router/router.dart';
 import 'package:moodiary_desktop/app/shell/desktop_workspace.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
@@ -84,24 +85,26 @@ class _DesktopAppState extends ConsumerState<DesktopApp> {
 
   @override
   Widget build(BuildContext context) {
+    final appLocale = ref.watch(appLocaleProvider);
     final settings = ref.watch(appSettingsControllerProvider);
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     final router = ref.watch(appRouterProvider);
     final theme = settings.resolveTheme(context);
     _syncMainAppearance(theme);
-    return AppLocaleScope(
-      builder: (context, appLocale) => MuiApp.router(
-        onGenerateTitle: (context) => context.l10n.common.appName,
-        routerConfig: router,
-        debugShowCheckedModeBanner: false,
-        theme: theme,
-        locale: appLocale.flutterLocale,
-        localizationsDelegates: const [GlobalAppLocalizations.delegate],
-        supportedLocales: AppLocaleUtils.supportedLocales,
-        builder: (context, child) => MoodPaletteScope(
-          palette: MoodPalette.fromName(palette),
-          child: DesktopWorkspace(router: router, child: child!),
-        ),
+    return MuiApp.router(
+      onGenerateTitle: (context) => context.l10n.common.appName,
+      routerConfig: router,
+      debugShowCheckedModeBanner: false,
+      theme: theme,
+      locale: appLocale.flutterLocale,
+      localizationsDelegates: const [
+        GlobalAppLocalizations.delegate,
+        GlobalDesktopLocalizations.delegate,
+      ],
+      supportedLocales: AppLocaleController.supportedLocales,
+      builder: (context, child) => MoodPaletteScope(
+        palette: MoodPalette.fromName(palette),
+        child: DesktopWorkspace(router: router, child: child!),
       ),
     );
   }

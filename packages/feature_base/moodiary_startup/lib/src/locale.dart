@@ -6,6 +6,9 @@ import 'package:intl/intl.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'locale.g.dart';
 
 @visibleForTesting
 Language resolveSystemLanguage({
@@ -46,35 +49,23 @@ void applyStoredLanguage({Locale? platformLocale}) {
   );
 }
 
-class AppLocaleScope extends StatefulWidget {
-  const AppLocaleScope({super.key, required this.builder});
-
-  final Widget Function(BuildContext context, AppLocale locale) builder;
-
-  @override
-  State<AppLocaleScope> createState() => _AppLocaleScopeState();
+@Riverpod(keepAlive: true)
+AppLocale appLocale(Ref ref) {
+  if (KVStore.isInstalled) {
+    final notifier = MoodiaryKVs.language.getNotifier();
+    void onLanguageChanged() => applyStoredLanguage(
+      platformLocale: WidgetsBinding.instance.platformDispatcher.locale,
+    );
+    notifier.addListener(onLanguageChanged);
+    ref.onDispose(() => notifier.removeListener(onLanguageChanged));
+  }
+  final observer = _SystemLocaleBindingObserver();
+  WidgetsBinding.instance.addObserver(observer);
+  ref.onDispose(() => WidgetsBinding.instance.removeObserver(observer));
+  return watchListenable(ref, AppLocaleController.listenable);
 }
 
-class _AppLocaleScopeState extends State<AppLocaleScope>
-    with WidgetsBindingObserver {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    AppLocaleController.listenable.addListener(_onLocaleChanged);
-  }
-
-  @override
-  void dispose() {
-    AppLocaleController.listenable.removeListener(_onLocaleChanged);
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  void _onLocaleChanged() {
-    if (mounted) setState(() {});
-  }
-
+class _SystemLocaleBindingObserver with WidgetsBindingObserver {
   @override
   void didChangeLocales(List<Locale>? locales) {
     if (!KVStore.isInstalled) return;
@@ -85,8 +76,4 @@ class _AppLocaleScopeState extends State<AppLocaleScope>
       );
     }
   }
-
-  @override
-  Widget build(BuildContext context) =>
-      widget.builder(context, AppLocaleController.currentLocale);
 }

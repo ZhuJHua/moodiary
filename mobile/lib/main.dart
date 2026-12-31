@@ -5,6 +5,7 @@ import 'package:moodiary_lock/moodiary_lock.dart';
 import 'package:moodiary_mobile/app/build_badge.dart';
 import 'package:moodiary_mobile/app/di/app_startup.dart';
 import 'package:moodiary_mobile/app/di/overrides.dart';
+import 'package:moodiary_mobile/app/picker/i18n/localizations.dart';
 import 'package:moodiary_mobile/app/router/router.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
@@ -50,41 +51,43 @@ class Moodiary extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final appLocale = ref.watch(appLocaleProvider);
     final settings = ref.watch(appSettingsControllerProvider);
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     final hapticsEnabled = ref.watch(
       kvValueProvider(MoodiaryKVs.hapticsEnabled),
     );
     final router = ref.watch(appRouterProvider);
-    return AppLocaleScope(
-      builder: (context, appLocale) => MuiApp.router(
-        onGenerateTitle: (context) => context.l10n.common.appName,
-        routerConfig: router,
-        hapticsEnabled: hapticsEnabled,
-        builder: (context, child) {
-          return MGlassPrivacyOverlay(
-            isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
-            child: MoodPaletteScope(
-              palette: MoodPalette.fromName(palette),
-              child: ReminderNavigation(
+    return MuiApp.router(
+      onGenerateTitle: (context) => context.l10n.common.appName,
+      routerConfig: router,
+      hapticsEnabled: hapticsEnabled,
+      builder: (context, child) {
+        return MGlassPrivacyOverlay(
+          isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
+          child: MoodPaletteScope(
+            palette: MoodPalette.fromName(palette),
+            child: ReminderNavigation(
+              router: router,
+              child: AppLockObserver(
                 router: router,
-                child: AppLockObserver(
+                child: RouteToastHost(
+                  homeBottomInset: MGlassNavBar.barExtent,
                   router: router,
-                  child: RouteToastHost(
-                    homeBottomInset: MGlassNavBar.barExtent,
-                    router: router,
-                    child: child!,
-                  ),
+                  child: child!,
                 ),
               ),
             ),
-          );
-        },
-        theme: settings.resolveTheme(context),
-        locale: appLocale.flutterLocale,
-        localizationsDelegates: const [GlobalAppLocalizations.delegate],
-        supportedLocales: AppLocaleUtils.supportedLocales,
-      ),
+          ),
+        );
+      },
+      theme: settings.resolveTheme(context),
+      locale: appLocale.flutterLocale,
+      localizationsDelegates: const [
+        GlobalAppLocalizations.delegate,
+        GlobalPickerLocalizations.delegate,
+      ],
+      supportedLocales: AppLocaleController.supportedLocales,
     );
   }
 }

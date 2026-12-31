@@ -64,5 +64,5 @@ exitRestoreMessage: Quitting interrupts the restore. Some data may not be import
 exitLan: Local transfer in progress
 exitLanMessage: Quitting disconnects the devices. You’ll need to restart the transfer.
 interruptQuit: Disconnect and quit
-fileMenu: '@:common.file'
-editMenu: '@:common.edit'
+fileMenu: File
+editMenu: Edit

@@ -64,5 +64,5 @@ exitRestoreMessage: 现在退出将中断恢复，部分数据可能尚未导入
 exitLan: 正在进行局域网传输
 exitLanMessage: 现在退出将中断连接，需要重新传输。
 interruptQuit: 中断并退出
-fileMenu: '@:common.file'
-editMenu: '@:common.edit'
+fileMenu: 文件
+editMenu: 编辑

@@ -1,4 +1,4 @@
-import 'package:moodiary_i18n/moodiary_i18n.dart';
+import 'package:moodiary_mobile/app/picker/i18n/localizations.dart';
 import 'package:mui/mui.dart';
 import 'package:provider/provider.dart';
 import 'package:wechat_assets_picker/wechat_assets_picker.dart';
@@ -67,7 +67,7 @@ class MoodiaryPickerViewerDelegate extends _Delegate {
   Widget confirmButton(BuildContext context) {
     return Consumer<_Provider>(
       builder: (context, provider, _) {
-        final l10n = context.l10n;
+        final pickerL10n = context.pickerL10n;
         final count = provider.currentlySelectedAssets.length;
         final max = selectorProvider?.maxAssets ?? provider.maxAssets;
         final canConfirm =
@@ -75,8 +75,8 @@ class MoodiaryPickerViewerDelegate extends _Delegate {
         return MButton(
           size: .sm,
           label: count > 0 && max > 1
-              ? l10n.picker.doneCount(count: count, max: max)
-              : l10n.picker.done,
+              ? pickerL10n.doneCount(count: count, max: max)
+              : pickerL10n.done,
           onPressed: canConfirm ? () => _confirm(context, provider) : null,
         );
       },
@@ -119,8 +119,8 @@ class MoodiaryPickerViewerDelegate extends _Delegate {
               child: Semantics(
                 selected: selected,
                 label: selected
-                    ? context.l10n.picker.a11yUnselect
-                    : context.l10n.picker.a11ySelect,
+                    ? context.pickerL10n.a11yUnselect
+                    : context.pickerL10n.a11ySelect,
                 child: MInkWell(
                   onTap: toggle,
                   child: Padding(

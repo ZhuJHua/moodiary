@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'src/i18n/strings.g.dart';
 
-export 'src/i18n/strings.g.dart';
+export 'src/i18n/strings.g.dart' show AppLocale, Translations;
 
 String _zhCardinal(
   num n, {
@@ -33,6 +33,8 @@ String _zhOrdinal(
 }) => other ?? '$n';
 
 abstract final class AppLocaleController {
+  static const List<Locale> supportedLocales = [Locale('zh'), Locale('en')];
+
   static final Map<AppLocale, Translations> _cache = {
     for (final locale in AppLocale.values)
       locale: locale.buildSync(
@@ -78,6 +80,12 @@ Translations get l10n => AppLocaleController.currentTranslations;
 
 extension AppLocaleTranslations on AppLocale {
   Translations get translations => AppLocaleController.translationsOf(this);
+
+  Locale get flutterLocale => Locale.fromSubtags(
+    languageCode: languageCode,
+    scriptCode: scriptCode,
+    countryCode: countryCode,
+  );
 }
 
 extension AppL10nContext on BuildContext {

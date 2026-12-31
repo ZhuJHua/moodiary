@@ -50,6 +50,13 @@ void main() {
   });
 
   test('AppLocaleController switches synchronously and resolves locales', () {
+    expect(AppLocaleController.supportedLocales, const [
+      Locale('zh'),
+      Locale('en'),
+    ]);
+    expect(AppLocale.zh.flutterLocale, const Locale('zh'));
+    expect(AppLocale.en.flutterLocale, const Locale('en'));
+
     AppLocaleController.setLocale(AppLocale.en);
     expect(AppLocaleController.currentLocale, AppLocale.en);
     expect(l10n.common.done, 'Done');

@@ -1,5 +1,5 @@
 recentAlbum: 最近
-done: '@:common.done'
+done: 完成
 doneCount: '完成 {count}/{max}'
 limitedTip: 你只允许应用访问部分照片和视频
 limitedManage: 管理

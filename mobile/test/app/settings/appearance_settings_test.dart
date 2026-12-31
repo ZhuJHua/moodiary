@@ -8,6 +8,7 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
 import 'package:moodiary_router/moodiary_router.dart';
+import 'package:moodiary_startup/moodiary_startup.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 
@@ -89,22 +90,20 @@ void main() {
             ),
           ),
         ],
-        child: ValueListenableBuilder<AppLocale>(
-          valueListenable: AppLocaleController.listenable,
-          builder: (context, appLocale, _) => Consumer(
-            builder: (context, ref, _) {
-              final theme = ref.watch(appSettingsControllerProvider);
-              return MuiApp.router(
-                theme: theme.themeMode == .dark
-                    ? theme.darkTheme
-                    : theme.lightTheme,
-                locale: appLocale.flutterLocale,
-                localizationsDelegates: const [GlobalAppLocalizations.delegate],
-                supportedLocales: AppLocaleUtils.supportedLocales,
-                routerConfig: router,
-              );
-            },
-          ),
+        child: Consumer(
+          builder: (context, ref, _) {
+            final appLocale = ref.watch(appLocaleProvider);
+            final theme = ref.watch(appSettingsControllerProvider);
+            return MuiApp.router(
+              theme: theme.themeMode == .dark
+                  ? theme.darkTheme
+                  : theme.lightTheme,
+              locale: appLocale.flutterLocale,
+              localizationsDelegates: const [GlobalAppLocalizations.delegate],
+              supportedLocales: AppLocaleController.supportedLocales,
+              routerConfig: router,
+            );
+          },
         ),
       ),
     );

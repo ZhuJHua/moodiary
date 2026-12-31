@@ -1,5 +1,5 @@
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/picker/asset_thumb_image.dart';
+import 'package:moodiary_mobile/app/picker/i18n/localizations.dart';
 import 'package:moodiary_mobile/app/picker/picker_route.dart';
 import 'package:moodiary_mobile/app/picker/picker_scope.dart';
 import 'package:moodiary_mobile/app/picker/picker_viewer_delegate.dart';
@@ -95,7 +95,7 @@ class MoodiaryPickerDelegate
 
   @override
   Widget emptyIndicator(BuildContext context) {
-    final l10n = context.l10n;
+    final pickerL10n = context.pickerL10n;
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -105,17 +105,14 @@ class MoodiaryPickerDelegate
           Text(
             isPermissionLimited
                 ? (provider.requestType == RequestType.video
-                      ? l10n.picker.limitedEmptyVideos
-                      : l10n.picker.limitedEmptyImages)
+                      ? pickerL10n.limitedEmptyVideos
+                      : pickerL10n.limitedEmptyImages)
                 : textDelegate.emptyList,
             style: _t.typography.bodyLarge.textMuted,
             textAlign: .center,
           ),
           if (isPermissionLimited)
-            MButton(
-              label: l10n.picker.limitedManage,
-              onPressed: _manageLimited,
-            ),
+            MButton(label: pickerL10n.limitedManage, onPressed: _manageLimited),
         ],
       ),
     );
@@ -221,8 +218,8 @@ class MoodiaryPickerDelegate
             selected: selected,
             button: true,
             label: selected
-                ? context.l10n.picker.a11yUnselect
-                : context.l10n.picker.a11ySelect,
+                ? context.pickerL10n.a11yUnselect
+                : context.pickerL10n.a11ySelect,
             child: MHitTarget(
               onTap: () => selectAsset(context, asset, index, selected),
               tapPadding: const .only(left: 24, bottom: 24, top: 4, right: 4),
@@ -432,15 +429,15 @@ class MoodiaryPickerDelegate
       builder: (_, p, _) {
         final enabled =
             p.isSelectedNotEmpty || p.previousSelectedAssets.isNotEmpty;
-        final l10n = context.l10n;
+        final pickerL10n = context.pickerL10n;
         return MButton(
           size: .sm,
           label: p.isSelectedNotEmpty && !isSingleAssetMode
-              ? l10n.picker.doneCount(
+              ? pickerL10n.doneCount(
                   count: p.selectedAssets.length,
                   max: p.maxAssets,
                 )
-              : l10n.picker.done,
+              : pickerL10n.done,
           onPressed: enabled
               ? () => Navigator.maybeOf(context)?.maybePop(p.selectedAssets)
               : null,
@@ -454,7 +451,7 @@ class MoodiaryPickerDelegate
     final bottomPadding = hasBottomActions
         ? 0.0
         : MediaQuery.paddingOf(context).bottom;
-    final l10n = context.l10n;
+    final pickerL10n = context.pickerL10n;
     return MInkWell(
       onTap: _manageLimited,
       child: Container(
@@ -468,12 +465,12 @@ class MoodiaryPickerDelegate
             Icon(LucideIcons.triangleAlert, size: 18, color: _t.warning),
             Expanded(
               child: Text(
-                l10n.picker.limitedTip,
+                pickerL10n.limitedTip,
                 style: _t.typography.bodySmall.textMuted,
               ),
             ),
             Text(
-              l10n.picker.limitedManage,
+              pickerL10n.limitedManage,
               style: _t.typography.labelMedium.emphasized.accentText,
             ),
             Icon(

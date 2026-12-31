@@ -3,6 +3,7 @@ import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_desktop/app/i18n/localizations.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
 import 'package:moodiary_desktop/app/window/exit_barrier.dart';
 import 'package:moodiary_files/moodiary_files.dart';
@@ -103,14 +104,14 @@ void main() {
     );
     final result = barrier.request();
     await tester.pump(const Duration(milliseconds: 299));
-    expect(find.text(l10n.desktop.savingChanges), findsNothing);
+    expect(find.text(desktopL10n.savingChanges), findsNothing);
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pump();
-    expect(find.text(l10n.desktop.savingChanges), findsOneWidget);
+    expect(find.text(desktopL10n.savingChanges), findsOneWidget);
     pending.complete(true);
     await tester.pumpAndSettle();
     expect(await result, ExitDecision.saved);
-    expect(find.text(l10n.desktop.savingChanges), findsNothing);
+    expect(find.text(desktopL10n.savingChanges), findsNothing);
   });
 
   testWidgets('exit task dialogs cover blocking work and cancel safely', (
@@ -153,9 +154,9 @@ void main() {
     );
     await tester.pump();
     await check(
-      l10n.desktop.exitExport,
-      l10n.desktop.cancelQuit,
-      l10n.desktop.continueExport,
+      desktopL10n.exitExport,
+      desktopL10n.cancelQuit,
+      desktopL10n.continueExport,
     );
     expect(find.text('Packing'), findsOneWidget);
     finish();
@@ -164,24 +165,20 @@ void main() {
     await done;
     final received = barrier.register(.receive, progress: () => '1 / 2 MB');
     await check(
-      l10n.desktop.exitLan,
-      l10n.desktop.interruptQuit,
-      l10n.desktop.wait,
+      desktopL10n.exitLan,
+      desktopL10n.interruptQuit,
+      desktopL10n.wait,
     );
     barrier.syncBackend = () => 'WebDAV';
     saved = false;
     await check(
-      l10n.desktop.exitTasks,
-      l10n.desktop.quitAnyway,
-      l10n.desktop.stay,
+      desktopL10n.exitTasks,
+      desktopL10n.quitAnyway,
+      desktopL10n.stay,
     );
     saved = true;
     received();
-    await check(
-      l10n.desktop.exitSync,
-      l10n.desktop.stopQuit,
-      l10n.desktop.wait,
-    );
+    await check(desktopL10n.exitSync, desktopL10n.stopQuit, desktopL10n.wait);
     expect(await barrier.request(hideOnly: true), ExitDecision.saved);
     barrier.blocked.value = false;
     var stopped = false, cancelled = false;
@@ -189,7 +186,7 @@ void main() {
     barrier.register(.export, cancel: () => cancelled = true);
     final quit = barrier.request();
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.desktop.quitAnyway));
+    await tester.tap(find.text(desktopL10n.quitAnyway));
     await tester.pumpAndSettle();
     expect(await quit, ExitDecision.discard);
     expect(stopped, isTrue);
@@ -223,14 +220,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(reveals, 1);
-    expect(find.text(l10n.desktop.exitBlocked), findsOneWidget);
-    expect(find.text(l10n.desktop.quitAnyway), findsNothing);
-    final title = tester.element(find.text(l10n.desktop.exitBlocked));
+    expect(find.text(desktopL10n.exitBlocked), findsOneWidget);
+    expect(find.text(desktopL10n.quitAnyway), findsNothing);
+    final title = tester.element(find.text(desktopL10n.exitBlocked));
     await tester.tap(find.text(title.muiL10n.ok));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(await quit, ExitDecision.cancel);
-    expect(find.text(l10n.desktop.exitBlocked), findsNothing);
+    expect(find.text(desktopL10n.exitBlocked), findsNothing);
     expect(barrier.blocked.value, isFalse);
     busy = false;
     final done = task.done();
@@ -260,7 +257,7 @@ void main() {
     expect(quits, 0);
     final close = window.handleMainCloseRequest();
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.desktop.quitAnyway));
+    await tester.tap(find.text(desktopL10n.quitAnyway));
     await tester.pumpAndSettle();
     await close;
     expect(quits, 1);
@@ -291,7 +288,7 @@ void main() {
     final pending = window.handleMainCloseRequest();
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    expect(find.text(l10n.desktop.quitAnyway), findsOneWidget);
+    expect(find.text(desktopL10n.quitAnyway), findsOneWidget);
     await tester.tap(find.text(l10n.common.cancel));
     await tester.pumpAndSettle();
     await pending;
@@ -429,7 +426,7 @@ void main() {
       save.complete(false);
       await tester.pumpAndSettle();
       expect(reveals, 1);
-      expect(find.text(l10n.desktop.quitAnyway), findsOneWidget);
+      expect(find.text(desktopL10n.quitAnyway), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(await result, ExitDecision.cancel);
@@ -438,7 +435,7 @@ void main() {
 
       final discard = barrier.request();
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.desktop.quitAnyway));
+      await tester.tap(find.text(desktopL10n.quitAnyway));
       await tester.pumpAndSettle();
       expect(await discard, ExitDecision.discard);
       expect(barrier.blocked.value, isTrue);

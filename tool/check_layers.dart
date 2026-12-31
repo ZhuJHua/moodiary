@@ -39,7 +39,7 @@ Iterable<String> appImportTargets(
     _ => rel,
   };
   final layer = switch (module) {
-    'app/build_badge.dart' => 0,
+    'app/build_badge.dart' || 'app/i18n' => 0,
     'app/media' || 'app/picker' || 'app/window' => 1,
     'app/home' || 'app/me' || 'app/settings' => 2,
     'app/shell' => 3,
@@ -981,10 +981,85 @@ final RegExp _i18nLinkedRe = RegExp(
 );
 final RegExp _i18nYamlFileRe = RegExp(r'^([a-zA-Z0-9]+)_(zh|en)\.i18n\.yaml$');
 
-const Map<String, String> _hostExclusiveNamespaces = {
-  'desktop': 'desktop/',
-  'picker': 'mobile/',
-};
+class _I18nCatalogSpec {
+  const _I18nCatalogSpec({
+    required this.name,
+    required this.yamlDir,
+    required this.namespaced,
+    required this.rootClassName,
+    required this.enumName,
+    required this.scanRoots,
+    required this.propertyNames,
+    this.topLevelIdentifiers = const {},
+    this.staticAccessorMethods = const {},
+    this.staticAccessorProperties = const {},
+    this.excludePathPrefixes = const [],
+  });
+
+  final String name;
+  final String yamlDir;
+  final bool namespaced;
+  final String rootClassName;
+  final String enumName;
+  final List<String> scanRoots;
+  final Set<String> propertyNames;
+  final Set<String> topLevelIdentifiers;
+  final Map<String, Set<String>> staticAccessorMethods;
+  final Map<String, Set<String>> staticAccessorProperties;
+  final List<String> excludePathPrefixes;
+}
+
+const List<_I18nCatalogSpec> _i18nCatalogSpecs = [
+  _I18nCatalogSpec(
+    name: 'moodiary_i18n',
+    yamlDir: 'packages/core/moodiary_i18n/lib/src/i18n',
+    namespaced: true,
+    rootClassName: 'Translations',
+    enumName: 'AppLocale',
+    scanRoots: ['packages', 'mobile', 'desktop'],
+    excludePathPrefixes: ['packages/foundation/'],
+    propertyNames: {'l10n', 'translations'},
+    topLevelIdentifiers: {'l10n'},
+    staticAccessorMethods: {
+      'AppLocaleController': {'translationsOf', 'forLocale'},
+    },
+    staticAccessorProperties: {
+      'AppLocaleController': {'currentTranslations'},
+    },
+  ),
+  _I18nCatalogSpec(
+    name: 'mui',
+    yamlDir: 'packages/foundation/mui/lib/src/i18n',
+    namespaced: false,
+    rootClassName: 'MuiLocalizationsData',
+    enumName: 'MuiLocale',
+    scanRoots: ['packages', 'mobile', 'desktop'],
+    propertyNames: {'muiL10n'},
+    staticAccessorMethods: {
+      'MuiLocalizations': {'of'},
+    },
+  ),
+  _I18nCatalogSpec(
+    name: 'desktop',
+    yamlDir: 'desktop/lib/app/i18n',
+    namespaced: false,
+    rootClassName: 'DesktopTranslations',
+    enumName: 'DesktopLocale',
+    scanRoots: ['desktop'],
+    propertyNames: {'desktopL10n'},
+    topLevelIdentifiers: {'desktopL10n'},
+  ),
+  _I18nCatalogSpec(
+    name: 'mobile/picker',
+    yamlDir: 'mobile/lib/app/picker/i18n',
+    namespaced: false,
+    rootClassName: 'PickerTranslations',
+    enumName: 'PickerLocale',
+    scanRoots: ['mobile'],
+    propertyNames: {'pickerL10n'},
+    topLevelIdentifiers: {'pickerL10n'},
+  ),
+];
 
 String _capitalize(String s) =>
     s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
@@ -999,49 +1074,68 @@ bool _hasI18nMapModifier(String rawKey) {
 }
 
 class _I18nCatalog {
-  final Set<String> namespaces = {};
+  _I18nCatalog(this.rootClassName)
+    : classNameToPath = {
+        rootClassName: '',
+        '${rootClassName}Zh': '',
+        '${rootClassName}En': '',
+      };
+
+  final String rootClassName;
   final Set<String> leafKeys = {};
   final Set<String> objectPaths = {};
-  final Map<String, String> classNameToPath = {
-    'Translations': '',
-    'TranslationsZh': '',
-    'TranslationsEn': '',
-  };
+  final Map<String, String> classNameToPath;
   final Map<String, Set<String>> links = {};
 
-  static _I18nCatalog loadFromDir(String dirPath) {
-    final catalog = _I18nCatalog();
-    final dir = Directory(dirPath);
+  static _I18nCatalog loadFromSpec(_I18nCatalogSpec spec) {
+    final catalog = _I18nCatalog(spec.rootClassName);
+    final dir = Directory(spec.yamlDir);
     if (!dir.existsSync()) return catalog;
 
-    final files = dir.listSync(recursive: false).whereType<File>().toList()
-      ..sort((a, b) => a.path.compareTo(b.path));
-    final enFiles = <(String, File)>[];
+    if (spec.namespaced) {
+      final files = dir.listSync(recursive: false).whereType<File>().toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+      final enFiles = <(String, File)>[];
 
-    for (final file in files) {
-      final name = file.path.replaceAll('\\', '/').split('/').last;
-      final match = _i18nYamlFileRe.firstMatch(name);
-      if (match == null) continue;
-      final ns = match.group(1)!;
-      final locale = match.group(2)!;
-      if (locale == 'zh') {
+      for (final file in files) {
+        final name = file.path.replaceAll('\\', '/').split('/').last;
+        final match = _i18nYamlFileRe.firstMatch(name);
+        if (match == null) continue;
+        final ns = match.group(1)!;
+        final locale = match.group(2)!;
+        if (locale == 'zh') {
+          final doc = loadYaml(file.readAsStringSync());
+          if (doc is YamlMap) {
+            catalog.objectPaths.add(ns);
+            catalog._registerObjectClassNames(ns);
+            catalog._collectStructure(ns, ns, doc);
+          }
+        } else {
+          enFiles.add((ns, file));
+        }
+      }
+
+      // Collect @: links from both zh (already collected) and en YAML files.
+      for (final (ns, file) in enFiles) {
         final doc = loadYaml(file.readAsStringSync());
         if (doc is YamlMap) {
-          catalog.namespaces.add(ns);
-          catalog.objectPaths.add(ns);
-          catalog._registerObjectClassNames(ns);
-          catalog._collectStructure(ns, ns, doc);
+          catalog._collectLinksOnly(ns, ns, doc);
         }
-      } else {
-        enFiles.add((ns, file));
       }
-    }
-
-    // Collect @: links from both zh (already collected) and en YAML files.
-    for (final (ns, file) in enFiles) {
-      final doc = loadYaml(file.readAsStringSync());
-      if (doc is YamlMap) {
-        catalog._collectLinksOnly(ns, ns, doc);
+    } else {
+      final zhFile = File('${spec.yamlDir}/zh.i18n.yaml');
+      if (zhFile.existsSync()) {
+        final doc = loadYaml(zhFile.readAsStringSync());
+        if (doc is YamlMap) {
+          catalog._collectStructure(null, '', doc);
+        }
+      }
+      final enFile = File('${spec.yamlDir}/en.i18n.yaml');
+      if (enFile.existsSync()) {
+        final doc = loadYaml(enFile.readAsStringSync());
+        if (doc is YamlMap) {
+          catalog._collectLinksOnly(null, '', doc);
+        }
       }
     }
     return catalog;
@@ -1051,20 +1145,20 @@ class _I18nCatalog {
     final dollarPath = objPath.replaceAll('.', r'$');
     final pascalPath = objPath.split('.').map(_capitalize).join();
     for (final suffix in ['zh', 'en']) {
-      classNameToPath['Translations\$$dollarPath\$$suffix'] = objPath;
-      classNameToPath['_Translations\$$dollarPath\$$suffix'] = objPath;
+      classNameToPath['$rootClassName\$$dollarPath\$$suffix'] = objPath;
+      classNameToPath['_$rootClassName\$$dollarPath\$$suffix'] = objPath;
     }
     for (final suffix in ['Zh', 'En']) {
-      classNameToPath['Translations$pascalPath$suffix'] = objPath;
-      classNameToPath['_Translations$pascalPath$suffix'] = objPath;
+      classNameToPath['$rootClassName$pascalPath$suffix'] = objPath;
+      classNameToPath['_$rootClassName$pascalPath$suffix'] = objPath;
     }
   }
 
-  void _collectStructure(String ns, String prefix, YamlMap map) {
+  void _collectStructure(String? ns, String prefix, YamlMap map) {
     for (final entry in map.entries) {
       final rawKey = entry.key.toString();
       final key = _stripI18nModifiers(rawKey);
-      final path = '$prefix.$key';
+      final path = prefix.isEmpty ? key : '$prefix.$key';
       final value = entry.value;
       if (value is YamlMap) {
         final isMap = _hasI18nMapModifier(rawKey);
@@ -1096,11 +1190,11 @@ class _I18nCatalog {
     }
   }
 
-  void _collectLinksOnly(String ns, String prefix, YamlMap map) {
+  void _collectLinksOnly(String? ns, String prefix, YamlMap map) {
     for (final entry in map.entries) {
       final rawKey = entry.key.toString();
       final key = _stripI18nModifiers(rawKey);
-      final path = '$prefix.$key';
+      final path = prefix.isEmpty ? key : '$prefix.$key';
       final value = entry.value;
       if (value is YamlMap) {
         final isMap = _hasI18nMapModifier(rawKey);
@@ -1127,7 +1221,7 @@ class _I18nCatalog {
     }
   }
 
-  void _recordLinks(String ns, String referrerPath, String text) {
+  void _recordLinks(String? ns, String referrerPath, String text) {
     for (final match in _i18nLinkedRe.allMatches(text)) {
       final rawTarget = (match.group(1) ?? match.group(2))!;
       final String target;
@@ -1135,7 +1229,7 @@ class _I18nCatalog {
         final dot = referrerPath.lastIndexOf('.');
         final parent = dot == -1 ? '' : referrerPath.substring(0, dot);
         target = parent.isEmpty ? rawTarget.substring(1) : '$parent$rawTarget';
-      } else if (rawTarget.contains('.')) {
+      } else if (rawTarget.contains('.') || ns == null) {
         target = rawTarget;
       } else {
         target = '$ns.$rawTarget';
@@ -1170,27 +1264,19 @@ class _I18nCatalog {
 
 class _I18nAstVisitor extends RecursiveAstVisitor<void> {
   _I18nAstVisitor({
-    required this.relPath,
-    required this.lineInfo,
+    required this.spec,
     required this.catalog,
-    required this.trackUsed,
     required this.usedLeaves,
-    required this.boundaryViolations,
-  }) : _allowImplicitL10n = !relPath.startsWith('packages/foundation/');
+  });
 
-  final String relPath;
-  final LineInfo lineInfo;
+  final _I18nCatalogSpec spec;
   final _I18nCatalog catalog;
-  final bool trackUsed;
   final Set<String> usedLeaves;
-  final List<String> boundaryViolations;
-  final bool _allowImplicitL10n;
 
   final List<Map<String, Set<String>?>> _scopes = [];
   final List<Map<String, Set<String>?>> _fnReturnScopes = [];
   final List<Set<String>?> _cascadeTargets = [];
   final Map<AstNode, Set<String>?> _exprCache = {};
-  final Set<(int, String)> _seenBoundary = {};
 
   void _pushScope() {
     _scopes.add({});
@@ -1232,35 +1318,14 @@ class _I18nAstVisitor extends RecursiveAstVisitor<void> {
     return path == null ? null : {path};
   }
 
-  void _checkNamespaceBoundary(String ns, String detail, int offset) {
-    final requiredPrefix = _hostExclusiveNamespaces[ns];
-    if (requiredPrefix == null) return;
-    if (relPath.startsWith(requiredPrefix)) return;
-    final line = lineInfo.getLocation(offset).lineNumber;
-    if (_seenBoundary.add((line, ns))) {
-      boundaryViolations.add(
-        '$relPath:$line: 命名空间 $ns 只能在 $requiredPrefix 下访问（$detail）',
-      );
-    }
-  }
-
-  Set<String>? _advance(Set<String> bases, String member, int offset) {
+  Set<String>? _advance(Set<String> bases, String member) {
     final next = <String>{};
     for (final base in bases) {
       final candidate = base.isEmpty ? member : '$base.$member';
-      if (base.isEmpty) {
-        if (!catalog.namespaces.contains(member)) continue;
-        _checkNamespaceBoundary(member, candidate, offset);
+      if (catalog.leafKeys.contains(candidate)) {
+        usedLeaves.add(candidate);
+      } else if (catalog.objectPaths.contains(candidate)) {
         next.add(candidate);
-      } else {
-        final ns = candidate.split('.').first;
-        if (catalog.leafKeys.contains(candidate)) {
-          _checkNamespaceBoundary(ns, candidate, offset);
-          if (trackUsed) usedLeaves.add(candidate);
-        } else if (catalog.objectPaths.contains(candidate)) {
-          _checkNamespaceBoundary(ns, candidate, offset);
-          next.add(candidate);
-        }
       }
     }
     return next.isEmpty ? null : next;
@@ -1317,17 +1382,15 @@ class _I18nAstVisitor extends RecursiveAstVisitor<void> {
     if (expr is PrefixedIdentifier) {
       final base = _resolveExpr(expr.prefix);
       if (base != null) {
-        return _advance(base, expr.identifier.name, expr.identifier.offset);
+        return _advance(base, expr.identifier.name);
       }
-      if (_allowImplicitL10n) {
-        final prop = expr.identifier.name;
-        if (prop == 'l10n' || prop == 'translations') {
-          return const {''};
-        }
-        if (prop == 'currentTranslations' &&
-            expr.prefix.name == 'AppLocaleController') {
-          return const {''};
-        }
+      final prop = expr.identifier.name;
+      if (spec.propertyNames.contains(prop)) {
+        return const {''};
+      }
+      final staticProps = spec.staticAccessorProperties[expr.prefix.name];
+      if (staticProps != null && staticProps.contains(prop)) {
+        return const {''};
       }
       return null;
     }
@@ -1339,18 +1402,19 @@ class _I18nAstVisitor extends RecursiveAstVisitor<void> {
             ? _cascadeTargets.last
             : null;
         if (cascadeBase != null) {
-          return _advance(cascadeBase, prop, expr.propertyName.offset);
+          return _advance(cascadeBase, prop);
         }
         return null;
       }
       if (target is ThisExpression) {
-        return _lookup(prop);
+        return _lookup(prop) ??
+            (spec.propertyNames.contains(prop) ? const {''} : null);
       }
       final base = _resolveExpr(target);
       if (base != null) {
-        return _advance(base, prop, expr.propertyName.offset);
+        return _advance(base, prop);
       }
-      if (_allowImplicitL10n && (prop == 'l10n' || prop == 'translations')) {
+      if (spec.propertyNames.contains(prop)) {
         return const {''};
       }
       return null;
@@ -1363,7 +1427,7 @@ class _I18nAstVisitor extends RecursiveAstVisitor<void> {
             ? _cascadeTargets.last
             : null;
         if (cascadeBase != null) {
-          return _advance(cascadeBase, name, expr.methodName.offset);
+          return _advance(cascadeBase, name);
         }
         return _lookupFnReturn(name);
       }
@@ -1372,27 +1436,24 @@ class _I18nAstVisitor extends RecursiveAstVisitor<void> {
       }
       final base = _resolveExpr(target);
       if (base != null) {
-        return _advance(base, name, expr.methodName.offset);
+        return _advance(base, name);
       }
-      if (_allowImplicitL10n) {
-        if (target is SimpleIdentifier &&
-            target.name == 'AppLocaleController' &&
-            (name == 'translationsOf' || name == 'forLocale')) {
+      if (target is SimpleIdentifier) {
+        final staticMethods = spec.staticAccessorMethods[target.name];
+        if (staticMethods != null && staticMethods.contains(name)) {
           return const {''};
         }
-        if (target is SimpleIdentifier &&
-            target.name == 'Localizations' &&
-            name == 'of') {
+        if (target.name == 'Localizations' && name == 'of') {
           final typeArgs = expr.typeArguments?.arguments;
           if (typeArgs != null && typeArgs.length == 1) {
             return _typePaths(typeArgs.first);
           }
         }
-        if ((name == 'buildSync' || name == 'build') &&
-            target is PrefixedIdentifier &&
-            target.prefix.name == 'AppLocale') {
-          return const {''};
-        }
+      }
+      if ((name == 'buildSync' || name == 'build') &&
+          target is PrefixedIdentifier &&
+          target.prefix.name == spec.enumName) {
+        return const {''};
       }
       return null;
     }
@@ -1449,8 +1510,8 @@ class _I18nAstVisitor extends RecursiveAstVisitor<void> {
   @override
   void visitCompilationUnit(CompilationUnit node) {
     _pushScope();
-    if (_allowImplicitL10n) {
-      _bind('l10n', const {''});
+    for (final id in spec.topLevelIdentifiers) {
+      _bind(id, const {''});
     }
     for (final decl in node.declarations) {
       if (decl is TopLevelVariableDeclaration) {
@@ -1681,24 +1742,6 @@ class _I18nAstVisitor extends RecursiveAstVisitor<void> {
   }
 
   @override
-  void visitNamedType(NamedType node) {
-    final name = node.name.lexeme;
-    if (name.startsWith('Translations')) {
-      final path = catalog.classNameToPath[name];
-      if (path != null && path.isNotEmpty) {
-        _checkNamespaceBoundary(path.split('.').first, name, node.offset);
-      } else if (name.startsWith(r'Translations$desktop$') ||
-          name.startsWith('TranslationsDesktop')) {
-        _checkNamespaceBoundary('desktop', name, node.offset);
-      } else if (name.startsWith(r'Translations$picker$') ||
-          name.startsWith('TranslationsPicker')) {
-        _checkNamespaceBoundary('picker', name, node.offset);
-      }
-    }
-    super.visitNamedType(node);
-  }
-
-  @override
   void visitPrefixedIdentifier(PrefixedIdentifier node) {
     _resolveExpr(node);
     super.visitPrefixedIdentifier(node);
@@ -1717,44 +1760,43 @@ class _I18nAstVisitor extends RecursiveAstVisitor<void> {
   }
 }
 
-({List<String> boundaryViolations, List<String> deadKeys}) _checkI18nGates() {
-  const appI18nDir = 'packages/core/moodiary_i18n/lib/src/i18n';
-  final catalog = _I18nCatalog.loadFromDir(appI18nDir);
-  if (catalog.leafKeys.isEmpty) {
-    return (
-      boundaryViolations: const ['$appI18nDir: 找不到任何 *_zh.i18n.yaml 翻译键定义'],
-      deadKeys: const [],
-    );
-  }
+({List<String> catalogErrors, List<String> deadKeys}) _checkI18nGates() {
+  final catalogErrors = <String>[];
+  final deadKeys = <String>[];
 
-  final boundaryViolations = <String>[];
-  final directUsed = <String>{};
+  for (final spec in _i18nCatalogSpecs) {
+    final catalog = _I18nCatalog.loadFromSpec(spec);
+    if (catalog.leafKeys.isEmpty) {
+      catalogErrors.add('${spec.yamlDir}: 找不到任何翻译键定义');
+      continue;
+    }
 
-  for (final root in ['packages', ..._appDirs]) {
-    for (final file in _dartFiles(root)) {
-      final rel = file.path.replaceAll('\\', '/');
-      if (rel.endsWith('.g.dart') || rel.endsWith('.freezed.dart')) continue;
-      final isLib = rel.contains('/lib/');
-      final isTest = rel.contains('/test/');
-      if (!isLib && !isTest) continue;
+    final directUsed = <String>{};
+    for (final root in spec.scanRoots) {
+      for (final file in _dartFiles(root)) {
+        final rel = file.path.replaceAll('\\', '/');
+        if (!rel.contains('/lib/')) continue;
+        if (rel.endsWith('.g.dart') || rel.endsWith('.freezed.dart')) continue;
+        if (spec.excludePathPrefixes.any(rel.startsWith)) continue;
 
-      final parsed = _parseDartFile(file);
-      final visitor = _I18nAstVisitor(
-        relPath: rel,
-        lineInfo: parsed.lineInfo,
-        catalog: catalog,
-        trackUsed: isLib,
-        usedLeaves: directUsed,
-        boundaryViolations: boundaryViolations,
-      );
-      parsed.unit.accept(visitor);
+        final parsed = _parseDartFile(file);
+        final visitor = _I18nAstVisitor(
+          spec: spec,
+          catalog: catalog,
+          usedLeaves: directUsed,
+        );
+        parsed.unit.accept(visitor);
+      }
+    }
+
+    final used = catalog.expandTransitiveUsage(directUsed);
+    final dead = catalog.leafKeys.difference(used).toList()..sort();
+    for (final key in dead) {
+      deadKeys.add('[${spec.name}] $key');
     }
   }
 
-  final used = catalog.expandTransitiveUsage(directUsed);
-  final deadKeys = catalog.leafKeys.difference(used).toList()..sort();
-  boundaryViolations.sort();
-  return (boundaryViolations: boundaryViolations, deadKeys: deadKeys);
+  return (catalogErrors: catalogErrors, deadKeys: deadKeys);
 }
 
 void main(List<String> args) {
@@ -1886,18 +1928,16 @@ void main(List<String> args) {
 
   final i18nGates = _checkI18nGates();
   var i18nFailed = false;
-  if (i18nGates.boundaryViolations.isEmpty) {
-    stdout.writeln('✅ 宿主专属翻译命名空间（desktop / picker）边界检查通过。');
-  } else {
+  if (i18nGates.catalogErrors.isNotEmpty) {
     i18nFailed = true;
-    stderr.writeln('❌ 宿主专属翻译命名空间违规 ${i18nGates.boundaryViolations.length} 处：');
-    for (final v in i18nGates.boundaryViolations) {
+    stderr.writeln('❌ i18n 词库缺失或无效 ${i18nGates.catalogErrors.length} 处：');
+    for (final v in i18nGates.catalogErrors) {
       stderr.writeln('  ✗ $v');
     }
   }
-  if (i18nGates.deadKeys.isEmpty) {
-    stdout.writeln('✅ i18n 翻译键无死键（AST 词法作用域检查通过）。');
-  } else {
+  if (i18nGates.deadKeys.isEmpty && i18nGates.catalogErrors.isEmpty) {
+    stdout.writeln('✅ 4 套 i18n 词库均无死键（AST 词法作用域检查通过）。');
+  } else if (i18nGates.deadKeys.isNotEmpty) {
     i18nFailed = true;
     stderr.writeln('❌ 发现未在生产代码使用的 i18n 死键 ${i18nGates.deadKeys.length} 个：');
     for (final k in i18nGates.deadKeys) {

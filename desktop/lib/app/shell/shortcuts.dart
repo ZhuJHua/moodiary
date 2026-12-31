@@ -76,7 +76,7 @@ class _ShortcutSheet extends StatelessWidget {
                   ),
                   Expanded(
                     child: Text(
-                      context.l10n.desktop.shortcuts,
+                      context.desktopL10n.shortcuts,
                       style: type.titleLarge.emphasized.text,
                     ),
                   ),

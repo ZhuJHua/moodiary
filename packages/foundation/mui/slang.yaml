@@ -1,9 +1,9 @@
 locale_handling: false
+lazy: false
+flutter_integration: false
 
 base_locale: zh
 fallback_strategy: base_locale
-
-lazy: false
 
 input_directory: lib/src/i18n
 input_file_pattern: .i18n.yaml

@@ -13,6 +13,7 @@ import 'package:moodiary_router/moodiary_router.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 
+import '../i18n/localizations.dart';
 import '../window/desktop_window.dart';
 import '../window/window_bar.dart';
 import 'desktop_scope.dart';
@@ -227,7 +228,7 @@ class _SectionDeckState extends State<SectionDeck> {
                       },
                     ),
               groupHeadings: {
-                DesktopSection.categories.index: context.l10n.desktop.organize,
+                DesktopSection.categories.index: context.desktopL10n.organize,
               },
               destinations: [
                 for (final item in topSections)

@@ -1,5 +1,5 @@
 recentAlbum: Recent
-done: '@:common.done'
+done: Done
 doneCount: 'Done {count}/{max}'
 limitedTip: The app can only access selected photos and videos
 limitedManage: Manage

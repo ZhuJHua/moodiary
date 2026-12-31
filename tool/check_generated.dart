@@ -23,8 +23,18 @@ const _frbPkgDirs = [
 ];
 
 const _slangPkgDirs = [
-  'packages/core/moodiary_i18n',
   'packages/foundation/mui',
+  'packages/core/moodiary_i18n',
+  'mobile',
+  'desktop',
+];
+
+const _forbiddenSharedNamespaces = {'desktop', 'picker'};
+
+const _singleNamespaceDirs = [
+  ('mui', 'packages/foundation/mui/lib/src/i18n'),
+  ('picker', 'mobile/lib/app/picker/i18n'),
+  ('desktop', 'desktop/lib/app/i18n'),
 ];
 
 const _pluralBranchKeys = {'zero', 'one', 'two', 'few', 'many', 'other'};
@@ -338,8 +348,15 @@ void _checkBilingualYamlParity() {
         );
         continue;
       }
-      byNamespace.putIfAbsent(match.group(1)!, () => {})[match.group(2)!] =
-          file;
+      final ns = match.group(1)!;
+      if (_forbiddenSharedNamespaces.contains(ns)) {
+        errors.add(
+          '$appI18nPath/$name: host-exclusive namespace "$ns" is forbidden in '
+          'moodiary_i18n (use desktop/lib/app/i18n/ or mobile/lib/app/picker/i18n/)',
+        );
+        continue;
+      }
+      byNamespace.putIfAbsent(ns, () => {})[match.group(2)!] = file;
     }
 
     final namespaces = byNamespace.keys.toList()..sort();
@@ -359,28 +376,9 @@ void _checkBilingualYamlParity() {
     }
   }
 
-  // 2. mui strings under packages/foundation/mui/lib/src/i18n/
-  final muiDir = Directory('packages/foundation/mui/lib/src/i18n');
-  if (!muiDir.existsSync()) {
-    errors.add('packages/foundation/mui/lib/src/i18n: directory not found');
-  } else {
-    for (final file in muiDir.listSync(recursive: false).whereType<File>()) {
-      final name = PathUtils.getFileName(file.path);
-      if (name.endsWith('.i18n.json')) {
-        errors.add(
-          'packages/foundation/mui/lib/src/i18n/$name: legacy .i18n.json file must be removed',
-        );
-      }
-    }
-    final zhFile = File('${muiDir.path}/zh.i18n.yaml');
-    final enFile = File('${muiDir.path}/en.i18n.yaml');
-    if (!zhFile.existsSync()) {
-      errors.add('${zhFile.path}: missing zh locale file');
-    } else if (!enFile.existsSync()) {
-      errors.add('${enFile.path}: missing en locale file');
-    } else {
-      _compareYamlFiles('mui', zhFile, enFile, errors);
-    }
+  // 2. Single-namespace catalogs (mui, mobile picker, desktop shell).
+  for (final (label, dirPath) in _singleNamespaceDirs) {
+    _checkSingleNamespaceDir(label, dirPath, errors);
   }
 
   if (errors.isNotEmpty) {
@@ -391,6 +389,39 @@ void _checkBilingualYamlParity() {
     exit(1);
   }
   stdout.writeln('✅ 中英 YAML 翻译结构与插值参数完全一致。');
+}
+
+void _checkSingleNamespaceDir(
+  String label,
+  String dirPath,
+  List<String> errors,
+) {
+  final dir = Directory(dirPath);
+  if (!dir.existsSync()) {
+    errors.add('$dirPath: directory not found');
+    return;
+  }
+  final files = dir.listSync(recursive: false).whereType<File>().toList()
+    ..sort((a, b) => a.path.compareTo(b.path));
+  for (final file in files) {
+    final name = PathUtils.getFileName(file.path);
+    if (name.endsWith('.i18n.json')) {
+      errors.add('$dirPath/$name: legacy .i18n.json file must be removed');
+    } else if (name.endsWith('.i18n.yaml') &&
+        name != 'zh.i18n.yaml' &&
+        name != 'en.i18n.yaml') {
+      errors.add('$dirPath/$name: expected zh.i18n.yaml or en.i18n.yaml');
+    }
+  }
+  final zhFile = File('$dirPath/zh.i18n.yaml');
+  final enFile = File('$dirPath/en.i18n.yaml');
+  if (!zhFile.existsSync()) {
+    errors.add('${zhFile.path}: missing zh locale file');
+  } else if (!enFile.existsSync()) {
+    errors.add('${enFile.path}: missing en locale file');
+  } else {
+    _compareYamlFiles(label, zhFile, enFile, errors);
+  }
 }
 
 void _compareYamlFiles(

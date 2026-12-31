@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_desktop/app/i18n/localizations.dart';
 import 'package:moodiary_desktop/app/settings/desktop_settings_view.dart';
 import 'package:moodiary_desktop/app/window/desktop_tray.dart';
 import 'package:moodiary_desktop/app/window/desktop_window.dart';
@@ -283,7 +284,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
       size: .sm,
       icon: const Icon(LucideIcons.panelLeft, size: 16),
       foregroundColor: theme.colors.textMuted,
-      tooltip: context.l10n.desktop.sidebar,
+      tooltip: context.desktopL10n.sidebar,
       tone: narrow && nav.drawer == .sidebar ? .selected : .plain,
       shortcut: MKeys.primary(
         LogicalKeyboardKey.keyB,
@@ -316,7 +317,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
       size: .sm,
       icon: const Icon(LucideIcons.menu, size: 16),
       foregroundColor: context.theme.colors.textMuted,
-      tooltip: context.l10n.desktop.appMenuTooltip,
+      tooltip: context.desktopL10n.appMenuTooltip,
       onPressed: () =>
           unawaited(_commandsKey.currentState?.showAppMenu(anchor)),
     ),
@@ -357,6 +358,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace> {
                 syncControllerProvider.select((s) => s.isRunning),
               ),
               l10n: context.l10n,
+              desktopL10n: context.desktopL10n,
             )
           : null;
       WidgetsBinding.instance.addPostFrameCallback((_) => tray.sync(state));

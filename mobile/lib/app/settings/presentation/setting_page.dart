@@ -11,7 +11,6 @@ import 'package:moodiary_mobile/app/settings/presentation/widget/image_optimize_
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
 import 'package:moodiary_router/moodiary_router.dart';
-import 'package:moodiary_startup/moodiary_startup.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
 void _openSetting(BuildContext context, MoodiaryRouteBase route) {
@@ -276,10 +275,7 @@ class _MoreSection extends ConsumerWidget {
             for (final language in Language.values)
               MSelectOption(value: language, label: language.label(context)),
           ],
-          onChanged: (language) {
-            MoodiaryKVs.language.set(language.languageCode);
-            applyStoredLanguage();
-          },
+          onChanged: (lang) => MoodiaryKVs.language.set(lang.languageCode),
         ),
         MListTile(
           title: context.l10n.app.services,

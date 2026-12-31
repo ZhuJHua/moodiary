@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show Intl;
 import 'package:moodiary_i18n/moodiary_i18n.dart';
@@ -58,7 +59,7 @@ void main() {
     });
   });
 
-  group('AppLocaleScope', () {
+  group('appLocaleProvider', () {
     late String? previousDefaultLocale;
 
     setUp(() {
@@ -73,21 +74,25 @@ void main() {
       Intl.defaultLocale = previousDefaultLocale;
     });
 
+    Widget buildHost(void Function(AppLocale locale)? onBuild) => ProviderScope(
+      retry: (_, _) => null,
+      child: Consumer(
+        builder: (_, ref, _) {
+          final locale = ref.watch(appLocaleProvider);
+          onBuild?.call(locale);
+          return Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(locale.languageCode),
+          );
+        },
+      ),
+    );
+
     testWidgets('rebuilds when AppLocaleController.setLocale changes', (
       tester,
     ) async {
       final observed = <AppLocale>[];
-      await tester.pumpWidget(
-        AppLocaleScope(
-          builder: (_, locale) {
-            observed.add(locale);
-            return Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(locale.languageCode),
-            );
-          },
-        ),
-      );
+      await tester.pumpWidget(buildHost(observed.add));
 
       expect(observed, [AppLocale.zh]);
       expect(find.text('zh'), findsOneWidget);
@@ -103,19 +108,39 @@ void main() {
       expect(find.text('zh'), findsOneWidget);
     });
 
+    testWidgets('reacts to MoodiaryKVs.language changes', (tester) async {
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+
+      await tester.pumpWidget(buildHost(null));
+      // Initial build does not eagerly override default locale.
+      expect(AppLocaleController.currentLocale, AppLocale.zh);
+      expect(find.text('zh'), findsOneWidget);
+
+      MoodiaryKVs.language.set(Language.english.languageCode);
+      await tester.pump();
+      expect(AppLocaleController.currentLocale, AppLocale.en);
+      expect(Intl.defaultLocale, 'en');
+      expect(find.text('en'), findsOneWidget);
+
+      MoodiaryKVs.language.set(Language.chinese.languageCode);
+      await tester.pump();
+      expect(AppLocaleController.currentLocale, AppLocale.zh);
+      expect(Intl.defaultLocale, 'zh');
+      expect(find.text('zh'), findsOneWidget);
+
+      MoodiaryKVs.language.set(Language.system.languageCode);
+      await tester.pump();
+      expect(AppLocaleController.currentLocale, AppLocale.en);
+      expect(find.text('en'), findsOneWidget);
+    });
+
     testWidgets(
       'responds to didChangeLocales only when system language is active',
       (tester) async {
         addTearDown(tester.platformDispatcher.clearLocaleTestValue);
 
-        await tester.pumpWidget(
-          AppLocaleScope(
-            builder: (_, locale) => Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(locale.languageCode),
-            ),
-          ),
-        );
+        await tester.pumpWidget(buildHost(null));
         expect(find.text('zh'), findsOneWidget);
 
         // Default (null) follows system locale.

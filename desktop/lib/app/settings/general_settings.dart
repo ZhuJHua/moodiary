@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodiary_components/moodiary_components.dart';
+import 'package:moodiary_desktop/app/i18n/localizations.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
-import 'package:moodiary_startup/moodiary_startup.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 
 class DesktopGeneralSettingsPage extends ConsumerWidget {
@@ -29,30 +29,27 @@ class DesktopGeneralSettingsPage extends ConsumerWidget {
                 for (final lang in Language.values)
                   MSelectOption(value: lang, label: lang.label(context)),
               ],
-              onChanged: (lang) {
-                MoodiaryKVs.language.set(lang.languageCode);
-                applyStoredLanguage();
-              },
+              onChanged: (lang) => MoodiaryKVs.language.set(lang.languageCode),
             ),
           ],
         ),
         if (theme.platform == TargetPlatform.windows)
           MSliverSettingGroup(
-            title: context.l10n.desktop.window,
+            title: context.desktopL10n.window,
             children: [
               MListTile.select<bool>(
-                title: context.l10n.desktop.closeBehaviorTitle,
+                title: context.desktopL10n.closeBehaviorTitle,
                 value: ref.watch(
                   kvValueProvider(MoodiaryKVs.desktopCloseToTray),
                 ),
                 options: [
                   MSelectOption(
                     value: false,
-                    label: context.l10n.desktop.closeBehaviorQuit,
+                    label: context.desktopL10n.closeBehaviorQuit,
                   ),
                   MSelectOption(
                     value: true,
-                    label: context.l10n.desktop.closeBehaviorTray,
+                    label: context.desktopL10n.closeBehaviorTray,
                   ),
                 ],
                 onChanged: MoodiaryKVs.desktopCloseToTray.set,

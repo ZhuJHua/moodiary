@@ -7,11 +7,10 @@
 // ignore_for_file: type=lint, unused_import
 // dart format off
 
-import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:slang/generated.dart';
-import 'package:slang_flutter/slang_flutter.dart';
-export 'package:slang_flutter/slang_flutter.dart';
+import 'package:slang/slang.dart';
+export 'package:slang/slang.dart';
 
 import 'strings_en.g.dart' as l_en;
 part 'strings_zh.g.dart';
@@ -84,7 +83,5 @@ class AppLocaleUtils extends BaseAppLocaleUtils<MuiLocale, MuiLocalizationsData>
 	// static aliases (checkout base methods for documentation)
 	static MuiLocale parse(String rawLocale) => instance.parse(rawLocale);
 	static MuiLocale parseLocaleParts({required String languageCode, String? scriptCode, String? countryCode}) => instance.parseLocaleParts(languageCode: languageCode, scriptCode: scriptCode, countryCode: countryCode);
-	static MuiLocale findDeviceLocale() => instance.findDeviceLocale();
-	static List<Locale> get supportedLocales => instance.supportedLocales;
 	static List<String> get supportedLocalesRaw => instance.supportedLocalesRaw;
 }
