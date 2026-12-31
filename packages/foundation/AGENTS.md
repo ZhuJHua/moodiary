@@ -1,0 +1,12 @@
+# Foundation: native Rust packages and logging
+
+- **`moodiary_logging` stays in foundation**: Release log path is injected via `AppLogger.configure`; reading `AppFiles` directly would float the package above `core`.
+
+## Rust (`fast_*` crates, `rust_hook`, `license_hook`)
+
+- **Split freely, never duplicate dependencies**: `http`, `sync`, `llm`, and `graph` share `fast_core` (facade owners enforced by `_rustFacadeOwners` in `tool/check_layers.dart`; package owners for `fast_press`, `fast_zip`, `fast_llama` enforced by `_nativePkgOwners`). Each `fast_*` package ships its own crate, native library, `rust_hook`, `about.toml`, `rust-toolchain.toml`, and `Cargo.lock` using FRB (`flutter_rust_bridge`).
+- **Loading & handle lifecycle**: `FastImageRuntime.init` runs at startup; `fast_crypto` self-initializes per call; `fast_core`, `fast_press`, `fast_zip`, and `fast_llama` (first model load on macOS / hardware probe on Windows) load lazily. **Initialize each native runtime before constructing opaque handles (`CancelToken`); handles cannot cross native libraries.**
+- **No `[workspace.dependencies]`**: Pin identical crate versions, toolchain channel, FRB, and `ffigen` per package (`tool/check_generated.dart` fails on drift). After editing `rust/src/api`, run `fvm dart tool/task.dart gen-rust` and commit both Rust and Dart bindings.
+- **Host test hooks & CI opt-out**: Flutter tests and desktop builds share the host target, so Rust and license hooks run by default. CI `Dart` (`quality.yml`) sets `hooks.user_defines.<pkg>.build_assets: false` and `hooks.user_defines.<app>.licenses: false` in root `pubspec.yaml`—except **`sqlite3_vec` and `sqlite3_simple` must still build for the host** (`diary_fts` creation requires the `simple` tokenizer), which is why root dev-depends on `moodiary_data` and `sqlite3_vec`.
+- **iOS privacy manifests**: New iOS native frameworks require a required-reason check; `mobile/ios/scripts/embed_framework_privacy_manifests.sh` embeds manifests from `mobile/ios/PrivacyManifests/` (`fast*` receive `rust.xcprivacy` automatically; add any non-`fast*` framework to the script).
+- **Third-party licenses (`cargo-about` 0.9.2)**: Each app's `hook/build.dart` calls `buildLicenseManifest(args)` (`license_hook`) to bundle `assets/licenses/third_party.json`, scanning in-repo crates (`fast_llama` on desktop) and merging root `third_party.json` from `sqlite3_simple`, `flutter_tiptap`, `mui`, and (on desktop) `sqlite3_vec` via `.dart_tool/package_config.json`.

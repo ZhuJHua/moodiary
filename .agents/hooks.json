@@ -1,0 +1,35 @@
+{
+  "moodiary-context-guard": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/context_guard.py",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./scripts/context_guard.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "read_file|edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./scripts/context_guard.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

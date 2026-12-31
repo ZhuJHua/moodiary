@@ -1,6 +1,6 @@
 # moodiary_assistant: assistant conventions
 
-Dart owns prompts, retrieval, memory and permissions. `AssistantBackends` picks the `AssistantBackend` for a provider: `CloudAssistant` here, which sends requests through `RigAssistantService`, or the on-device one from `moodiary_local_ai`. Behaviour that differs between them belongs in the backend or `AssistantTraits`, never in a provider check. Keep rig dependencies pinned rather than tracking `main`.
+Dart owns prompts, retrieval, memory and permissions. `AssistantBackends` picks the `AssistantBackend` (which owns prompts, history wording, limits and requests): `CloudAssistant` here (`RigAssistantService`, with `rig` dependencies pinned rather than tracking `main`) or on-device `moodiary_local_ai` (desktop-only; owns `sqlite3_vec` and `fast_llama` building llama.cpp via CMake with Metal on Apple silicon and Vulkan on Windows x64, exposed to shared packages through nullable ports `semanticSearchProvider` in `moodiary_data` and `localAssistantProvider` in `moodiary_agent`). Shared conversation logic and UI go through `AssistantBackend` and `AssistantTraits` and never check which backend is active; compare against `localProviderId` only to identify the provider itself (`LlmProvider.isLocal`). MCP resolves the current semantic index per tool call so installing or deleting a model preserves the server; tool searches fall back to keywords without usable vectors and report lower bounds during backfill.
 
 ## Screens and sessions
 

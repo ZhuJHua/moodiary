@@ -15,15 +15,15 @@ Name enum-to-label members `label` (see `Language.label`).
 | App | `packages/core/moodiary_i18n/lib/src/i18n/<ns>_{zh,en}.i18n.yaml` | `GlobalAppLocalizations` | `context.l10n` / `l10n` |
 | mui | `packages/foundation/mui/lib/src/i18n/{zh,en}.i18n.yaml` | `GlobalMuiLocalizations`, installed by `MuiApp` | `context.muiL10n` |
 
-- App strings use one namespace per feature. `desktop` holds the desktop shell (menu bar, shortcuts, tray, exit prompts) and `picker` the mobile media picker; packages under `packages/` use neither.
+- App strings use one namespace per feature. `desktop` holds the desktop shell (menu bar, shortcuts, tray, exit prompts) and `picker` the mobile media picker; packages under `packages/` use neither. Other packages do not install `slang` (`mui` excepted).
 - `AppLocaleController` holds the process-wide locale, which backs the top-level `l10n` and `Intl.defaultLocale`. `context.l10n` falls back to it where no delegate is installed, as in bare `MuiTestApp` tests.
 - `appLocaleProvider` (`moodiary_startup`) is the only place that decides the language: `MoodiaryKVs.language`, or the system's preferred languages matched by Flutter's `basicLocaleListResolution`, else English. It writes `AppLocaleController`; settings only write the KV.
 - mui strings always come from mui's own table, never `MaterialLocalizations`.
 
 ## Writing translations
 
-- Write `l10n.xxx.yyy` in full.
-- `fallback_strategy: none` makes a missing English key or a mismatched parameter a compile error.
+- Widgets use `context.l10n.xxx` (rebuilds on language change); services / export / callbacks use top-level `l10n.xxx`. Parameters are named. Write `l10n.xxx.yyy` in full.
+- After editing a `*.i18n.yaml` file run `fvm dart tool/task.dart i18n` (generated files are committed). `fallback_strategy: none` makes a missing English key or a mismatched parameter a compile error.
 - Plural keys have the same node shape in every locale, so Chinese sides are plural nodes with only `other`. The count parameter is `count`. A message with several counts links one plural key per count via `@:<ns>.<key>`.
 - To look for unused keys, run `fvm dart run slang analyze --full --source-dirs=../../../packages,../../../mobile,../../../desktop` here. It matches the literal `l10n.xxx.yyy` and does not follow `@:` links, so it also lists `common` keys used only through links.
 

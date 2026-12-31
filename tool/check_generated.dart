@@ -26,6 +26,77 @@ void main() {
     );
     exit(1);
   }
+  _checkAgentContext();
+}
+
+const _maxAlwaysLoadedBytes = 7599;
+const _maxScopedRuleBytes = 12000;
+
+void _checkAgentContext() {
+  final claudeRoot = File('CLAUDE.md');
+  if (claudeRoot.existsSync() &&
+      !claudeRoot.readAsStringSync().contains('@AGENTS.md')) {
+    stderr.writeln(
+      '✗ Root CLAUDE.md masks AGENTS.md unless it imports @AGENTS.md.',
+    );
+    exit(1);
+  }
+  var alwaysLoaded = 0;
+  for (final p in ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md']) {
+    final f = File(p);
+    if (f.existsSync()) alwaysLoaded += f.lengthSync();
+  }
+  bool hasFrontmatterKey(File f, RegExp key) {
+    final m = RegExp(r'^---\r?\n([\s\S]*?)\r?\n---')
+        .firstMatch(f.readAsStringSync());
+    return m != null && key.hasMatch(m.group(1)!);
+  }
+
+  for (final dir in ['.claude/rules', '.agents/rules']) {
+    final d = Directory(dir);
+    if (!d.existsSync()) continue;
+    for (final f in d.listSync().whereType<File>().where(
+      (f) => f.path.endsWith('.md'),
+    )) {
+      final scoped = dir == '.claude/rules'
+          ? hasFrontmatterKey(f, RegExp(r'^paths:', multiLine: true))
+          : hasFrontmatterKey(
+              f,
+              RegExp(
+                r'^trigger:\s*(?:glob|model_decision|manual)\b',
+                multiLine: true,
+              ),
+            );
+      if (!scoped) alwaysLoaded += f.lengthSync();
+      if (f.lengthSync() > _maxScopedRuleBytes) {
+        stderr.writeln(
+          '✗ ${f.path} (${f.lengthSync()} B) exceeds $_maxScopedRuleBytes B cap.',
+        );
+        exit(1);
+      }
+    }
+  }
+  for (final root in ['mobile', 'desktop', 'packages']) {
+    final d = Directory(root);
+    if (!d.existsSync()) continue;
+    for (final f
+        in d.listSync(recursive: true, followLinks: false).whereType<File>()) {
+      if (f.path.replaceAll('\\', '/').endsWith('/AGENTS.md') &&
+          f.lengthSync() > _maxScopedRuleBytes) {
+        stderr.writeln(
+          '✗ ${f.path} (${f.lengthSync()} B) exceeds $_maxScopedRuleBytes B cap.',
+        );
+        exit(1);
+      }
+    }
+  }
+  if (alwaysLoaded > _maxAlwaysLoadedBytes) {
+    stderr.writeln(
+      '✗ Always-loaded agent context ($alwaysLoaded B) exceeds frozen ceiling ($_maxAlwaysLoadedBytes B). '
+      'Move new rules to nested AGENTS.md, path-scoped rules, skills, or hooks.',
+    );
+    exit(1);
+  }
 }
 
 void _check(String pkgDir) {
