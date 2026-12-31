@@ -1,6 +1,6 @@
 /// Generated file. Do not edit.
 ///
-/// Source: ../../../i18n/flutter
+/// Source: lib/src/i18n
 /// To regenerate, run: `dart run slang`
 
 // coverage:ignore-file

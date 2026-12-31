@@ -56,37 +56,34 @@ class Moodiary extends ConsumerWidget {
       kvValueProvider(MoodiaryKVs.hapticsEnabled),
     );
     final router = ref.watch(appRouterProvider);
-    return SystemLocaleObserver(
-      child: ValueListenableBuilder<AppLocale>(
-        valueListenable: AppLocaleController.listenable,
-        builder: (context, appLocale, _) => MuiApp.router(
-          onGenerateTitle: (context) => context.l10n.common.appName,
-          routerConfig: router,
-          hapticsEnabled: hapticsEnabled,
-          builder: (context, child) {
-            return MGlassPrivacyOverlay(
-              isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
-              child: MoodPaletteScope(
-                palette: MoodPalette.fromName(palette),
-                child: ReminderNavigation(
+    return AppLocaleScope(
+      builder: (context, appLocale) => MuiApp.router(
+        onGenerateTitle: (context) => context.l10n.common.appName,
+        routerConfig: router,
+        hapticsEnabled: hapticsEnabled,
+        builder: (context, child) {
+          return MGlassPrivacyOverlay(
+            isEnabled: () => MoodiaryKVs.backendPrivacy.get() == true,
+            child: MoodPaletteScope(
+              palette: MoodPalette.fromName(palette),
+              child: ReminderNavigation(
+                router: router,
+                child: AppLockObserver(
                   router: router,
-                  child: AppLockObserver(
+                  child: RouteToastHost(
+                    homeBottomInset: MGlassNavBar.barExtent,
                     router: router,
-                    child: RouteToastHost(
-                      homeBottomInset: MGlassNavBar.barExtent,
-                      router: router,
-                      child: child!,
-                    ),
+                    child: child!,
                   ),
                 ),
               ),
-            );
-          },
-          theme: settings.resolveTheme(context),
-          locale: appLocale.flutterLocale,
-          localizationsDelegates: const [GlobalAppLocalizations.delegate],
-          supportedLocales: AppLocaleUtils.supportedLocales,
-        ),
+            ),
+          );
+        },
+        theme: settings.resolveTheme(context),
+        locale: appLocale.flutterLocale,
+        localizationsDelegates: const [GlobalAppLocalizations.delegate],
+        supportedLocales: AppLocaleUtils.supportedLocales,
       ),
     );
   }

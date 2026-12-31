@@ -1718,10 +1718,11 @@ class _I18nAstVisitor extends RecursiveAstVisitor<void> {
 }
 
 ({List<String> boundaryViolations, List<String> deadKeys}) _checkI18nGates() {
-  final catalog = _I18nCatalog.loadFromDir('i18n/flutter');
+  const appI18nDir = 'packages/core/moodiary_i18n/lib/src/i18n';
+  final catalog = _I18nCatalog.loadFromDir(appI18nDir);
   if (catalog.leafKeys.isEmpty) {
     return (
-      boundaryViolations: const ['i18n/flutter: 找不到任何 *_zh.i18n.yaml 翻译键定义'],
+      boundaryViolations: const ['$appI18nDir: 找不到任何 *_zh.i18n.yaml 翻译键定义'],
       deadKeys: const [],
     );
   }

@@ -89,21 +89,18 @@ class _DesktopAppState extends ConsumerState<DesktopApp> {
     final router = ref.watch(appRouterProvider);
     final theme = settings.resolveTheme(context);
     _syncMainAppearance(theme);
-    return SystemLocaleObserver(
-      child: ValueListenableBuilder<AppLocale>(
-        valueListenable: AppLocaleController.listenable,
-        builder: (context, appLocale, _) => MuiApp.router(
-          onGenerateTitle: (context) => context.l10n.common.appName,
-          routerConfig: router,
-          debugShowCheckedModeBanner: false,
-          theme: theme,
-          locale: appLocale.flutterLocale,
-          localizationsDelegates: const [GlobalAppLocalizations.delegate],
-          supportedLocales: AppLocaleUtils.supportedLocales,
-          builder: (context, child) => MoodPaletteScope(
-            palette: MoodPalette.fromName(palette),
-            child: DesktopWorkspace(router: router, child: child!),
-          ),
+    return AppLocaleScope(
+      builder: (context, appLocale) => MuiApp.router(
+        onGenerateTitle: (context) => context.l10n.common.appName,
+        routerConfig: router,
+        debugShowCheckedModeBanner: false,
+        theme: theme,
+        locale: appLocale.flutterLocale,
+        localizationsDelegates: const [GlobalAppLocalizations.delegate],
+        supportedLocales: AppLocaleUtils.supportedLocales,
+        builder: (context, child) => MoodPaletteScope(
+          palette: MoodPalette.fromName(palette),
+          child: DesktopWorkspace(router: router, child: child!),
         ),
       ),
     );

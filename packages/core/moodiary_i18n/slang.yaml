@@ -4,10 +4,10 @@ lazy: false
 base_locale: zh
 fallback_strategy: base_locale
 
-input_directory: ../../../i18n/flutter
+input_directory: lib/src/i18n
 namespaces: true
 input_file_pattern: .i18n.yaml
-output_directory: lib/i18n
+output_directory: lib/src/i18n
 output_file_name: strings.g.dart
 
 translate_var: l10n

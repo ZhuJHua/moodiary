@@ -4,9 +4,9 @@ import 'package:flutter/foundation.dart'
     show SynchronousFuture, ValueListenable, ValueNotifier;
 import 'package:flutter/widgets.dart';
 
-import 'i18n/strings.g.dart';
+import 'src/i18n/strings.g.dart';
 
-export 'i18n/strings.g.dart';
+export 'src/i18n/strings.g.dart';
 
 String _zhCardinal(
   num n, {

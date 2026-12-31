@@ -2,7 +2,7 @@
 
 | Word | Meaning | Used in |
 |---|---|---|
-| i18n | the mechanism: externalized strings, locale resolution, plurals, codegen | package `moodiary_i18n`, `i18n/`, `slang.yaml`, `fvm dart tool/task.dart i18n` |
+| i18n | the mechanism: externalized strings, locale resolution, plurals, codegen | package `moodiary_i18n`, `lib/src/i18n/`, `slang.yaml`, `fvm dart tool/task.dart i18n` |
 | l10n | the resolved strings object for one locale | `context.l10n`, top-level `l10n`, `context.muiL10n` |
 | Localizations | Flutter's `Localizations` delegate chain | `GlobalAppLocalizations`, `GlobalMuiLocalizations` / `MuiLocalizations` |
 
@@ -14,10 +14,10 @@ Both `moodiary_i18n` and `mui` use `locale_handling: false`, `lazy: false`, `str
 
 | | Source | Delegate & controller | Symbols |
 |---|---|---|---|
-| App | `i18n/flutter/<ns>_{zh,en}.i18n.yaml` (18 namespaces) | `GlobalAppLocalizations.delegate` + `AppLocaleController` | `Translations` / `AppLocale` / `context.l10n` / `l10n` |
+| App | `packages/core/moodiary_i18n/lib/src/i18n/<ns>_{zh,en}.i18n.yaml` (18 namespaces) | `GlobalAppLocalizations.delegate` + `AppLocaleController` | `Translations` / `AppLocale` / `context.l10n` / `l10n` |
 | mui | `packages/foundation/mui/lib/src/i18n/{zh,en}.i18n.yaml` | `GlobalMuiLocalizations.delegate` | `MuiLocalizationsData` / `MuiLocale` / `context.muiL10n` |
 
-- **App**: `AppLocaleController` caches pre-built `Translations` for every `AppLocale` (with the Chinese plural resolver baked into `buildSync`), exposes synchronous `setLocale` and `listenable`, and backs top-level `l10n` for non-UI services. Each app listens to `AppLocaleController.listenable` (with `SystemLocaleObserver` for system locale changes) and registers `GlobalAppLocalizations.delegate` on `MuiApp.router`. `context.l10n` reads `Localizations.of<Translations>(context, Translations)` and falls back to `AppLocaleController.currentTranslations` in bare `MuiTestApp` widget tests.
+- **App**: `AppLocaleController` caches pre-built `Translations` for every `AppLocale` (with the Chinese plural resolver baked into `buildSync`), exposes synchronous `setLocale` and `listenable`, and backs top-level `l10n` for non-UI services. Each app wraps `MuiApp.router` in `AppLocaleScope` (which observes system locale changes and `AppLocaleController.listenable`) and registers `GlobalAppLocalizations.delegate`. `context.l10n` reads `Localizations.of<Translations>(context, Translations)` and falls back to `AppLocaleController.currentTranslations` in bare `MuiTestApp` widget tests.
 - **mui**: `MuiApp` installs `GlobalMuiLocalizations.delegate` (with the Chinese plural resolver baked into both `load` and `MuiLocalizations` fallback). Strings always come from mui's own table, never `MaterialLocalizations`. Gate: `mui/test/i18n_test.dart`.
 
 ## Namespaces and boundaries

@@ -305,10 +305,18 @@ enum _YamlNodeKind { string, plural, object, list, invalid }
 void _checkBilingualYamlParity() {
   final errors = <String>[];
 
-  // 1. App namespaces under i18n/flutter/
-  final appDir = Directory('i18n/flutter');
+  if (Directory('i18n').existsSync()) {
+    errors.add(
+      'i18n/: root i18n directory is forbidden; '
+      'keep app YAML catalogs in packages/core/moodiary_i18n/lib/src/i18n/',
+    );
+  }
+
+  // 1. App namespaces under packages/core/moodiary_i18n/lib/src/i18n/
+  const appI18nPath = 'packages/core/moodiary_i18n/lib/src/i18n';
+  final appDir = Directory(appI18nPath);
   if (!appDir.existsSync()) {
-    errors.add('i18n/flutter: directory not found');
+    errors.add('$appI18nPath: directory not found');
   } else {
     final entries = appDir.listSync(recursive: false).whereType<File>().toList()
       ..sort((a, b) => a.path.compareTo(b.path));
@@ -318,7 +326,7 @@ void _checkBilingualYamlParity() {
       final name = PathUtils.getFileName(file.path);
       if (name.endsWith('.i18n.json')) {
         errors.add(
-          'i18n/flutter/$name: legacy .i18n.json file must be removed',
+          '$appI18nPath/$name: legacy .i18n.json file must be removed',
         );
         continue;
       }
@@ -326,7 +334,7 @@ void _checkBilingualYamlParity() {
       final match = yamlNameRe.firstMatch(name);
       if (match == null) {
         errors.add(
-          'i18n/flutter/$name: expected <namespace>_{zh,en}.i18n.yaml',
+          '$appI18nPath/$name: expected <namespace>_{zh,en}.i18n.yaml',
         );
         continue;
       }
@@ -340,11 +348,11 @@ void _checkBilingualYamlParity() {
       final zhFile = pair['zh'];
       final enFile = pair['en'];
       if (zhFile == null) {
-        errors.add('i18n/flutter/${ns}_zh.i18n.yaml: missing zh locale file');
+        errors.add('$appI18nPath/${ns}_zh.i18n.yaml: missing zh locale file');
         continue;
       }
       if (enFile == null) {
-        errors.add('i18n/flutter/${ns}_en.i18n.yaml: missing en locale file');
+        errors.add('$appI18nPath/${ns}_en.i18n.yaml: missing en locale file');
         continue;
       }
       _compareYamlFiles(ns, zhFile, enFile, errors);

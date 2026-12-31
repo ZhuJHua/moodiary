@@ -26,15 +26,16 @@ Language resolveSystemLanguage({
   return Language.english;
 }
 
-void applyStoredLanguage() {
+void applyStoredLanguage({Locale? platformLocale}) {
   final stored = MoodiaryKVs.language.get() ?? Language.system.languageCode;
   var language = Language.values.firstWhere(
     (e) => e.languageCode == stored,
     orElse: () => Language.system,
   );
   if (language == .system) {
+    final locale = platformLocale ?? PlatformDispatcher.instance.locale;
     language = resolveSystemLanguage(
-      platformLanguageCode: PlatformDispatcher.instance.locale.languageCode,
+      platformLanguageCode: locale.languageCode,
       systemLocaleTag: Platform.localeName,
     );
   }
@@ -45,27 +46,33 @@ void applyStoredLanguage() {
   );
 }
 
-class SystemLocaleObserver extends StatefulWidget {
-  const SystemLocaleObserver({super.key, required this.child});
+class AppLocaleScope extends StatefulWidget {
+  const AppLocaleScope({super.key, required this.builder});
 
-  final Widget child;
+  final Widget Function(BuildContext context, AppLocale locale) builder;
 
   @override
-  State<SystemLocaleObserver> createState() => _SystemLocaleObserverState();
+  State<AppLocaleScope> createState() => _AppLocaleScopeState();
 }
 
-class _SystemLocaleObserverState extends State<SystemLocaleObserver>
+class _AppLocaleScopeState extends State<AppLocaleScope>
     with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    AppLocaleController.listenable.addListener(_onLocaleChanged);
   }
 
   @override
   void dispose() {
+    AppLocaleController.listenable.removeListener(_onLocaleChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _onLocaleChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -73,10 +80,13 @@ class _SystemLocaleObserverState extends State<SystemLocaleObserver>
     if (!KVStore.isInstalled) return;
     final stored = MoodiaryKVs.language.get();
     if (stored == null || stored == Language.system.languageCode) {
-      applyStoredLanguage();
+      applyStoredLanguage(
+        platformLocale: WidgetsBinding.instance.platformDispatcher.locale,
+      );
     }
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) =>
+      widget.builder(context, AppLocaleController.currentLocale);
 }
