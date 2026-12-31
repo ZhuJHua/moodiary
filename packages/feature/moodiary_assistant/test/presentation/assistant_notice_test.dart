@@ -7,7 +7,6 @@ import 'package:moodiary_assistant/src/presentation/chat/diary_citations.dart';
 import 'package:moodiary_assistant/src/presentation/widget/assistant_tool_ui.dart';
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
@@ -34,14 +33,12 @@ class _CountingDetailState extends State<_CountingDetail> {
 
 void main() {
   Widget host(Widget child) {
-    return TranslationProvider(
-      child: MuiTestApp(
-        locale: const Locale('zh'),
-        home: MScaffold(
-          body: Align(
-            alignment: .topLeft,
-            child: SizedBox(width: 360, child: child),
-          ),
+    return MuiTestApp(
+      locale: const Locale('zh'),
+      home: MScaffold(
+        body: Align(
+          alignment: .topLeft,
+          child: SizedBox(width: 360, child: child),
         ),
       ),
     );

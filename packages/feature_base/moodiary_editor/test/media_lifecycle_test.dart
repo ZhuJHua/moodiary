@@ -173,24 +173,22 @@ class _Harness {
         () => const {},
       ),
     ],
-    child: TranslationProvider(
-      child: MuiTestApp(
-        home: MScaffold(
-          body: Center(
-            child: SizedBox(
-              width: 400,
-              height: 360,
-              child: ft.TiptapEditor(
-                controller: host.editor,
-                scrollController: host.scroll,
-                readOnly: host.readOnly,
-                nodeViews: host.nodeViews,
-                nodeHeightEstimator: (node, width) => switch (node.type) {
-                  'audio' => 76,
-                  'video' => width * 9 / 16,
-                  _ => null,
-                },
-              ),
+    child: MuiTestApp(
+      home: MScaffold(
+        body: Center(
+          child: SizedBox(
+            width: 400,
+            height: 360,
+            child: ft.TiptapEditor(
+              controller: host.editor,
+              scrollController: host.scroll,
+              readOnly: host.readOnly,
+              nodeViews: host.nodeViews,
+              nodeHeightEstimator: (node, width) => switch (node.type) {
+                'audio' => 76,
+                'video' => width * 9 / 16,
+                _ => null,
+              },
             ),
           ),
         ),

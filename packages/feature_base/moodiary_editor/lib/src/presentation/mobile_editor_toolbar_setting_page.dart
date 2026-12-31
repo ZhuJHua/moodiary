@@ -57,7 +57,7 @@ class _MobileEditorToolbarSettingPageState
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     final removing = _removing;
     final available = [
       for (final tool in ToolbarTool.values)
@@ -71,11 +71,11 @@ class _MobileEditorToolbarSettingPageState
       child: MScaffold(
         appBar: removing == null
             ? MAppBar(
-                title: Text(t.settingsTitle),
+                title: Text(l10n.editor.toolbar.settingsTitle),
                 actions: [
                   if (_shown.isNotEmpty)
                     MIconButton(
-                      tooltip: t.removeTools,
+                      tooltip: l10n.editor.toolbar.removeTools,
                       icon: const Icon(LucideIcons.trash2),
                       onPressed: () => setState(() => _removing = {}),
                     ),
@@ -85,7 +85,7 @@ class _MobileEditorToolbarSettingPageState
                     entries: [
                       MMenuEntry(
                         value: .reset,
-                        label: t.resetDefault,
+                        label: l10n.editor.toolbar.resetDefault,
                         icon: LucideIcons.rotateCcw,
                       ),
                     ],
@@ -102,11 +102,13 @@ class _MobileEditorToolbarSettingPageState
                   tooltip: context.l10n.common.close,
                   onPressed: () => setState(() => _removing = null),
                 ),
-                title: Text(t.selectedCount(count: removing.length)),
+                title: Text(
+                  l10n.editor.toolbar.selectedCount(count: removing.length),
+                ),
                 actions: [
                   MButton(
                     variant: .plain,
-                    label: t.remove,
+                    label: l10n.editor.toolbar.remove,
                     onPressed: removing.isEmpty ? null : _removeSelected,
                   ),
                 ],
@@ -116,14 +118,14 @@ class _MobileEditorToolbarSettingPageState
           child: CustomScrollView(
             slivers: [
               MSliverSettingGroup(
-                title: t.preview,
+                title: l10n.editor.toolbar.preview,
                 children: [
                   _Preview(tools: _shown, dimmed: removing ?? const {}),
                 ],
               ),
               if (_shown.isNotEmpty)
                 MSliverReorderableSettingGroup(
-                  title: t.shownSection,
+                  title: l10n.editor.toolbar.shownSection,
                   items: _shown,
                   onReorder: _reorder,
                   reorderable: removing == null,
@@ -159,14 +161,14 @@ class _MobileEditorToolbarSettingPageState
                 ),
               if (removing == null && available.isNotEmpty)
                 MSliverSettingGroup(
-                  title: t.availableSection,
+                  title: l10n.editor.toolbar.availableSection,
                   children: [
                     for (final tool in available)
                       MListTile(
                         leading: Icon(tool.icon),
                         title: tool.label(context),
                         trailing: MIconButton(
-                          tooltip: t.addToToolbar,
+                          tooltip: l10n.editor.toolbar.addToToolbar,
                           icon: const Icon(LucideIcons.plus),
                           onPressed: () => _update([..._shown, tool]),
                         ),

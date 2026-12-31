@@ -172,27 +172,26 @@ class _DesktopProviderEditState
   }
 
   Widget _buildCustomModelTile(BuildContext context, CustomLlmModel model) {
-    final t = context.l10n;
-    final a = t.assistant;
+    final l10n = context.l10n;
     final theme = context.theme;
     final isDefault = model.id == _editor.defaultModel;
     final menuEntries = [
       if (!isDefault)
         MMenuEntry<String>(
           value: 'default',
-          label: a.makeDefault,
+          label: l10n.assistant.makeDefault,
           icon: LucideIcons.check,
           onSelected: () => _editor.setDefaultModel(model.id),
         ),
       MMenuEntry<String>(
         value: 'edit',
-        label: a.diaryEdit,
+        label: l10n.assistant.diaryEdit,
         icon: LucideIcons.squarePen,
         onSelected: () => _editCustomModel(model),
       ),
       MMenuEntry<String>(
         value: 'delete',
-        label: t.common.delete,
+        label: l10n.common.delete,
         icon: LucideIcons.trash2,
         isDestructive: true,
         onSelected: () => _editor.removeCustomModel(model.id),
@@ -205,21 +204,22 @@ class _DesktopProviderEditState
           Flexible(
             child: Text(model.displayName, maxLines: 1, overflow: .ellipsis),
           ),
-          if (isDefault) MTag(label: a.modelProviderDefault, tone: .selected),
+          if (isDefault)
+            MTag(label: l10n.assistant.modelProviderDefault, tone: .selected),
         ],
       ),
-      subtitle: customModelSubtitle(t, model),
+      subtitle: customModelSubtitle(l10n, model),
       onTap: () => _editCustomModel(model),
       contextMenu: menuEntries,
       hoverActions: [
         if (!isDefault)
           MIconButton(
-            tooltip: a.makeDefault,
+            tooltip: l10n.assistant.makeDefault,
             icon: const Icon(LucideIcons.check, size: 16),
             onPressed: () => _editor.setDefaultModel(model.id),
           ),
         MIconButton(
-          tooltip: t.common.delete,
+          tooltip: l10n.common.delete,
           icon: Icon(
             LucideIcons.trash2,
             size: 16,
@@ -229,7 +229,7 @@ class _DesktopProviderEditState
         ),
       ],
       trailing: MMenuButton<String>(
-        tooltip: t.common.more,
+        tooltip: l10n.common.more,
         entries: menuEntries,
         onSelected: (_) {},
         child: Padding(
@@ -246,8 +246,7 @@ class _DesktopProviderEditState
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n;
-    final a = t.assistant;
+    final l10n = context.l10n;
     final theme = context.theme;
     final muted = theme.typography.bodySmall.textMuted;
     final count = _editor.isPreset
@@ -257,11 +256,13 @@ class _DesktopProviderEditState
       save: _editor.loaded ? _save : null,
       busy: _editor.saving,
       child: (footer) => DesktopSettingsPage(
-        title: _name.text.isEmpty ? a.modelProviderEditNew : _name.text,
+        title: _name.text.isEmpty
+            ? l10n.assistant.modelProviderEditNew
+            : _name.text,
         parents: [
-          t.app.servicesAssistant,
-          a.modelProviderTitle,
-          if (_editor.isNew) a.llmPickerTitle,
+          l10n.app.servicesAssistant,
+          l10n.assistant.modelProviderTitle,
+          if (_editor.isNew) l10n.assistant.llmPickerTitle,
         ],
         footer: footer,
         slivers: [
@@ -282,13 +283,13 @@ class _DesktopProviderEditState
                         Expanded(
                           child: MField(
                             controller: _name,
-                            label: t.common.name,
-                            hintText: a.modelProviderNameHint,
+                            label: l10n.common.name,
+                            hintText: l10n.assistant.modelProviderNameHint,
                             showClear: false,
                             errorText:
                                 _editor.validateName &&
                                     _name.text.trim().isEmpty
-                                ? a.modelProviderNeedName
+                                ? l10n.assistant.modelProviderNeedName
                                 : null,
                             onChanged: (_) => setState(() {}),
                           ),
@@ -297,8 +298,8 @@ class _DesktopProviderEditState
                           Expanded(
                             child: MField(
                               controller: _baseUrl,
-                              label: a.modelProviderBaseUrl,
-                              hintText: a.modelProviderBaseUrlHint,
+                              label: l10n.assistant.modelProviderBaseUrl,
+                              hintText: l10n.assistant.modelProviderBaseUrlHint,
                               keyboardType: .url,
                               showClear: false,
                             ),
@@ -309,19 +310,19 @@ class _DesktopProviderEditState
                       ProviderProtocolSelector(editor: _editor),
                     MField(
                       controller: _apiKey,
-                      label: a.modelProviderApiKey,
+                      label: l10n.assistant.modelProviderApiKey,
                       obscureText: true,
                       showClear: false,
                       hintText: _editor.keyConfigured
-                          ? a.modelProviderApiKeyHintSet
-                          : a.modelProviderApiKeyHintUnset,
-                      helperText: a.providerKeysHint,
+                          ? l10n.assistant.modelProviderApiKeyHintSet
+                          : l10n.assistant.modelProviderApiKeyHintUnset,
+                      helperText: l10n.assistant.providerKeysHint,
                     ),
                     if (_editor.docUrl != null)
                       Align(
                         alignment: .centerLeft,
                         child: MButton(
-                          label: a.modelProviderGetApiKey,
+                          label: l10n.assistant.modelProviderGetApiKey,
                           variant: .link,
                           icon: const Icon(LucideIcons.externalLink, size: 16),
                           onPressed: _openDocUrl,
@@ -335,7 +336,10 @@ class _DesktopProviderEditState
                           Row(
                             spacing: 6,
                             children: [
-                              Text(a.modelProviderDefaultModel, style: muted),
+                              Text(
+                                l10n.assistant.modelProviderDefaultModel,
+                                style: muted,
+                              ),
                               Expanded(
                                 child: Wrap(
                                   spacing: 16,
@@ -343,13 +347,15 @@ class _DesktopProviderEditState
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     Text(
-                                      a.modelListCount(count: count),
+                                      l10n.assistant.modelListCount(
+                                        count: count,
+                                      ),
                                       style: muted,
                                     ),
                                     MButton(
                                       variant: .link,
                                       size: .small,
-                                      label: a.modelListUpdate,
+                                      label: l10n.assistant.modelListUpdate,
                                       busy: _editor.refreshingCatalog,
                                       onPressed: _refreshCatalog,
                                     ),
@@ -374,7 +380,9 @@ class _DesktopProviderEditState
                                   Expanded(
                                     child: Text(
                                       _editor.defaultModel.isEmpty
-                                          ? a.modelProviderNeedModel
+                                          ? l10n
+                                                .assistant
+                                                .modelProviderNeedModel
                                           : _editor.defaultModel,
                                       maxLines: 1,
                                       overflow: .ellipsis,
@@ -401,7 +409,7 @@ class _DesktopProviderEditState
                             spacing: 6,
                             children: [
                               Text(
-                                a.modelListCount(count: count),
+                                l10n.assistant.modelListCount(count: count),
                                 style: muted,
                               ),
                               Expanded(
@@ -417,13 +425,13 @@ class _DesktopProviderEditState
                                         LucideIcons.plus,
                                         size: 14,
                                       ),
-                                      label: a.customModelAdd,
+                                      label: l10n.assistant.customModelAdd,
                                       onPressed: _addCustomModel,
                                     ),
                                     MButton(
                                       variant: .link,
                                       size: .small,
-                                      label: a.modelListFetch,
+                                      label: l10n.assistant.modelListFetch,
                                       busy: _editor.fetchingModels,
                                       onPressed: _fetchModels,
                                     ),
@@ -435,7 +443,10 @@ class _DesktopProviderEditState
                           if (_editor.customModels.isEmpty)
                             Padding(
                               padding: const .symmetric(vertical: 12),
-                              child: Text(a.modelListEmpty, style: muted),
+                              child: Text(
+                                l10n.assistant.modelListEmpty,
+                                style: muted,
+                              ),
                             )
                           else
                             MListGroup(

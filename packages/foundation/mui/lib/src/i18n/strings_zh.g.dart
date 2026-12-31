@@ -121,11 +121,10 @@ class MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData
 	/// zh: '再选一天确定范围'
 	String get selectAnotherDate => '再选一天确定范围';
 
-	/// zh: '共 1 天'
-	String get selectedSingleDay => '共 1 天';
-
-	/// zh: '共 ${count: int} 天'
-	String selectedDays({required int count}) => '共 ${count} 天';
+	/// zh: '(other) {已选 {count: int} 天}'
+	String selectedDays({required int count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(count,
+		other: '已选 ${count} 天',
+	);
 
 	/// zh: '范围内'
 	String get inRange => '范围内';
@@ -184,7 +183,7 @@ class MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData
 	/// zh: '底部动作条'
 	String get bottomSheetLabel => '底部动作条';
 
-	/// zh: '${count: int} 位数字密码'
+	/// zh: '{count: int} 位数字密码'
 	String pinCode({required int count}) => '${count} 位数字密码';
 
 	/// zh: '调整面板宽度'

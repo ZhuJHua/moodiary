@@ -32,8 +32,8 @@ void main() {
   ];
   for (final band in bands) {
     for (final locale in AppLocale.values) {
-      test('${locale.languageCode} copy for hours ${band.hours}', () async {
-        final strings = await locale.build();
+      test('${locale.languageCode} copy for hours ${band.hours}', () {
+        final strings = locale.translations;
         for (final hour in band.hours) {
           expect(
             reminderNotificationCopy(strings, hour),

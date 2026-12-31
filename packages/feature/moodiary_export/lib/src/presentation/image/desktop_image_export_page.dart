@@ -92,13 +92,13 @@ class _DesktopImageExportPageState
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n;
+    final l10n = context.l10n;
     return DesktopSettingsPage(
-      title: t.share.previewSampleTitle,
-      parents: [t.export.pageTitle, t.export.titleImage],
+      title: l10n.share.previewSampleTitle,
+      parents: [l10n.export.pageTitle, l10n.export.titleImage],
       action: MIconButton(
         onPressed: _busy ? null : _toggleBrightness,
-        tooltip: t.app.settingsAppearance,
+        tooltip: l10n.app.settingsAppearance,
         icon: Icon(
           controller.effectiveBrightness(context.theme.brightness) ==
                   Brightness.dark
@@ -109,11 +109,12 @@ class _DesktopImageExportPageState
       footer: DesktopSettingsFooter(
         actions: [
           MButton(
-            label: t.common.save,
+            label: l10n.common.save,
             busy: _busy,
             onPressed: controller.bands.isEmpty
                 ? null
-                : () => _deliver((path, t) => widget.files.save([path], t)),
+                : () =>
+                      _deliver((path, l10n) => widget.files.save([path], l10n)),
           ),
         ],
       ),

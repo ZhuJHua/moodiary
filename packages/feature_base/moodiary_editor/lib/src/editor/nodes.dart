@@ -501,10 +501,10 @@ class _CodeHeaderState extends State<_CodeHeader> {
   }
 
   String _label(String? language) {
-    final labels = context.l10n.editor.content;
+    final l10n = context.l10n;
     return switch (language) {
-      null || '' => labels.codeAutoDetect,
-      'plaintext' || 'text' || 'txt' => labels.plainText,
+      null || '' => l10n.editor.content.codeAutoDetect,
+      'plaintext' || 'text' || 'txt' => l10n.editor.content.plainText,
       final id => components.codeLanguageNames[id] ?? id,
     };
   }
@@ -521,7 +521,7 @@ class _CodeHeaderState extends State<_CodeHeader> {
 
   @override
   Widget build(BuildContext context) {
-    final labels = context.l10n.editor.content,
+    final l10n = context.l10n,
         style = context.theme.typography.labelSmall.textMuted.copyWith(
           fontSize: 12,
         ),
@@ -644,7 +644,9 @@ class _CodeHeaderState extends State<_CodeHeader> {
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
-                      _copied ? labels.codeCopied : labels.codeCopy,
+                      _copied
+                          ? l10n.editor.content.codeCopied
+                          : l10n.editor.content.codeCopy,
                       style: style,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

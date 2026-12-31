@@ -67,7 +67,7 @@ class _MobileAssistantPageState extends ConsumerState<MobileAssistantPage> {
     ),
     memories: ref.read(memoryRepositoryProvider),
     citedDiaryId: widget.initialSessionId == null ? widget.citedDiaryId : null,
-    translations: context.l10n,
+    l10n: context.l10n,
     onTurnStarted: () => _listKey.currentState?.pinToBottom(),
   );
   bool _initialized = false;
@@ -102,7 +102,7 @@ class _MobileAssistantPageState extends ConsumerState<MobileAssistantPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _conversation.translations = context.l10n;
+    _conversation.l10n = context.l10n;
     if (_initialized) return;
     _initialized = true;
     _conversation.addListener(_changed);
@@ -217,15 +217,15 @@ class _MobileAssistantPageState extends ConsumerState<MobileAssistantPage> {
     onPointerDown: _dismissComposer,
     composerHeight: _composerHeight,
   );
-  Widget? _statusBanner(Translations t) => conversationStatus(
-    t,
+  Widget? _statusBanner(Translations l10n) => conversationStatus(
+    l10n,
     _conversation,
     openSettings: _openSettings,
     fillKey: _fillKey,
     pickModel: _pickModel,
   );
-  Widget _buildModelChip(Translations t) =>
-      conversationModelChip(t, _conversation, _pickModel);
+  Widget _buildModelChip(Translations l10n) =>
+      conversationModelChip(l10n, _conversation, _pickModel);
 
   Future<void> _openSession(String id) async {
     final result = await _conversation.loadSessionById(id);

@@ -18,7 +18,7 @@ class MobileInsertPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     final blocks = [
       for (final item in InsertItem.values)
         if (!item.media && !(inTable && item == .table)) item,
@@ -28,14 +28,18 @@ class MobileInsertPanel extends StatelessWidget {
       gap: 24,
       children: [
         _Section(
-          title: t.mediaAndFiles,
+          title: l10n.editor.toolbar.mediaAndFiles,
           items: [
             for (final item in InsertItem.values)
               if (item.media && (item != .camera || canTakePhoto)) item,
           ],
           onInsert: onInsert,
         ),
-        _Section(title: t.blocks, items: blocks, onInsert: onInsert),
+        _Section(
+          title: l10n.editor.toolbar.blocks,
+          items: blocks,
+          onInsert: onInsert,
+        ),
       ],
     );
   }

@@ -41,9 +41,7 @@ class AppStartupWidget extends StatelessWidget {
     errorBuilder: (error, stack) => BuildBadge(
       child: BootFailurePage(error: error, stackTrace: stack),
     ),
-    child: MGlassApp(
-      child: BuildBadge(child: TranslationProvider(child: const Moodiary())),
-    ),
+    child: const MGlassApp(child: BuildBadge(child: Moodiary())),
   );
 }
 
@@ -52,6 +50,7 @@ class Moodiary extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final appLocale = ref.watch(appLocaleProvider);
     final settings = ref.watch(appSettingsControllerProvider);
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     final hapticsEnabled = ref.watch(
@@ -82,8 +81,9 @@ class Moodiary extends ConsumerWidget {
         );
       },
       theme: settings.resolveTheme(context),
-      locale: TranslationProvider.of(context).flutterLocale,
-      supportedLocales: AppLocaleUtils.supportedLocales,
+      locale: appLocale.flutterLocale,
+      localizationsDelegates: const [GlobalAppLocalizations.delegate],
+      supportedLocales: GlobalAppLocalizations.supportedLocales,
     );
   }
 }

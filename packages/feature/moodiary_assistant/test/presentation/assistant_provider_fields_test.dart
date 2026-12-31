@@ -65,13 +65,11 @@ Widget _host(Widget page, {LlmProviderRepository? providers}) {
         llmProviderRepositoryProvider.overrideWithValue(providers),
       llmPresetRepositoryProvider.overrideWithValue(_Presets()),
     ],
-    child: TranslationProvider(
-      child: MuiTestApp(
-        navigatorKey: navigatorKey,
-        builder: (_, child) =>
-            MToastHost(navigatorKey: navigatorKey, child: child!),
-        home: page,
-      ),
+    child: MuiTestApp(
+      navigatorKey: navigatorKey,
+      builder: (_, child) =>
+          MToastHost(navigatorKey: navigatorKey, child: child!),
+      home: page,
     ),
   );
 }
@@ -334,27 +332,25 @@ void main() {
     (tester) async {
       CustomLlmModel? result;
       await tester.pumpWidget(
-        TranslationProvider(
-          child: MuiTestApp(
-            home: Builder(
-              builder: (context) => MButton(
-                label: 'open',
-                onPressed: () async {
-                  result = await showCustomModelEditSheet(
-                    context,
-                    lookupPreset: (id) => id.trim() == 'gpt-4o'
-                        ? const CustomLlmModel(
-                            id: 'gpt-4o',
-                            contextLimit: 200000,
-                            outputLimit: 16384,
-                            toolCall: true,
-                            reasoning: true,
-                            attachment: true,
-                          )
-                        : null,
-                  );
-                },
-              ),
+        MuiTestApp(
+          home: Builder(
+            builder: (context) => MButton(
+              label: 'open',
+              onPressed: () async {
+                result = await showCustomModelEditSheet(
+                  context,
+                  lookupPreset: (id) => id.trim() == 'gpt-4o'
+                      ? const CustomLlmModel(
+                          id: 'gpt-4o',
+                          contextLimit: 200000,
+                          outputLimit: 16384,
+                          toolCall: true,
+                          reasoning: true,
+                          attachment: true,
+                        )
+                      : null,
+                );
+              },
             ),
           ),
         ),
@@ -404,13 +400,11 @@ void main() {
     'CustomModelEditSheet shows inline validation errors for 0 limit and output > context',
     (tester) async {
       await tester.pumpWidget(
-        TranslationProvider(
-          child: MuiTestApp(
-            home: Builder(
-              builder: (context) => MButton(
-                label: 'open',
-                onPressed: () => showCustomModelEditSheet(context),
-              ),
+        MuiTestApp(
+          home: Builder(
+            builder: (context) => MButton(
+              label: 'open',
+              onPressed: () => showCustomModelEditSheet(context),
             ),
           ),
         ),

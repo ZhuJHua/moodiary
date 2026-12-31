@@ -5,7 +5,6 @@ import 'package:moodiary_content/moodiary_content.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_diary/src/presentation/home/diary_feed_tile.dart';
 import 'package:moodiary_diary/src/presentation/widget/diary_card_parts.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:mui/mui.dart';
@@ -48,10 +47,8 @@ Place place() => Place(
   lastModified: DateTime(2026),
 );
 
-Widget wrap(Widget child) => TranslationProvider(
-  child: MuiTestApp(
-    home: MScaffold(body: ListView(children: [child])),
-  ),
+Widget wrap(Widget child) => MuiTestApp(
+  home: MScaffold(body: ListView(children: [child])),
 );
 
 void main() {

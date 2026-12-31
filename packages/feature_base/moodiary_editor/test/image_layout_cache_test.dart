@@ -10,7 +10,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_editor/moodiary_editor.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_utils/moodiary_utils.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
@@ -23,33 +22,31 @@ String _document(ft.Node node) =>
     jsonEncode(_schema.node('doc', attrs: {'v': 2}, content: [node]).toJson());
 
 Widget _view(MoodiaryEditorHost host, ft.Node? node, {Widget? child}) =>
-    TranslationProvider(
-      child: MuiTestApp(
-        home: MScaffold(
-          body: Align(
-            alignment: Alignment.topLeft,
-            child:
-                child ??
-                SingleChildScrollView(
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: node == null
-                        ? const SizedBox.shrink()
-                        : Builder(
-                            builder: (context) => host.nodeViews[node.type]!(
-                              context,
-                              ft.TiptapNodeView(
-                                node: node,
-                                position: 0,
-                                selected: false,
-                                width: 150,
-                                updateAttrs: (_) {},
-                              ),
+    MuiTestApp(
+      home: MScaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child:
+              child ??
+              SingleChildScrollView(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: node == null
+                      ? const SizedBox.shrink()
+                      : Builder(
+                          builder: (context) => host.nodeViews[node.type]!(
+                            context,
+                            ft.TiptapNodeView(
+                              node: node,
+                              position: 0,
+                              selected: false,
+                              width: 150,
+                              updateAttrs: (_) {},
                             ),
                           ),
-                  ),
+                        ),
                 ),
-          ),
+              ),
         ),
       ),
     );

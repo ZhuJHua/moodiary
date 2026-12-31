@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_files/moodiary_files.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_platform/moodiary_platform.dart';
 import 'package:moodiary_sync/moodiary_sync.dart';
 import 'package:mui/mui.dart';
@@ -18,7 +17,6 @@ Finder _checkboxTiles() => find.ancestor(
 void main() {
   late Directory root;
   setUpAll(() {
-    setupPluralResolvers();
     root = Directory.systemTemp.createTempSync('storage-page-');
     PlatformService.get()
       ..applicationCachePath = root.path
@@ -68,12 +66,10 @@ void main() {
           ),
           syncOperationBusyProvider.overrideWith((ref) => busy),
         ],
-        child: TranslationProvider(
-          child: const MuiTestApp(
-            locale: Locale('zh'),
-            disableAnimations: true,
-            home: MobileStoragePage(),
-          ),
+        child: const MuiTestApp(
+          locale: Locale('zh'),
+          disableAnimations: true,
+          home: MobileStoragePage(),
         ),
       ),
     );

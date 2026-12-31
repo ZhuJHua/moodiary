@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodiary_components/moodiary_components.dart' show MoodPalette;
 import 'package:moodiary_data/moodiary_data.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/di/overrides.dart';
 import 'package:moodiary_mobile/app/router/router.dart';
 import 'package:moodiary_mobile/app/settings/setting_routes.dart';
@@ -46,10 +45,7 @@ void main() {
       ],
     );
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: TranslationProvider(child: const Moodiary()),
-      ),
+      UncontrolledProviderScope(container: container, child: const Moodiary()),
     );
     await tester.pumpAndSettle();
     return container;

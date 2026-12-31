@@ -41,33 +41,33 @@ class _DesktopScopePickerPageState
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n;
-    final built = controller.selection(t);
+    final l10n = context.l10n;
+    final built = controller.selection(l10n);
     final type = context.theme.typography;
     final counts = controller.categoryCounts;
     final categories = <String?, String>{
-      if (counts.containsKey(null)) null: t.export.uncategorized,
+      if (counts.containsKey(null)) null: l10n.export.uncategorized,
       for (final category in controller.categories)
         category.id: category.categoryName,
     };
     final count = controller.count(built);
     return DesktopSettingsPage(
-      title: t.export.selectDiaries,
-      parents: [t.export.pageTitle, widget.parent],
+      title: l10n.export.selectDiaries,
+      parents: [l10n.export.pageTitle, widget.parent],
       footer: DesktopSettingsFooter(
         summary: Text(
           controller.loading
-              ? t.export.counting
+              ? l10n.export.counting
               : built == null
-              ? t.export.nothingSelected
-              : '${scopeLabel(context, built)} · ${t.export.entryCount(count: count)}',
+              ? l10n.export.nothingSelected
+              : '${scopeLabel(context, built)} · ${l10n.export.entryCount(count: count)}',
           style: type.bodyMedium.textMuted,
           maxLines: 2,
           overflow: .ellipsis,
         ),
         actions: [
           MButton(
-            label: t.common.ok,
+            label: l10n.common.ok,
             onPressed: controller.loading || count == 0
                 ? null
                 : () => Navigator.of(context).pop(built),
@@ -84,19 +84,19 @@ class _DesktopScopePickerPageState
               onChanged: controller.selectKind,
               child: MListGroup(
                 children: [
-                  MListHeader(title: t.export.scopeTitle, first: true),
+                  MListHeader(title: l10n.export.scopeTitle, first: true),
                   for (final kind in ExportScopeKind.values)
                     MListTile.radio(
                       value: kind,
-                      title: scopeKindLabel(t, kind),
+                      title: scopeKindLabel(l10n, kind),
                       subtitleWidget:
                           kind == .category && controller.categoryIds.isNotEmpty
                           ? Text(
-                              t.common.categoryCount(
+                              l10n.common.categoryCount(
                                 count: controller.categoryIds.length,
                               ),
                             )
-                          : scopeKindHint(controller, t, kind),
+                          : scopeKindHint(controller, l10n, kind),
                     ),
                 ],
               ),
@@ -104,9 +104,9 @@ class _DesktopScopePickerPageState
           ),
           if (controller.kind == .category)
             MSliverSettingGroup.builder(
-              title: t.export.chooseCategories,
+              title: l10n.export.chooseCategories,
               trailing: Text(
-                t.common.categoryCount(count: categories.length),
+                l10n.common.categoryCount(count: categories.length),
                 style: type.bodySmall.textMuted,
               ),
               itemCount: (categories.length + 1) ~/ 2,
@@ -117,7 +117,7 @@ class _DesktopScopePickerPageState
                       child: MListTile.checkbox(
                         value: controller.categoryIds.contains(id),
                         title: categories[id]!,
-                        subtitle: t.export.entryCount(count: counts[id]!),
+                        subtitle: l10n.export.entryCount(count: counts[id]!),
                         onChanged: (v) => controller.checkCategory(id, v),
                       ),
                     ),
@@ -129,7 +129,7 @@ class _DesktopScopePickerPageState
             SliverToBoxAdapter(
               child: Builder(
                 builder: (anchor) =>
-                    scopeRangeTile(context, controller, anchor, t),
+                    scopeRangeTile(context, controller, anchor, l10n),
               ),
             ),
           if (controller.kind == .picked)
@@ -138,7 +138,7 @@ class _DesktopScopePickerPageState
               itemBuilder: (_, i) => i == 0
                   ? MListTile.checkbox(
                       value: controller.allSelected,
-                      title: t.export.selectAll,
+                      title: l10n.export.selectAll,
                       onChanged: controller.diaries.isEmpty
                           ? null
                           : controller.selectAll,

@@ -33,27 +33,24 @@ class SyncKeyfile {
     final version = json['version'];
     if (version is! int || version > currentVersion) {
       throw SyncException(
-        l10n.sync.errKeyfileVersion(
-          version: version,
-          supported: currentVersion,
-        ),
+        'unsupported keyfile version: $version (supported: $currentVersion)',
       );
     }
     final kdf = json['kdf'];
     final salt = json['salt'];
     final wrapped = json['wrapped'];
     if (kdf is! Map || salt is! String || wrapped is! String) {
-      throw SyncException(l10n.sync.errKeyfileFields);
+      throw const SyncException('missing keyfile fields');
     }
     final m = kdf['mKiB'];
     final t = kdf['t'];
     final p = kdf['p'];
     if (m is! int || t is! int || p is! int) {
-      throw SyncException(l10n.sync.errKeyfileKdfMissing);
+      throw const SyncException('missing keyfile KDF parameters');
     }
     // Untrusted input: bound the KDF parameters.
     if (m < 8 * p || m > 256 * 1024 || t < 1 || t > 16 || p < 1 || p > 8) {
-      throw SyncException(l10n.sync.errKeyfileKdfRange);
+      throw const SyncException('keyfile KDF parameters out of range');
     }
     return SyncKeyfile(
       version: version,
@@ -70,7 +67,7 @@ class SyncKeyfile {
     try {
       decoded = jsonDecode(utf8.decode(bytes));
     } catch (e) {
-      throw SyncException(l10n.sync.errKeyfileParse(error: '$e'));
+      throw SyncException('invalid keyfile JSON: $e');
     }
     if (decoded is! Map<String, dynamic>) {
       throw SyncException(l10n.sync.errKeyfileCorrupt);
@@ -378,7 +375,7 @@ class Client {
   Future<void> push() async {
     final bytes = (await backend.readObject('manifest.json'))!;
     if (await remoteDecryptedElsewhere(bytes)) {
-      throw SyncKeyConflictException(l10n.sync.errRemoteDecrypted);
+      throw SyncKeyConflictException(l10n.sync.errKeyConflict);
     }
     final updated = read(bytes).copyForUpdate().withWriteToken('push');
     await backend.writeObject('manifest.json', encode(updated.toJson()));

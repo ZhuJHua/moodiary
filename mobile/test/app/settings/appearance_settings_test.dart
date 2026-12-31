@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
 import 'package:moodiary_data/moodiary_data.dart';
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/settings/presentation/setting_page.dart';
@@ -8,6 +7,7 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_reminder/moodiary_reminder.dart';
 import 'package:moodiary_router/moodiary_router.dart';
+import 'package:moodiary_startup/moodiary_startup.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:mui/mui.dart';
 
@@ -35,23 +35,14 @@ class _Store extends IKVStorage {
 }
 
 void main() {
-  late AppLocale previousLocale;
-  setUpAll(() async {
-    previousLocale = LocaleSettings.currentLocale;
-    setupPluralResolvers();
-    await LocaleSettings.setLocale(AppLocale.en);
-  });
-  tearDownAll(() => LocaleSettings.setLocale(previousLocale));
   late _Store store;
 
   setUp(() {
-    final previousIntl = Intl.defaultLocale;
-    final previousSystem = Intl.systemLocale;
-    addTearDown(() {
-      Intl.defaultLocale = previousIntl;
-      Intl.systemLocale = previousSystem;
-      KVStore.resetForTesting();
-    });
+    final dispatcher =
+        TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher;
+    dispatcher.localesTestValue = const [Locale('en', 'US')];
+    addTearDown(dispatcher.clearLocalesTestValue);
+    addTearDown(KVStore.resetForTesting);
     store = _Store();
     KVStore.installForTesting(store);
   });
@@ -90,19 +81,20 @@ void main() {
             ),
           ),
         ],
-        child: TranslationProvider(
-          child: Consumer(
-            builder: (context, ref, _) {
-              final theme = ref.watch(appSettingsControllerProvider);
-              return MuiApp.router(
-                theme: theme.themeMode == .dark
-                    ? theme.darkTheme
-                    : theme.lightTheme,
-                locale: TranslationProvider.of(context).flutterLocale,
-                routerConfig: router,
-              );
-            },
-          ),
+        child: Consumer(
+          builder: (context, ref, _) {
+            final appLocale = ref.watch(appLocaleProvider);
+            final theme = ref.watch(appSettingsControllerProvider);
+            return MuiApp.router(
+              theme: theme.themeMode == .dark
+                  ? theme.darkTheme
+                  : theme.lightTheme,
+              locale: appLocale.flutterLocale,
+              localizationsDelegates: const [GlobalAppLocalizations.delegate],
+              supportedLocales: GlobalAppLocalizations.supportedLocales,
+              routerConfig: router,
+            );
+          },
         ),
       ),
     );
@@ -193,8 +185,7 @@ void main() {
     expect(store.writes, [
       (MoodiaryKVs.language.name, Language.chinese.languageCode),
     ]);
-    expect(LocaleSettings.currentLocale.languageCode, 'zh');
-    expect(Intl.defaultLocale, 'zh');
+    expect(AppLocaleController.currentLocale, AppLocale.zh);
 
     await openSelect(tester, l10n.app.language);
     await tester.tap(find.text(l10n.app.languageSystem).last);
@@ -203,10 +194,6 @@ void main() {
       MoodiaryKVs.language.name,
       Language.system.languageCode,
     ));
-    final expected = Intl.systemLocale.split('_').first == 'zh' ? 'zh' : 'en';
-    expect(LocaleSettings.currentLocale.languageCode, expected);
-
-    await LocaleSettings.setLocale(AppLocale.en);
-    await tester.pumpAndSettle();
+    expect(AppLocaleController.currentLocale, AppLocale.en);
   });
 }

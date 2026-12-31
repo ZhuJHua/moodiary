@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_editor/moodiary_editor.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_native/moodiary_native.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -63,11 +62,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
-        child: TranslationProvider(
-          child: MuiTestApp(
-            home: MScaffold(
-              body: MoodiaryEditor(initialContent: jsonEncode(doc.toJson())),
-            ),
+        child: MuiTestApp(
+          home: MScaffold(
+            body: MoodiaryEditor(initialContent: jsonEncode(doc.toJson())),
           ),
         ),
       ),

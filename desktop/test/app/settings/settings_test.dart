@@ -94,7 +94,6 @@ class _License extends LicenseEntry {
 }
 
 void main() {
-  setUpAll(setupPluralResolvers);
   setUp(() {
     KVStore.installForTesting(MemoryKVStorage());
     SecureKVStore.installForTesting(MemorySecureKVStorage());
@@ -130,20 +129,18 @@ void main() {
           if (reminders != null)
             reminderServiceProvider.overrideWithValue(reminders),
         ],
-        child: TranslationProvider(
-          child: MuiTestApp(
-            platform: platform,
-            brightness: brightness,
-            density: const MuiDensity.pointer(),
-            navigatorKey: navigator,
-            builder: barrier == null
-                ? null
-                : (_, child) => ExitInputGuard(
-                    barrier: barrier,
-                    child: MToastHost(navigatorKey: navigator, child: child!),
-                  ),
-            home: const DesktopSettingsView(biometricsSupported: false),
-          ),
+        child: MuiTestApp(
+          platform: platform,
+          brightness: brightness,
+          density: const MuiDensity.pointer(),
+          navigatorKey: navigator,
+          builder: barrier == null
+              ? null
+              : (_, child) => ExitInputGuard(
+                  barrier: barrier,
+                  child: MToastHost(navigatorKey: navigator, child: child!),
+                ),
+          home: const DesktopSettingsView(biometricsSupported: false),
         ),
       ),
     );

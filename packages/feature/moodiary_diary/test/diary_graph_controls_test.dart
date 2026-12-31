@@ -25,8 +25,10 @@ class _Diaries extends Fake implements DiaryRepository {
 }
 
 void main() {
-  setUpAll(() => LocaleSettings.setLocale(AppLocale.en));
-  tearDownAll(() => LocaleSettings.setLocale(AppLocale.zh));
+  setUp(() {
+    AppLocaleController.setLocale(AppLocale.en);
+    addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
+  });
   testWidgets(
     'filtering follows the selected diary through reindexing and cancels the old layout',
     (tester) async {
@@ -221,8 +223,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final strings = l10n.diary;
-    await tester.tap(find.byTooltip(strings.graphView));
+    await tester.tap(find.byTooltip(l10n.diary.graphView));
     await tester.pumpAndSettle();
     Future<void> pick(String label) async {
       await tester.ensureVisible(find.text(label));
@@ -230,18 +231,18 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await pick(strings.rangeLast30);
+    await pick(l10n.diary.rangeLast30);
     GraphCanvas canvas() =>
         tester.widget<GraphCanvas>(find.byType(GraphCanvas));
     expect(canvas().scene.nodes.map((node) => node.id), ['1', '2']);
     final previousLength = lengths.last;
-    await pick(strings.graphStyleDense);
+    await pick(l10n.diary.graphStyleDense);
     expect(lengths.last, isNot(previousLength));
     final layouts = lengths.length;
-    await pick(strings.graphStyleDense);
-    await pick(strings.time);
+    await pick(l10n.diary.graphStyleDense);
+    await pick(l10n.diary.time);
     expect(canvas().scene.colors.toSet(), hasLength(2));
-    await pick(strings.graphColorByPlain);
+    await pick(l10n.diary.graphColorByPlain);
     expect(canvas().scene.colors.toSet(), hasLength(1));
     expect(lengths, hasLength(layouts));
   });

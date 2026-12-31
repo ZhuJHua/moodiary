@@ -118,7 +118,6 @@ class _Video extends Fake implements VideoPlaybackPort {
 
 void main() {
   setUpAll(() async {
-    setupPluralResolvers();
     final root = Directory.systemTemp.createTempSync('lock-media-');
     addTearDown(() => root.deleteSync(recursive: true));
     PlatformService.get().applicationSupportPath = root.path;
@@ -182,35 +181,33 @@ void main() {
             overrides: [
               diaryRepositoryProvider.overrideWithValue(_Repository()),
             ],
-            child: TranslationProvider(
-              child: MuiTestApp(
-                navigatorKey: barrier.navigatorKey,
-                navigatorObservers: [
-                  MBlockingTaskObserver(coversTasks: barrier.coversTasks),
-                ],
-                builder: (_, child) =>
-                    ExitInputGuard(barrier: barrier, child: child!),
-                density: const MuiDensity.pointer(),
-                home: DesktopMediaPage(
-                  initialType: .file,
-                  details: true,
-                  gridSize: 1,
-                  onGridSize: (_) {},
-                  openDiary: (_) {},
-                  pickFolder: () async => dir.path,
-                  saveFile: (_, name, {folder, required canDeliver}) {
-                    expect(folder, bulk ? dir.path : null);
-                    allowed = canDeliver;
-                    return FileDelivery.save(
-                      source,
-                      name,
-                      folder: folder,
-                      canDeliver: canDeliver,
-                    );
-                  },
-                  fullScreen: () => false,
-                  setFullScreen: (_) {},
-                ),
+            child: MuiTestApp(
+              navigatorKey: barrier.navigatorKey,
+              navigatorObservers: [
+                MBlockingTaskObserver(coversTasks: barrier.coversTasks),
+              ],
+              builder: (_, child) =>
+                  ExitInputGuard(barrier: barrier, child: child!),
+              density: const MuiDensity.pointer(),
+              home: DesktopMediaPage(
+                initialType: .file,
+                details: true,
+                gridSize: 1,
+                onGridSize: (_) {},
+                openDiary: (_) {},
+                pickFolder: () async => dir.path,
+                saveFile: (_, name, {folder, required canDeliver}) {
+                  expect(folder, bulk ? dir.path : null);
+                  allowed = canDeliver;
+                  return FileDelivery.save(
+                    source,
+                    name,
+                    folder: folder,
+                    canDeliver: canDeliver,
+                  );
+                },
+                fullScreen: () => false,
+                setFullScreen: (_) {},
               ),
             ),
           ),
@@ -310,44 +307,42 @@ void main() {
                     (_) => const Text('video surface'),
                   ),
                 ],
-                child: TranslationProvider(
-                  child: MuiTestApp(
-                    navigatorKey: navigator,
-                    platform: TargetPlatform.macOS,
-                    density: const MuiDensity.pointer(),
-                    builder: (_, child) => DesktopIdleLock(
-                      timeout: const Duration(minutes: 1),
-                      lockedNotifier: locked,
-                      onLockedChanged: (value) => locked.value = value,
-                      lockFrameBuilder: (_, _) => const Text('locked'),
-                      child: DesktopCommands(
-                        enabled: true,
-                        modalNavigator: navigator,
-                        navigate: (_) {},
-                        search: () {},
-                        create: () => creations++,
-                        settings: (_) {},
-                        toggleSidebar: () {},
-                        toggleMetadata: () {},
-                        theme: (_) {},
-                        lock: () => locked.value = true,
-                        child: child!,
-                      ),
+                child: MuiTestApp(
+                  navigatorKey: navigator,
+                  platform: TargetPlatform.macOS,
+                  density: const MuiDensity.pointer(),
+                  builder: (_, child) => DesktopIdleLock(
+                    timeout: const Duration(minutes: 1),
+                    lockedNotifier: locked,
+                    onLockedChanged: (value) => locked.value = value,
+                    lockFrameBuilder: (_, _) => const Text('locked'),
+                    child: DesktopCommands(
+                      enabled: true,
+                      modalNavigator: navigator,
+                      navigate: (_) {},
+                      search: () {},
+                      create: () => creations++,
+                      settings: (_) {},
+                      toggleSidebar: () {},
+                      toggleMetadata: () {},
+                      theme: (_) {},
+                      lock: () => locked.value = true,
+                      child: child!,
                     ),
-                    home: DesktopMediaPage(
-                      initialType: kind,
-                      details: true,
-                      gridSize: 1,
-                      onGridSize: (_) {},
-                      openDiary: (_) {},
-                      pickFolder: () async => null,
-                      saveFile: (_, _, {folder, required canDeliver}) async =>
-                          false,
-                      fullScreen: () => false,
-                      setFullScreen: (_) {},
-                      locked: locked,
-                      audioFactory: (path) => audio = _Audio(path, gate),
-                    ),
+                  ),
+                  home: DesktopMediaPage(
+                    initialType: kind,
+                    details: true,
+                    gridSize: 1,
+                    onGridSize: (_) {},
+                    openDiary: (_) {},
+                    pickFolder: () async => null,
+                    saveFile: (_, _, {folder, required canDeliver}) async =>
+                        false,
+                    fullScreen: () => false,
+                    setFullScreen: (_) {},
+                    locked: locked,
+                    audioFactory: (path) => audio = _Audio(path, gate),
                   ),
                 ),
               ),

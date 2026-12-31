@@ -1,0 +1,142 @@
+audioFileError: Audio file error
+pickCategory: Pick a category
+noCategory: No category
+categoryPickerSubtitle: Tap a category to save
+pickTags: Tags
+tagPickerSubtitle: 'Select multiple · {count} selected'
+tagSearchHint: Search or create a tag
+tagRecent: Recently used
+pickerMatches: 'Matches · {count}'
+createTag: 'Create “{name}”'
+toolbar:
+  insert: Insert
+  format: Format
+  task: To-do
+  image: '@:common.image'
+  link: Link
+  diaryLink: Entry link
+  showKeyboard: Show keyboard
+  hideKeyboard: Hide keyboard
+  bold: Bold
+  italic: Italic
+  underline: Underline
+  strike: Strikethrough
+  highlight: Highlight
+  inlineCode: Inline code
+  paragraph: Body
+  bulletList: Bullets
+  orderedList: Numbered
+  taskList: To-do
+  outdent: Outdent
+  indent: Indent
+  quote: Quote
+  codeBlock: Code block
+  clearFormat: Clear format
+  mediaAndFiles: Media and files
+  blocks: Blocks
+  gallery: Photos
+  camera: Camera
+  video: '@:common.video'
+  record: Record
+  audio: '@:common.audio'
+  attachment: File
+  table: Table
+  divider: Divider
+  view: View
+  width: Width
+  originalSize: Original size
+  original: Original
+  moveUp: Move up
+  moveDown: Move down
+  delete: '@:common.delete'
+  open: Open
+  rename: '@:common.rename'
+  style: Style
+  dividerSolid: Solid
+  dividerDashed: Dashed
+  dividerDotted: Dotted
+  dividerDouble: Double
+  dividerWavy: Wavy
+  dividerText: With text
+  dividerLabel: Divider text
+  tableAddRow: Add row
+  tableDeleteRow: Delete row
+  tableAddColumn: Add column
+  tableDeleteColumn: Delete column
+  tableMenu: Table
+  tableHeaderRow: Header row
+  tableDelete: Delete table
+  copyCode: Copy code
+  exitCode: Exit code block
+  pasteFormatted: Formatting applied
+  restoreOriginal: Restore original
+  pasteKeptFormat: Formatting kept
+  pasteUsePlain: Use plain text
+  openLink: Open link
+  copyLink: Copy link
+  editLink: Edit link
+  removeLink: Remove link
+  addLinkTitle: Add link
+  editLinkTitle: Edit link
+  linkText: Text
+  linkUrl: URL
+  undo: '@:common.undo'
+  redo: Redo
+  find: Find
+  findHint: Find
+  replaceHint: Replace with
+  replace: Replace
+  replaceAll: Replace all
+  toggleReplace: Replace
+  previousMatch: Previous
+  nextMatch: Next
+  closeFind: Close find
+  matchCount: '{current}/{total}'
+  settingsTitle: Editor toolbar
+  resetDefault: Reset
+  preview: Preview
+  shownSection: Toolbar
+  availableSection: Available
+  removeTools: Remove tools
+  selectedCount: '{count} selected'
+  remove: Remove
+  addToToolbar: Add to toolbar
+  attachmentFailed: Could not save the file
+  insertFailed: Could not insert
+content:
+  audioProgress: Audio progress
+  videoProgress: Video progress
+  codeCopy: '@:common.copy'
+  codeCopied: Copied
+  bodyPlaceholder: Text
+  codeAutoDetect: Auto-detect
+  plainText: Plain text
+  mute: Mute
+  fullscreen: Fullscreen
+meta:
+  mood: Mood
+  weather: Weather
+  place: Location
+  category: '@:common.category'
+  tag: Tag
+  addTag: Add tag
+  removeTag: Remove tag
+  moodUnset: '@:common.moodUnset'
+  moodClear: "Don't record"
+heading1: Heading 1
+heading2: Heading 2
+heading3: Heading 3
+customizeToolbar: Customize toolbar…
+toolbarCurrentLayout: Current toolbar layout
+toolbarDragHint: Drag to reorder · Click × to remove
+toolbarGroupText: Text formatting
+toolbarGroupBlocks: Paragraphs & lists
+toolbarGroupInsert: Quick insert
+savedAt: 'Saved {time}'
+enabledToolCount: 'Enabled tools · {count}'
+draftHint: Start writing…
+paragraphStyle: Paragraph and headings
+dropInsert: 'Drop to insert files here ({count})'
+dropInsertHint: Images are embedded. Audio, video and files appear as blocks.
+dropCancel: Drop images, audio, videos or attachments. Press Esc to cancel.
+recordResume: Resume

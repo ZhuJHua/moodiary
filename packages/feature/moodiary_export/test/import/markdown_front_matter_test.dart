@@ -23,25 +23,21 @@ void main() {
         );
       }
     });
-    test(
-      'legacy scene tags use the current locale and are deduplicated',
-      () async {
-        for (final locale in AppLocale.values) {
-          await LocaleSettings.setLocale(locale);
-          final label = l10n.common.legacySceneTravel;
-          final meta = MarkdownFrontMatter.parse(
-            '---\nmood: travel\ntags: ["$label"]\n---\n',
-          ).meta;
-          expect(meta.mood, isNull);
-          expect(meta.tags, [label]);
-          expect(
-            MarkdownFrontMatter.parse('---\nmood: study\n---\n').meta.tags,
-            [l10n.common.legacySceneStudy],
-          );
-        }
-        await LocaleSettings.setLocale(AppLocale.zh);
-      },
-    );
+    test('legacy scene tags use the current locale and are deduplicated', () {
+      addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
+      for (final locale in AppLocale.values) {
+        AppLocaleController.setLocale(locale);
+        final label = l10n.common.legacySceneTravel;
+        final meta = MarkdownFrontMatter.parse(
+          '---\nmood: travel\ntags: ["$label"]\n---\n',
+        ).meta;
+        expect(meta.mood, isNull);
+        expect(meta.tags, [label]);
+        expect(MarkdownFrontMatter.parse('---\nmood: study\n---\n').meta.tags, [
+          l10n.common.legacySceneStudy,
+        ]);
+      }
+    });
     test('解出旧版 front matter 的全部键并转换 fulfilled', () {
       const source = '''
 ---

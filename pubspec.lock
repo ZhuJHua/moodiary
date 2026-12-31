@@ -2010,14 +2010,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.19.2"
-  slang_flutter:
-    dependency: transitive
-    description:
-      name: slang_flutter
-      sha256: "2348a39432c48d7c890a2a1e3409b9faae3e49f117fe56d390d4236de8d064f4"
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.19.0"
   source_gen:
     dependency: transitive
     description:

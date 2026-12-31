@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_components/moodiary_components.dart';
 import 'package:moodiary_editor/moodiary_editor.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/testing.dart';
 
 Future<ui.Image> _seedImage(WidgetTester tester, String path) async {
@@ -136,29 +135,27 @@ void main() {
             image.dispose();
           });
           await tester.pumpWidget(
-            TranslationProvider(
-              child: MuiTestApp(
-                home: MScaffold(
-                  body: Builder(
-                    builder: (context) {
-                      editorContext = context;
-                      return Padding(
-                        padding: const EdgeInsets.fromLTRB(13, 43, 27, 50),
-                        child: ft.TiptapEditor(
-                          key: host.editorKey,
-                          controller: host.editor,
-                          scrollController: host.scroll,
-                          readOnly: readOnly,
-                          nodeViews: host.nodeViews,
-                          nodeHeightEstimator: host.estimateNodeHeight,
-                          style: const ft.TiptapEditorStyle(
-                            centerMedia: true,
-                            padding: EdgeInsets.fromLTRB(10, 30, 18, 40),
-                          ),
+            MuiTestApp(
+              home: MScaffold(
+                body: Builder(
+                  builder: (context) {
+                    editorContext = context;
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(13, 43, 27, 50),
+                      child: ft.TiptapEditor(
+                        key: host.editorKey,
+                        controller: host.editor,
+                        scrollController: host.scroll,
+                        readOnly: readOnly,
+                        nodeViews: host.nodeViews,
+                        nodeHeightEstimator: host.estimateNodeHeight,
+                        style: const ft.TiptapEditorStyle(
+                          centerMedia: true,
+                          padding: EdgeInsets.fromLTRB(10, 30, 18, 40),
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),

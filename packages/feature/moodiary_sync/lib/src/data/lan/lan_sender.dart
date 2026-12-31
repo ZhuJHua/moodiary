@@ -210,10 +210,13 @@ class LanSender {
     if (statusCode == 200) return;
     final detail = body == null ? '' : utf8.decode(body, allowMalformed: true);
     throw SyncException(switch (statusCode) {
-      401 => detail.isEmpty ? '配对码不正确' : detail,
-      409 => '对方正忙，请稍后再试',
+      401 => detail.isEmpty ? l10n.sync.errLanPinMismatch : detail,
+      409 => l10n.sync.errLanPeerBusy,
       426 => detail,
-      _ => detail.isEmpty ? '对方处理失败（$statusCode）' : '对方处理失败：$detail',
+      _ =>
+        detail.isEmpty
+            ? l10n.sync.errLanPeerFailedStatus(status: '$statusCode')
+            : l10n.sync.errLanPeerFailedDetail(detail: detail),
     });
   }
 
@@ -224,12 +227,12 @@ class LanSender {
     required bool uploading,
   }) {
     if (uploading) {
-      return '传输中断，请确认对方仍停留在接收页后重试';
+      return l10n.sync.errLanUploadInterrupted;
     }
     return switch (e.type) {
-      .timeout => '连接超时，请检查地址和网络',
-      .connection => '无法连接对方设备，请确认两台设备连接同一 Wi-Fi',
-      _ => '网络异常：${e.message}',
+      .timeout => l10n.sync.errLanTimeout,
+      .connection => l10n.sync.errLanUnreachable,
+      _ => l10n.sync.errLanNetwork(message: e.message),
     };
   }
 }

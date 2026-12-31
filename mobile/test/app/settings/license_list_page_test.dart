@@ -39,9 +39,7 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      TranslationProvider(child: MuiTestApp.router(routerConfig: router)),
-    );
+    await tester.pumpWidget(MuiTestApp.router(routerConfig: router));
     await tester.tap(find.text('Open'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

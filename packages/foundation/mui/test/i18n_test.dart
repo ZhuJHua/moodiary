@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodiary_lint/testing.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/src/i18n/strings.g.dart';
 import 'package:mui/testing.dart';
@@ -10,9 +7,14 @@ void main() {
   const delegate = GlobalMuiLocalizations.delegate;
 
   group('delegate 解析', () {
-    ({String cancel, MuiLocale locale}) load(Locale locale) {
+    MuiLocalizationsData loadData(Locale locale) {
       late MuiLocalizationsData data;
       delegate.load(locale).then((v) => data = v);
+      return data;
+    }
+
+    ({String cancel, MuiLocale locale}) load(Locale locale) {
+      final data = loadData(locale);
       return (cancel: data.cancel, locale: data.$meta.locale);
     }
 
@@ -25,12 +27,22 @@ void main() {
       expect(load(const Locale('en', 'US')).locale, MuiLocale.en);
     });
 
-    test('不认识的语种回落 base，而不是抛', () {
-      expect(load(const Locale('fr')).locale, MuiLocale.zh);
+    test('不认识的语种回落英文，而不是抛', () {
+      expect(load(const Locale('fr')).locale, MuiLocale.en);
     });
 
     test('isSupported 恒真', () {
       expect(delegate.isSupported(const Locale('fr')), isTrue);
+    });
+
+    test('selectedDays 单复数在 zh 与 en 下均正确解析', () {
+      final zh = loadData(const Locale('zh'));
+      expect(zh.selectedDays(count: 1), '已选 1 天');
+      expect(zh.selectedDays(count: 3), '已选 3 天');
+
+      final en = loadData(const Locale('en'));
+      expect(en.selectedDays(count: 1), '1 day');
+      expect(en.selectedDays(count: 3), '3 days');
     });
   });
 
@@ -55,12 +67,5 @@ void main() {
       );
       expect(tester.takeException(), isA<AssertionError>());
     });
-  });
-
-  test('生成物里没有 deferred import', () {
-    final generated = File(
-      '$repoRoot/packages/foundation/mui/lib/src/i18n/strings.g.dart',
-    ).readAsStringSync();
-    expect(generated, isNot(contains('deferred as')));
   });
 }

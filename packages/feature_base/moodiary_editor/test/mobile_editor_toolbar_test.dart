@@ -102,20 +102,18 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
-        child: TranslationProvider(
-          child: MuiTestApp(
-            home: MScaffold(
-              body: Align(
-                alignment: .bottomCenter,
-                child: MobileEditorToolbar(
-                  contextKind: .text,
-                  tools: ToolbarTool.selection,
-                  toneOf: (_) => .plain,
-                  enabledOf: (_) => true,
-                  onTool: (_) {},
-                  keyboardShown: true,
-                  onKeyboardToggle: () {},
-                ),
+        child: MuiTestApp(
+          home: MScaffold(
+            body: Align(
+              alignment: .bottomCenter,
+              child: MobileEditorToolbar(
+                contextKind: .text,
+                tools: ToolbarTool.selection,
+                toneOf: (_) => .plain,
+                enabledOf: (_) => true,
+                onTool: (_) {},
+                keyboardShown: true,
+                onKeyboardToggle: () {},
               ),
             ),
           ),
@@ -140,39 +138,37 @@ void main() {
     Future<void> mount(EditorNodeType type, String? name) => tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
-        child: TranslationProvider(
-          child: MuiTestApp(
-            home: MScaffold(
-              body: Align(
-                alignment: .bottomCenter,
-                child: Builder(
-                  builder: (context) {
-                    final toolbar = buildToolbarContext(
-                      context,
-                      state: EditorState(
-                        selection: .node,
-                        node: EditorSelectedNode(
-                          type: type,
-                          attrs: {'src': 'audio-1.m4a', 'name': name},
-                        ),
+        child: MuiTestApp(
+          home: MScaffold(
+            body: Align(
+              alignment: .bottomCenter,
+              child: Builder(
+                builder: (context) {
+                  final toolbar = buildToolbarContext(
+                    context,
+                    state: EditorState(
+                      selection: .node,
+                      node: EditorSelectedNode(
+                        type: type,
+                        attrs: {'src': 'audio-1.m4a', 'name': name},
                       ),
-                      exec: (_, [_]) {},
-                      popover: null,
-                      onTogglePopover: (_) {},
-                      onRenameMedia: () => renames++,
-                    );
-                    return MobileEditorToolbar(
-                      contextKind: toolbar.kind,
-                      contextItems: toolbar.items,
-                      tools: const [],
-                      toneOf: (_) => .plain,
-                      enabledOf: (_) => true,
-                      onTool: (_) {},
-                      keyboardShown: true,
-                      onKeyboardToggle: () {},
-                    );
-                  },
-                ),
+                    ),
+                    exec: (_, [_]) {},
+                    popover: null,
+                    onTogglePopover: (_) {},
+                    onRenameMedia: () => renames++,
+                  );
+                  return MobileEditorToolbar(
+                    contextKind: toolbar.kind,
+                    contextItems: toolbar.items,
+                    tools: const [],
+                    toneOf: (_) => .plain,
+                    enabledOf: (_) => true,
+                    onTool: (_) {},
+                    keyboardShown: true,
+                    onKeyboardToggle: () {},
+                  );
+                },
               ),
             ),
           ),
@@ -225,17 +221,15 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           retry: (_, _) => null,
-          child: TranslationProvider(
-            child: MuiTestApp(
-              theme: theme,
-              home: MScaffold(
-                avoidKeyboard: false,
-                body: EditorToolbarHost(
-                  controller: controller,
-                  editable: true,
-                  onInsertMedia: (_) async {},
-                  child: const SizedBox.expand(),
-                ),
+          child: MuiTestApp(
+            theme: theme,
+            home: MScaffold(
+              avoidKeyboard: false,
+              body: EditorToolbarHost(
+                controller: controller,
+                editable: true,
+                onInsertMedia: (_) async {},
+                child: const SizedBox.expand(),
               ),
             ),
           ),
@@ -289,16 +283,14 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
-        child: TranslationProvider(
-          child: MuiTestApp(
-            home: MScaffold(
-              avoidKeyboard: false,
-              body: EditorToolbarHost(
-                controller: controller,
-                editable: true,
-                onInsertMedia: (_) async {},
-                child: const SizedBox.expand(),
-              ),
+        child: MuiTestApp(
+          home: MScaffold(
+            avoidKeyboard: false,
+            body: EditorToolbarHost(
+              controller: controller,
+              editable: true,
+              onInsertMedia: (_) async {},
+              child: const SizedBox.expand(),
             ),
           ),
         ),
@@ -332,15 +324,13 @@ void main() {
     Future<void> mount(int? current) => tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
-        child: TranslationProvider(
-          child: MuiTestApp(
-            home: MScaffold(
-              body: Center(
-                child: WidthPicker(
-                  current: current,
-                  onPreview: previews.add,
-                  onPick: picks.add,
-                ),
+        child: MuiTestApp(
+          home: MScaffold(
+            body: Center(
+              child: WidthPicker(
+                current: current,
+                onPreview: previews.add,
+                onPick: picks.add,
               ),
             ),
           ),
@@ -367,12 +357,10 @@ void main() {
       }
     }
 
-    final t = l10n.editor.toolbar;
-
     await mount(null);
     expect(thumb(), '100%');
-    expect(find.text(t.originalSize), findsOneWidget);
-    await tester.tap(find.text(t.original));
+    expect(find.text(l10n.editor.toolbar.originalSize), findsOneWidget);
+    await tester.tap(find.text(l10n.editor.toolbar.original));
     await tester.tap(find.text('50%'));
     expect(picks, [50]);
 
@@ -409,7 +397,7 @@ void main() {
     await tester.pump();
     expect(picks, [50, 61, 75, 62]);
 
-    await tester.tap(find.text(t.original));
+    await tester.tap(find.text(l10n.editor.toolbar.original));
     expect(picks, [50, 61, 75, 62, null]);
 
     await mount(100);

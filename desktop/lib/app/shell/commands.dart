@@ -395,7 +395,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
       ],
     );
     final file = PlatformMenu(
-      label: context.l10n.media.typeFile,
+      label: context.l10n.desktop.fileMenu,
       menus: [
         create,
         sync,
@@ -433,7 +433,7 @@ class DesktopCommandsState extends State<DesktopCommands> {
       ],
     );
     final editMenu = PlatformMenu(
-      label: context.l10n.diary.edit,
+      label: context.l10n.desktop.editMenu,
       menus: [
         edit(
           context.l10n.common.undo,
@@ -627,17 +627,17 @@ class DesktopCommandsState extends State<DesktopCommands> {
     diary.add(context.l10n.desktop.undoRecycle, key(LogicalKeyboardKey.keyZ));
     editing.rows.add((context.l10n.desktop.recordAudio, null, const []));
     editing.rows.add((link.label, linkTrigger, const []));
-    final toolbar = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     for (final (label, k, shift, alt) in [
-      (toolbar.bold, LogicalKeyboardKey.keyB, false, false),
-      (toolbar.italic, LogicalKeyboardKey.keyI, false, false),
-      (toolbar.underline, LogicalKeyboardKey.keyU, false, false),
-      (toolbar.highlight, LogicalKeyboardKey.keyH, true, false),
-      (toolbar.inlineCode, LogicalKeyboardKey.keyE, false, false),
-      (toolbar.codeBlock, LogicalKeyboardKey.keyC, false, true),
-      (toolbar.orderedList, LogicalKeyboardKey.digit7, true, false),
-      (toolbar.bulletList, LogicalKeyboardKey.digit8, true, false),
-      (toolbar.task, LogicalKeyboardKey.digit9, true, false),
+      (l10n.editor.toolbar.bold, LogicalKeyboardKey.keyB, false, false),
+      (l10n.editor.toolbar.italic, LogicalKeyboardKey.keyI, false, false),
+      (l10n.editor.toolbar.underline, LogicalKeyboardKey.keyU, false, false),
+      (l10n.editor.toolbar.highlight, LogicalKeyboardKey.keyH, true, false),
+      (l10n.editor.toolbar.inlineCode, LogicalKeyboardKey.keyE, false, false),
+      (l10n.editor.toolbar.codeBlock, LogicalKeyboardKey.keyC, false, true),
+      (l10n.editor.toolbar.orderedList, LogicalKeyboardKey.digit7, true, false),
+      (l10n.editor.toolbar.bulletList, LogicalKeyboardKey.digit8, true, false),
+      (l10n.editor.toolbar.task, LogicalKeyboardKey.digit9, true, false),
     ]) {
       editing.add(label, key(k, shift: shift, alt: alt));
     }

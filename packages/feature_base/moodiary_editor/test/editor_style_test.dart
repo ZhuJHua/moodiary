@@ -8,11 +8,9 @@ import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
 Widget _app(Widget child, {Brightness brightness = Brightness.light}) =>
-    TranslationProvider(
-      child: MuiTestApp(
-        brightness: brightness,
-        home: MScaffold(body: child),
-      ),
+    MuiTestApp(
+      brightness: brightness,
+      home: MScaffold(body: child),
     );
 void main() {
   test(

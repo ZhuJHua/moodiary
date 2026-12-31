@@ -1,0 +1,78 @@
+title: Upgrade data migration
+legacyTitle: Old diary data found
+legacyIntro: 'This device contains data from v{version}. Version 2.10.0 can no longer convert the old database. Your original data is intact on this device.'
+legacyIntroUnknown: This device contains data from an earlier version. Version 2.10.0 can no longer convert the old database. Your original data is intact on this device.
+legacyDatabaseSize: Database size
+legacyMedia: Media and fonts
+legacyMediaSummary:
+  one: '1 file · {size}'
+  other: '{count} files · {size}'
+legacyExport: Export data
+legacyAbandon: Continue without my old data
+legacyExporting: Exporting backup
+legacyProgress(param=total):
+  one: '{done} / 1 file processed'
+  other: '{done} / {total} files processed'
+legacyKeepOpen: Keep the app open. Cancellation takes effect after the current file finishes.
+legacyGenerated: Backup generated
+legacyGeneratedNote: The backup is still inside the app. Save a copy outside the app to keep it after uninstalling.
+legacyShare: Share backup
+legacyShareConfirmed: I’ve saved it
+legacySaved: Backup saved
+legacySharedVerified: 'You shared {name}. Before uninstalling, check that the file is saved outside the app.'
+legacyRecoverOne: 1. Uninstall Moodiary 2.10.0. Keep the backup file.
+legacyRecoverTwo: 2. Install version 2.7.3 and import the backup ZIP.
+legacyRecoverThree: 3. Update to 2.9.2 without uninstalling. Open the app and finish the migration.
+legacyRecoverFour: 4. Update to 2.10.0 without uninstalling.
+legacyOpenReleases: Open version downloads
+legacyFinishExit: Finish and exit app
+legacyExportFailed: Couldn’t export the backup
+legacySpaceError: There isn’t enough free space to create the backup. Free up space and try again.
+legacyLargeFile: '“{name}” is too large for this backup format (4 GiB limit). Save that file separately.'
+legacyExportError: The app couldn’t read the source files or write the backup. Check the device storage and try again.
+legacyShareFailed: Couldn’t share the backup. Please try again.
+legacyOpenFailed: Couldn’t open the releases page.
+legacyProbeFailed: Couldn’t finish checking local data
+legacyProbeNote: Retry to check your data and resume startup.
+legacyAbandonConfirm: Confirm and give up old data
+legacyAbandonWarning: No backup has been confirmed outside the app. If you continue, you won’t be able to recover your old entries through this app.
+legacyAbandonSaved: Your backup has been saved. Continue using the app without your old entries?
+legacyUnderstand: I understand
+stepEditor: Entry format conversion
+stepEditorDesc: Converts old-format content to the new editor format; originals are backed up first
+contentIntro: The new editor needs your entries upgraded to a new format before you can continue.
+stepContent: Entry format upgrade
+stepContentDesc: Upgrades to the new editor format; all entries are backed up first
+contentDoneSubtitle: All entries now use the new format
+start: Start migration
+exit: Exit app
+landingNote: Do not exit the app during migration. No old data is deleted until migration succeeds.
+runningTitle: Migrating data
+runningSubtitle: Keep the app in the foreground and do not close it
+stageDone: '@:common.done'
+stagePending: Not started
+stageFailed: Failed
+stageFailedCount: '{count} failed'
+dataSafeNote: No old data is deleted until migration succeeds
+failedTitle: Some entries failed to migrate
+failedSubtitle:
+  one: 1 entry failed to migrate; the rest are done. Originals are backed up — retrying loses nothing.
+  other: '{count} entries failed to migrate; the rest are done. Originals are backed up — retrying loses nothing.'
+errorTitle: Migration hit an error
+errorSubtitle: An error occurred during migration. Originals are backed up — retrying loses nothing.
+retry: '@:common.retry'
+shareLog: Share failure log
+failedNote: The log contains only error details, never entry content. No old data is deleted until migration succeeds.
+doneTitle: Migration complete
+summaryDiaries: Entries
+summaryDiariesCount: '{count}'
+summaryCategories: Categories
+summaryCategoriesCount: '{count}'
+enter: Get started
+desktopIntro: Upgrading entries to the new editor format. Keep the app open until migration finishes.
+converted: Originals backed up and all legacy entries converted
+upgrading: Updating rich text and search indexes…
+verify: Verify data and start
+verifyDetail: Check entry counts and restore the main window
+waiting: Waiting
+desktopNote: Original data is kept until migration succeeds. If interrupted, migration can continue next time you open Moodiary.

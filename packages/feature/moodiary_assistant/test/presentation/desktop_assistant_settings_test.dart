@@ -28,7 +28,6 @@ void main() {
   late LlmProviderRepository providers;
   late MemoryRepository memories;
   late GoRouter router;
-  setUpAll(setupPluralResolvers);
   setUp(() {
     final secure = MemorySecureKVStorage();
     KVStore.installForTesting(MemoryKVStorage());
@@ -59,14 +58,12 @@ void main() {
           llmPresetRepositoryProvider.overrideWithValue(_Presets()),
           memoryRepositoryProvider.overrideWithValue(memories),
         ],
-        child: TranslationProvider(
-          child: MuiTestApp(
-            navigatorKey: key,
-            builder: (_, child) => MToastHost(navigatorKey: key, child: child!),
-            density: const MuiDensity.pointer(),
-            platform: .macOS,
-            home: Router.withConfig(config: router),
-          ),
+        child: MuiTestApp(
+          navigatorKey: key,
+          builder: (_, child) => MToastHost(navigatorKey: key, child: child!),
+          density: const MuiDensity.pointer(),
+          platform: .macOS,
+          home: Router.withConfig(config: router),
         ),
       ),
     );
@@ -130,8 +127,8 @@ void main() {
   testWidgets(
     'the select sets the default and a row opens editable model choices',
     (tester) async {
-      await tester.runAsync(() => LocaleSettings.setLocale(AppLocale.en));
-      addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
+      AppLocaleController.setLocale(AppLocale.en);
+      addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
       for (final (i, name) in ['Alpha', 'Beta'].indexed) {
         await providers.upsertProvider(
           LlmProvider.create(
@@ -185,8 +182,8 @@ void main() {
   testWidgets(
     'desktop custom provider edit supports adding, editing, and deleting custom models',
     (tester) async {
-      await tester.runAsync(() => LocaleSettings.setLocale(AppLocale.en));
-      addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
+      AppLocaleController.setLocale(AppLocale.en);
+      addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
       await mount(tester, path: AssistantProvidersRoute.path);
       await tap(tester, l10n.assistant.modelProviderAdd);
       await tap(tester, l10n.common.custom);

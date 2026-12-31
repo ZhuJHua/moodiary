@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tiptap/flutter_tiptap.dart' as ft;
 import 'package:moodiary_editor/moodiary_editor.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/mui.dart';
 import 'package:mui/testing.dart';
 
@@ -22,14 +21,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      TranslationProvider(
-        child: MuiTestApp(
-          home: MScaffold(
-            body: ValueListenableBuilder(
-              valueListenable: readOnly,
-              builder: (_, value, _) =>
-                  MoodiaryEditor(initialContent: content, readOnly: value),
-            ),
+      MuiTestApp(
+        home: MScaffold(
+          body: ValueListenableBuilder(
+            valueListenable: readOnly,
+            builder: (_, value, _) =>
+                MoodiaryEditor(initialContent: content, readOnly: value),
           ),
         ),
       ),

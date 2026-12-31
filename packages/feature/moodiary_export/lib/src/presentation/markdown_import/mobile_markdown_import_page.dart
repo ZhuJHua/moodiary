@@ -47,14 +47,14 @@ class _MobileMarkdownImportPageState
   Future<void> _pickFile() => _scan();
 
   Future<void> _scan([String? path]) async {
-    final t = context.l10n;
+    final l10n = context.l10n;
     try {
       final count = path == null
           ? await controller.pickFile(ref.read(filePickerProvider))
           : await controller.scan(path);
-      if (count == 0) toast.info(message: t.export.importEmpty);
+      if (count == 0) toast.info(message: l10n.export.importEmpty);
     } catch (e) {
-      toast.error(message: t.export.importRunFailed(error: '$e'));
+      toast.error(message: l10n.export.importRunFailed(error: '$e'));
     }
   }
 

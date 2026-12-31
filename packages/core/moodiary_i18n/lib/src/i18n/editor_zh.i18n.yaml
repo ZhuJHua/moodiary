@@ -1,0 +1,142 @@
+audioFileError: 音频文件错误
+pickCategory: 选择分类
+noCategory: 无分类
+categoryPickerSubtitle: 点选即保存
+pickTags: 选择标签
+tagPickerSubtitle: '可多选 · 已选 {count} 个'
+tagSearchHint: 搜索或新建标签
+tagRecent: 最近使用
+pickerMatches: '匹配 · {count}'
+createTag: '新建「{name}」'
+toolbar:
+  insert: 插入
+  format: 格式
+  task: 待办
+  image: '@:common.image'
+  link: 链接
+  diaryLink: 双链
+  showKeyboard: 切回键盘
+  hideKeyboard: 收起键盘
+  bold: 粗体
+  italic: 斜体
+  underline: 下划线
+  strike: 删除线
+  highlight: 高亮
+  inlineCode: 行内代码
+  paragraph: 正文
+  bulletList: 无序
+  orderedList: 有序
+  taskList: 待办
+  outdent: 取消缩进
+  indent: 缩进
+  quote: 引用
+  codeBlock: 代码块
+  clearFormat: 清除格式
+  mediaAndFiles: 媒体与文件
+  blocks: 内容块
+  gallery: 相册
+  camera: 拍照
+  video: '@:common.video'
+  record: 录音
+  audio: '@:common.audio'
+  attachment: 附件
+  table: 表格
+  divider: 分割线
+  view: 查看
+  width: 宽度
+  originalSize: 原始大小
+  original: 原始
+  moveUp: 上移
+  moveDown: 下移
+  delete: '@:common.delete'
+  open: 打开
+  rename: '@:common.rename'
+  style: 样式
+  dividerSolid: 实线
+  dividerDashed: 虚线
+  dividerDotted: 点线
+  dividerDouble: 双线
+  dividerWavy: 波浪线
+  dividerText: 文字分隔
+  dividerLabel: 分隔文字
+  tableAddRow: 加行
+  tableDeleteRow: 删行
+  tableAddColumn: 加列
+  tableDeleteColumn: 删列
+  tableMenu: 表格
+  tableHeaderRow: 表头
+  tableDelete: 删除表格
+  copyCode: 复制代码
+  exitCode: 跳出代码块
+  pasteFormatted: 已整理格式
+  restoreOriginal: 还原原文
+  pasteKeptFormat: 已保留格式
+  pasteUsePlain: 转为纯文本
+  openLink: 打开链接
+  copyLink: 复制链接
+  editLink: 编辑链接
+  removeLink: 移除链接
+  addLinkTitle: 添加链接
+  editLinkTitle: 编辑链接
+  linkText: 显示文字
+  linkUrl: 链接地址
+  undo: '@:common.undo'
+  redo: 重做
+  find: 查找
+  findHint: 查找
+  replaceHint: 替换为
+  replace: 替换
+  replaceAll: 全部替换
+  toggleReplace: 替换
+  previousMatch: 上一个
+  nextMatch: 下一个
+  closeFind: 关闭查找
+  matchCount: '{current}/{total}'
+  settingsTitle: 编辑器工具栏
+  resetDefault: 恢复默认
+  preview: 预览
+  shownSection: 工具栏
+  availableSection: 可添加
+  removeTools: 移除工具
+  selectedCount: '已选 {count} 项'
+  remove: 移除
+  addToToolbar: 加到工具栏
+  attachmentFailed: 附件保存失败
+  insertFailed: 插入失败
+content:
+  audioProgress: 音频进度
+  videoProgress: 视频进度
+  codeCopy: '@:common.copy'
+  codeCopied: 已复制
+  bodyPlaceholder: 正文
+  codeAutoDetect: 自动识别
+  plainText: 纯文本
+  mute: 静音
+  fullscreen: 全屏播放
+meta:
+  mood: 心情
+  weather: 天气
+  place: 位置
+  category: '@:common.category'
+  tag: 标签
+  addTag: 添加标签
+  removeTag: 删除标签
+  moodUnset: '@:common.moodUnset'
+  moodClear: 不记录心情
+heading1: 一级标题
+heading2: 二级标题
+heading3: 三级标题
+customizeToolbar: 自定义工具栏…
+toolbarCurrentLayout: 当前工具栏布局
+toolbarDragHint: 拖动调整顺序 · 点击 × 移除
+toolbarGroupText: 文本格式
+toolbarGroupBlocks: 段落与列表
+toolbarGroupInsert: 快捷插入
+savedAt: '已保存 {time}'
+enabledToolCount: '已启用 {count} 项'
+draftHint: 记录今天…
+paragraphStyle: 段落与标题
+dropInsert: '松开以插入 {count} 个文件到当前位置'
+dropInsertHint: 图片自动内嵌，音频、视频与附件作为内容块插入
+dropCancel: 支持图片、音频、视频与常见附件；按 Esc 取消拖放
+recordResume: 继续录音

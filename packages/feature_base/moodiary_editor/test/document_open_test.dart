@@ -34,9 +34,7 @@ String _content({bool large = false, int version = 3, bool broken = false}) =>
       ],
     });
 
-Widget _app(Widget child) => TranslationProvider(
-  child: MuiTestApp(home: MScaffold(body: child)),
-);
+Widget _app(Widget child) => MuiTestApp(home: MScaffold(body: child));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

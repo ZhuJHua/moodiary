@@ -55,7 +55,7 @@ List<Override> buildDesktopPortOverrides() {
     filePickerProvider.overrideWith(
       (ref) => NativeFilePicker(
         onImagesSkipped: (count) =>
-            toast.info(message: l10n.picker.imagesSkipped(count: count)),
+            toast.info(message: l10n.media.imagesSkipped(count: count)),
       ),
     ),
     heifDecoderProvider.overrideWith((ref) => PlatformHeifDecoder()),

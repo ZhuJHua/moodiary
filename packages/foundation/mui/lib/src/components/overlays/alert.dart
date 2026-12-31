@@ -256,7 +256,7 @@ _MAlertRoute<T> _alertRoute<T>(
   VoidCallback? onShown,
   VoidCallback? onDispose,
 }) {
-  final localizations = MuiLocalizations.of(context, allowFallback: true);
+  final localizations = context.muiL10n;
   return _MAlertRoute<T>(
     blockBack: blockBack,
     onShown: onShown,

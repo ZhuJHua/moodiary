@@ -219,7 +219,7 @@ class _RecordSheetState extends State<RecordSheet> {
                       ),
                       child: MIconButton(
                         diameter: 48,
-                        tooltip: l10n.picker.record,
+                        tooltip: l10n.editor.toolbar.record,
                         shape: .circle,
                         icon: Icon(
                           LucideIcons.circleDot,
@@ -249,7 +249,7 @@ class _RecordSheetState extends State<RecordSheet> {
               ),
               MIconButton(
                 tone: .filled,
-                tooltip: _recording ? l10n.ui.pause : l10n.picker.record,
+                tooltip: _recording ? l10n.ui.pause : l10n.editor.recordResume,
                 icon: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
                   child: Icon(

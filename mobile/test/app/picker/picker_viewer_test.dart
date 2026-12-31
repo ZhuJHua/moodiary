@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_mobile/app/picker/picker_delegate.dart';
 import 'package:moodiary_mobile/app/picker/picker_scope.dart';
 import 'package:moodiary_mobile/app/picker/picker_viewer_delegate.dart';
@@ -54,14 +53,12 @@ void main() {
     final selector = DefaultAssetPickerProvider.forTest(maxAssets: 3)
       ..currentAssets = assets;
     addTearDown(selector.dispose);
-    Widget app() => TranslationProvider(
-      child: MuiTestApp(
-        home: Navigator(
-          onGenerateRoute: (_) => MPageRoute<void>(
-            builder: (_) => ChangeNotifierProvider.value(
-              value: selector,
-              child: const Text('picker'),
-            ),
+    Widget app() => MuiTestApp(
+      home: Navigator(
+        onGenerateRoute: (_) => MPageRoute<void>(
+          builder: (_) => ChangeNotifierProvider.value(
+            value: selector,
+            child: const Text('picker'),
           ),
         ),
       ),
@@ -121,12 +118,7 @@ void main() {
       List<AssetEntity>? popped;
       final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
-        TranslationProvider(
-          child: MuiTestApp(
-            navigatorKey: navigatorKey,
-            home: const SizedBox.shrink(),
-          ),
-        ),
+        MuiTestApp(navigatorKey: navigatorKey, home: const SizedBox.shrink()),
       );
       final route = navigatorKey.currentState!.push<List<AssetEntity>>(
         MPageRoute(
@@ -183,12 +175,7 @@ void main() {
     );
     final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
-      TranslationProvider(
-        child: MuiTestApp(
-          navigatorKey: navigatorKey,
-          home: const SizedBox.shrink(),
-        ),
-      ),
+      MuiTestApp(navigatorKey: navigatorKey, home: const SizedBox.shrink()),
     );
     final route = navigatorKey.currentState!.push<List<AssetEntity>>(
       MPageRoute(

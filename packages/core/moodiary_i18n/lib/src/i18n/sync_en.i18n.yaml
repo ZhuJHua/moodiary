@@ -1,0 +1,496 @@
+cloudUpdate: Update the app to use this cloud.
+cloudRecovery: This cloud requires a recovery key. Update the app to continue.
+cloudLegacy: Cloud encryption needs an upgrade
+cloudUpgrade: Another device may be upgrading the cloud. Continue the upgrade when it stops.
+cloudWipe:
+  one: Cloud reset incomplete. 1 file remaining.
+  other: 'Cloud reset incomplete. {count} files remaining.'
+cloudMissing: Cloud index missing. Reset to upload the local copy again.
+cloudInvalid: Could not verify cloud state
+cloudAmbiguous: Encryption change incomplete
+cloudEnable: Finish enabling encryption
+cloudDisable: Finish disabling encryption
+cloudConflictMessage: The cloud uses a different key. Sync is paused.
+cloudMissingKeyMessage: The cloud key file is missing. Reset the cloud to upload data again from this device.
+cloudDowngradeMessage: Encryption is on for this device, but the cloud data is unencrypted.
+cloudAmbiguousTitle: Encryption status unknown
+cloudAmbiguousMessage: The last attempt to turn encryption on or off didn’t finish.
+cloudEnableTitle: Encryption incomplete
+cloudEnableMessage: Some files are still unencrypted. Sync is paused.
+cloudDisableTitle: Decryption incomplete
+cloudDisableMessage: Some files are still encrypted. Sync is paused.
+cloudUnlockFirst: Enter the encryption password to unlock the cloud first.
+cloudLegacyMessage: Upgrade to continue syncing.
+cloudLegacyUnlock: Enter the encryption password to unlock the cloud for the upgrade.
+cloudUploadAgain: Reset the cloud to upload data again from this device.
+cloudUpgradeTitle: Upgrade incomplete
+cloudWipeTitle: Cloud reset incomplete
+cloudWipeRemaining: 'Files left to delete: {count}.'
+cloudMissingTitle: Cloud index missing
+cloudCorruptTitle: Cloud manifest damaged
+cloudCorruptMessage: Sync stopped to prevent data loss. Reset the cloud to upload data again from this device.
+cloudUpdateTitle: App update required
+cloudUpdateMessage: A newer app version wrote this cloud data. Update the app before syncing.
+cloudRecoveryMessage: This cloud requires a recovery key. Update the app to continue.
+cloudWrapMessage: Other devices need this password to unlock the cloud.
+cloudResolve: Resolve
+cloudFinishDisable: Finish turning off
+cloudResumeEnable: Continue turning on
+cloudReset: '@:common.reset'
+cloudSet: Set
+cloudUpgradeAction: Upgrade
+cloudUpgradeIntro: Upgrade cloud encryption
+cloudPartial: 'Sync paused. Files that couldn’t be processed: {failed}.'
+cloudBusy: Processing…
+cloudNeedsAction: Action required
+cloudResetHint: Clear and upload again from this device; can replace the key
+cloudLocalHint: Keep the same password and key
+cloudRotateHint: Set a new password. The old password and key will stop working.
+cloudResetPlainHint: Remove the local key and sync without encryption
+keySetTitle: Set encryption password
+keySetSubtitle: Enter this password on other devices to unlock the cloud
+keyChangeTitle: Change encryption password
+keyChangeSubtitle: Enter the new password on other devices the next time they sync
+keyConfirm: Confirm password
+keyMismatch: Passwords don’t match
+cloudCleanup: Could not verify cleanup. Some plaintext files may remain.
+cloudOptions: Check the settings for all cloud destinations first.
+cloudDeferred:
+  one: 1 change deferred until entries close
+  other: '{count} changes deferred until entries close'
+cloudResend: Close the entries and send again.
+cloudPassword: Changing the password only rewraps the key. If you suspect your password was exposed, choose “Reset cloud” and then “Replace key”.
+keySaved: Encryption password set
+cloudResetPlain: Turn off encryption
+keyLocalOffMessage: This device will remove its key. Cloud data will stay unencrypted.
+cloudLocal: Keep local key
+cloudOther: Update the app on your other devices to keep syncing.
+cloudGuide:
+  one: The upgrade binds each file to its path to prevent substitution. It will download and re-encrypt 1 file. Use Wi-Fi, connect to power and keep the app in the foreground.
+  other: 'The upgrade binds each file to its path to prevent substitution. It will download and re-encrypt {count} files. Use Wi-Fi, connect to power and keep the app in the foreground.'
+cloudStart: Start upgrade
+cloudLater: Later
+cloudPause: Pause
+cloudDone: Upgrade complete
+cloudRejected:
+  one: 1 cloud file failed encryption checks
+  other: '{count} cloud files failed encryption checks'
+cloudSource: Save the files again on the original device or reset the cloud.
+cloudUnknown: Cloud encryption status unknown
+cloudAdopt: Unlock and use the cloud key
+cloudWrap: Set a password for this device’s key
+cloudRotate: Replace key
+cloudChanged: Cloud data changed. Check its status and try again.
+cloudRotateWarning: Replacing the key will cause a key conflict on your other cloud destinations.
+backupSyncWebdav: WebDAV
+backupSyncWebdavNoOption: '@:common.notConfigured'
+backupSyncWebdavOption: '@:common.configured'
+webdavOptionServer: Server address
+webdavOptionUsername: Username
+webdavOptionPassword: Password
+backupSyncS3: S3 / MinIO
+s3OptionEndpoint: Endpoint
+s3OptionRegion: Region
+s3OptionBucket: Bucket
+s3OptionAccessKey: Access key
+s3OptionSecretKey: Secret key
+s3OptionUseSsl: Use HTTPS
+sectionConnection: Connection
+sectionCredentials: Credentials
+sectionOptions: Options
+configClear: Clear settings
+configClearConfirmTitle: Clear settings?
+configClearConfirmMessage: Syncing with this backend stops. Entries on this device are untouched.
+configCleared: Settings cleared
+fieldRequired: '{field: String} is required'
+fieldOptional: Optional
+fieldInvalidUrl: "That address doesn't look right"
+pageTitle: Backup and sync
+cloudSection: Cloud sync
+method: Backend
+methodConfig: '{name} settings'
+notConfiguredTap: Not configured — tap to set up
+testConnection: Test the connection
+test: Test
+connectOk: Connected
+connectFailed: 'Could not connect: {error}'
+doneToast: 'Done: {message}'
+failedToast: 'Failed: {message}'
+stopping: Stopping…
+stop: Stop syncing
+stoppingSubtitle: Finishing the current item first
+stopSubtitle: Syncing in the background — tap to stop
+willStop: Will stop once the current item finishes
+syncNow: Sync now
+lastSync: 'Last synced: {time}'
+neverSynced: Never synced
+logEntry: Sync log
+logEntrySubtitle: Browse sync events by date
+lanSection: Local network
+lanSend: Send
+lanSendSubtitle: Send entries to a device on the same Wi-Fi
+lanReceive: Receive
+lanReceiveSubtitle: Wait for another device to send to this one
+encryptionSection: Encryption
+autoSection: Automatic sync
+autoSync: Sync automatically
+autoSyncSubtitle: Upload changes automatically and periodically check for changes from other devices
+pollInterval: Check interval
+pollIntervalSubtitle: "How often to pull other devices' changes in the background"
+pollIntervalNote: "How often a full two-way sync runs in the background. A shorter interval picks up other devices' changes sooner, but every poll takes the remote lock, reads the manifest and makes network requests — too short and you pay for it in traffic and battery, and may hit WebDAV / S3 rate limits or a temporary ban. 30 seconds is a sensible floor."
+networkSection: Network
+concurrency: Concurrent requests
+requestCount:
+  one: '{count} request'
+  other: '{count} requests'
+concurrencySubtitle: Upper bound on parallel network requests while syncing; lower it on a weak connection or against a rate-limited server
+concurrencyNote: 8 by default. Higher is faster, but may trip WebDAV / S3 rate limits or get connections refused.
+seconds: '{count}s'
+minutes: '{count} min'
+minutesSeconds: '{minutes} min {seconds}s'
+logToday: '@:common.today'
+logTodaySuffix: ' (today)'
+logClear: Clear the log
+logClearMessage: This deletes the in-memory event stream and every daily jsonl file. It cannot be undone.
+logEventCount:
+  one: 1 event
+  other: '{count} events'
+logEmpty: No sync events on this date
+logGroupCount: '{kind} · {count}'
+logDetail: Event details
+logCopy: '@:common.copy'
+kindSyncStart: Sync started
+kindSyncEnd: Sync finished
+kindManifestRead: Manifest read
+kindManifestWrite: Manifest written
+kindDiaryUpload: Entry uploaded
+kindDiaryDownload: Entry downloaded
+kindDiarySkip: Entry skipped
+kindDiaryTombstonePush: Entry deletion pushed
+kindDiaryTombstonePull: Entry deletion pulled
+kindCategoryUpload: Category uploaded
+kindTagUpload: Tag uploaded
+kindCategoryDownload: Category downloaded
+kindTagDownload: Tag downloaded
+kindCategorySkip: Category skipped
+kindTagSkip: Tag skipped
+kindCategoryTombstonePush: Category deletion pushed
+kindCategoryTombstonePull: Category deletion pulled
+kindPlaceUpload: Place uploaded
+kindPlaceDownload: Place downloaded
+kindPlaceSkip: Place skipped
+kindPlaceTombstonePush: Place deletion pushed
+kindPlaceTombstonePull: Place deletion pulled
+kindMediaUpload: Media uploaded
+kindMediaDownload: Media downloaded
+kindMediaSkip: Media skipped
+kindMediaDelete: Media deleted
+kindLockAcquire: Lock acquired
+kindLockRelease: Lock released
+kindKeyfileUpload: Keyfile upload
+kindKeyConflict: Cloud key conflict
+kindReCipher: Re-encryption
+kindError: Error
+directionPull: Pull
+directionPush: Push
+directionRestore: Restore
+directionReCipher: Re-encryption
+reasonUpToDate: Already up to date
+reasonRemoteNewer: Remote has newer edits
+reasonLocalNewer: Local has newer edits
+reasonOpenDiary: Entry is open
+reasonLocalMissing: Local file missing
+reasonProbeFailed: Remote state unknown
+reasonRemoteExists: Already on remote
+reasonLocalExists: Already on this device
+reasonRemoteMissing: Missing on remote
+reasonTakeover: Took over stale lock
+reasonExpiredLock: Cleared expired lock
+reasonCasVerified: Conditional write verified
+reasonCasUnsupported: Server ignores conditional writes
+reasonRenewFailed: Lease renewal failed
+reasonReleaseFailed: Lock release failed
+reasonDecodeFailed: Malformed remote object
+reasonUnknownTombstone: Unrecognized deletion record
+reasonStopped: Stopped
+reasonAborted: Aborted
+statusTitle: Sync status
+encrypted: encrypted
+notEncrypted: not encrypted
+statusFailed: Sync failed
+statusNoBackend: No sync backend configured
+statusNoBackendDetail: Set one up under Backup and sync
+statusSynced: Synced
+statusNever: Never synced
+rowDiary: Entries
+rowCategory: Categories
+rowTag: Tags
+rowMedia: '@:common.media'
+statusRunning: Syncing
+lanTransferEncrypted: Transfers are encrypted end to end
+lanSendTitle: Send over the local network
+lanSendIntro: Only what the other device is missing gets sent. Changes merge by last-modified time, so sending twice never duplicates anything.
+lanNearbyDevices: Nearby devices
+lanPeerIncompatible: 'Incompatible version · peer {version}'
+lanReceiverAddress: Receiver address
+lanAddressHint: Filled in when you pick a device above
+lanPin: Pairing code
+lanPinHint: The 6 digits shown on the receiving device
+lanSendAction: Send
+lanBadAddress: That address is not valid
+lanSearching: Searching — open the Receive page on the other device
+lanConnecting: Connecting…
+lanPacking: Preparing the data…
+lanUploading: Sending
+lanApplying: Waiting for the other device to save…
+lanSendUpToDate: The other device is already up to date. Nothing to send.
+lanSendCompletedUpToDate: Transfer complete. The other device is up to date.
+lanSendCompleted: 'Transfer complete: {diaries} · {categories} · {tags}'
+lanSentDiaries:
+  one: 1 entry
+  other: '{count} entries'
+lanSentCategories:
+  one: '{count} category'
+  other: '{count} categories'
+lanSentTags:
+  one: '{count} tag'
+  other: '{count} tags'
+lanSendDetailsSeparator: '; '
+lanSendCompletedWithDetails: '{base} ({details})'
+lanReceiveTitle: Receive over the local network
+lanStartFailed: 'Could not start receiving: {error}'
+lanPinCopied: Pairing code copied
+lanPinHelp: Enter it on the sending device · tap to copy
+lanAddressCopied: Address copied
+lanUpToDate: Already up to date — nothing changed
+lanReceivedDiaries(param=diary):
+  one: 1 entry
+  other: '{diary} entries'
+lanReceivedCategories(param=category):
+  one: 1 category
+  other: '{category} categories'
+lanReceivedTags(param=tag):
+  one: 1 tag
+  other: '{tag} tags'
+lanReceived: '@:sync.lanReceivedDiaries · @:sync.lanReceivedCategories · @:sync.lanReceivedTags'
+lanReceivedFailed: '{base} ({failed} failed)'
+lanWaiting: Waiting for the sender to connect…
+lanReceiving: Receiving
+lanSaving: Saving…
+lanDone: Received
+lanDonePartialHint: "Some content did not arrive. Check storage space and receive again; don't delete the sender's data until you've confirmed it's complete"
+lanDoneHint: You can keep receiving — the pairing code stays the same
+lanFailed: Receiving failed
+lanFailedHint: The pairing code is unchanged, so the sender can just retry
+lanLocalAddress: This device
+lanNoWifi: Not on Wi-Fi — this device has no address to show
+keyGuardTitle: Cloud data is encrypted
+keyGuardMessageMismatch: "This device's key doesn't match the cloud. Enter the cloud password."
+keyGuardMessage: Enter the encryption password to continue syncing.
+keyGuardHint: Encryption password
+keyGuardConfirm: Unlock
+keyNeedPassword: Enter a password
+keyConfigured: Unlocked
+e2eTitle: End-to-end encryption
+keyNew: New password
+keyChanged: Password changed
+keyEncryptCloudTitle: Encrypt cloud data?
+keyEncryptCloudMessage: Existing entries, categories and media in the cloud will be encrypted, with the key protected by your password.
+keyContinue: Continue
+keyWriteFailed: 'Could not write the key to the cloud: {error}'
+keyEncryptionOn: Encryption is on
+keyDecryptTitle: Turn off encryption?
+keyDecryptMessage: The cloud will be decrypted to plain text. When complete, this device will remove its key.
+keyEncryptionOff: Encryption is off
+keyProcessing: Working on the remote data
+keyPreparing: Preparing
+keyChangeAction: Change password
+keyMissingTitle: Cannot decrypt cloud
+keyResetAction: Reset cloud
+keyResetTitle: Reset cloud?
+keyResetMessage: Clears the cloud; local data is kept.
+keyResetConfirm: Clear and reset
+keyWiping: Clearing cloud
+keyWiped:
+  one: Cleared 1 file
+  other: 'Cleared {count} files'
+keyWipePartial(param=failed):
+  one: 1 file could not be deleted; reset again later
+  other: '{failed} files could not be deleted; reset again later'
+keyRemoteDecryptedTitle: "Cloud isn't encrypted"
+keyRemoteDecryptedEncrypt: Re-encrypt cloud data
+keyRemoteDecryptedTurnOff: Turn off encryption here
+errKeyConflict: The remote is encrypted with a different key that this device cannot open. Sync stopped so the remote key file is not overwritten.
+lanReceiveHint: The sender usually finds this device on its own; the address above can also be typed in by hand. Keep this page open while receiving.
+errKeyfileCorrupt: The remote key file is corrupt (not a JSON object)
+errManifestVersion: 'Backup format version mismatch: the data is v{remote}, this device supports v{local}. Open it with a matching version rather than letting this one overwrite it'
+errManifestEntriesCorrupt: "The backup manifest's entries field is corrupt (not an object); stopped to avoid losing entries"
+errDecryptFailed: Could not decrypt the file — the key may not match
+errManifestCorrupt: The remote manifest is corrupt (not a JSON object). Sync was stopped so remote entries are not lost.
+errManifestRace: Another device overwrote the manifest while it was being written; re-encryption was stopped
+errManifestRacePush: Another device overwrote the manifest while it was being written, so this push was stopped. Nothing was damaged locally or on the remote — try again.
+errKeyfileNoLocalCache: This device has no cached key file (keys.json). Set an encryption password in Backup and sync and try again.
+errMediaNameInvalid: 'Invalid media name, entry skipped: {name}'
+errNotBackup: Not a Moodiary backup file
+errLegacyBackup: This backup is from version 2.7.3 or earlier. Version 2.10.0 cannot import it. Restore it in 2.7.3, then upgrade to 2.9.2 to migrate your data.
+errBackupParse: 'Could not parse the backup file: {error}'
+errNotReceiver: That host is not a Moodiary receiver
+errVersionMismatchDetail: 'Version mismatch: sender {sender}, receiver {receiver}. Update Moodiary on both devices to the same version'
+errReceiverOffline: The other device is not receiving. Make sure its Receive page is open.
+errS3Config: Finish the S3 configuration first
+errWebdavConfig: Finish the WebDAV configuration first
+errWrongKeyPassword: Wrong password — the key file could not be unlocked
+errKdf: 'Key derivation failed: {error}'
+errLocked: Another device is syncing right now — try again shortly
+errMediaUpload: Some media files failed to upload, so this entry was skipped
+errNoUserKey: The remote files are encrypted but no user key is configured
+errReadRemote: 'Could not read the remote object ({key}): {error}'
+errCreateRemote: 'Could not create the remote object ({key}): {error}'
+errNoBackend: No sync backend configured
+uploading: 'Uploading / exporting: {backend}'
+downloading: 'Downloading / importing: {backend}'
+syncing: 'Syncing: {backend}'
+pendingSummary: 'Syncing from the cloud: {parts}'
+pendingNew: '{count} to download'
+pendingUpdate: '{count} to update'
+warnRemoteEmpty: The remote is empty — nothing has been uploaded yet
+warnFailedSkipped:
+  one: 1 item failed and was skipped
+  other: '{count} items failed and were skipped'
+warnMediaFailed:
+  one: 1 media file could not be downloaded; images or audio may be missing from that entry
+  other: '{count} media files could not be downloaded; images or audio may be missing from those entries'
+warnStopped: Stopped by you — the rest will continue on the next sync
+warnFailedCount: '{count} failed'
+reCipherSummaryDiaries(param=diary):
+  one: 1 entry
+  other: '{diary} entries'
+reCipherSummaryCategories(param=category):
+  one: 1 category
+  other: '{category} categories'
+reCipherSummaryTags(param=tag):
+  one: 1 tag
+  other: '{tag} tags'
+reCipherSummaryMedia(param=media):
+  one: 1 file
+  other: '{media} files'
+reCipherSummary: '@:sync.reCipherSummaryDiaries + @:sync.reCipherSummaryCategories + @:sync.reCipherSummaryTags + @:sync.reCipherSummaryMedia ({ms}ms)'
+reCipherFailedSuffix(param=failed):
+  one: |-
+    {base}
+    1 object failed and was skipped
+  other: |-
+    {base}
+    {failed} objects failed and were skipped
+stepPrepare: Preparing
+stepDiary: 'Entry {id}'
+stepCategory: 'Category {id}'
+stepTag: 'Tag {id}'
+stepPlace: 'Place {id}'
+stepMediaInfo: 'Media record {id}'
+stepMedia: 'Media {ref}'
+stepManifest: Writing the manifest
+statusPartial: Sync incomplete
+summaryUpToDate: Nothing to sync
+summaryUploadedDiaries:
+  one: 1 entry uploaded
+  other: '{count} entries uploaded'
+summaryUploadedCategories:
+  one: 1 category uploaded
+  other: '{count} categories uploaded'
+summaryUploadedTags:
+  one: 1 tag uploaded
+  other: '{count} tags uploaded'
+summaryDownloadedDiaries:
+  one: 1 entry downloaded
+  other: '{count} entries downloaded'
+summaryDownloadedCategories:
+  one: 1 category downloaded
+  other: '{count} categories downloaded'
+summaryDownloadedTags:
+  one: 1 tag downloaded
+  other: '{count} tags downloaded'
+summaryMedia:
+  one: 1 media file
+  other: '{count} media files'
+lanAuthLocked: Too many incorrect pairing codes. This session is locked — start receiving again to get a new code.
+errWriteRemote: 'Failed to write remote object ({key}): {error}'
+errDeleteRemote: 'Failed to delete remote object ({key}): {error}'
+errListRemote: 'Failed to list remote objects: {error}'
+errStatRemote: 'Failed to query remote object ({key}): {error}'
+errBucketMissing: 'Bucket “{bucket}” does not exist'
+elapsedSeconds: '{seconds}s'
+pendingLocal:
+  one: 1 entry waiting to upload
+  other: '{count} entries waiting to upload'
+healthConnected: Connected
+healthUnreachable: 'Cannot reach {backend}'
+healthAuthFailed: Username or password no longer works
+healthKeyConflict: Remote key differs from this device
+healthUnreachableShort: unreachable
+healthAuthFailedShort: credentials rejected
+healthKeyConflictShort: key conflict
+healthSince: 'since {time}'
+reasonRecovered: Remote reachable again
+logFilterProblems: Problems only
+logRunInterrupted: Interrupted
+logRunStopped: Stopped
+logRunFailed: Failed
+logRunPartial: Incomplete
+logRunUpToDate: Up to date
+directionSync: Sync
+elapsedMillis: '{ms} ms'
+consoleTitle: Sync
+autoSyncEvery: 'Auto sync · every {interval}'
+autoSyncOff: Auto sync is off
+nextPollIn: 'in {minutes} min {seconds}s'
+nextPollInSeconds: 'in {seconds}s'
+remoteCount: 'remote {count}'
+logHealth: Connection
+lastSuccess: 'last success {time}'
+pullToSync: Pull to sync
+releaseToSync: Release to sync
+pullUpToDate: Up to date
+pullSynced: Synced
+pullSyncedCount:
+  one: 'Synced {count} item'
+  other: 'Synced {count} items'
+pullPartial: Partially synced
+pullStopped: Sync stopped
+pullFailed: Sync failed
+pullUnreachable: Unable to connect
+pullBusy: Sync in progress
+statusSyncing: Syncing…
+remoteOverview: Remote overview
+eventHistory: Sync history
+editKeyAfterSync: Encryption settings can be changed after syncing
+openSettings: Backup and sync settings…
+checkedAt: 'Next check {time}'
+viewLiveLog: View live log
+statusOffline: Offline
+offlineHint: Entries are saved locally and will sync when you reconnect.
+localOnlyHint: Entries are saved locally.
+reconnectAction: Check connection again
+useLanSync: Sync over LAN
+retrySync: Retry sync
+viewSyncLog: View sync log
+checkServerConfig: Check server settings…
+statusAttention: Action needed
+openEncryptionSettings: Encryption and sync settings
+statusOff: Sync off
+lanPairSection: Connection and pairing
+lanInfoSection: Connection details
+lanCopyAddress: Copy address
+lanCopyPin: Copy pairing code
+lanPairHint: Enter these six digits on the sending device’s LAN send page to begin.
+localArchiveBackend: Local backup
+healthStatusSince: '{status} ({time})'
+errLanPinMismatch: Incorrect pairing code
+errLanPeerBusy: The other device is busy, try again in a moment
+errLanPeerFailedStatus: 'The other device failed ({status})'
+errLanPeerFailedDetail: 'The other device failed: {detail}'
+errLanUploadInterrupted: Transfer interrupted — make sure the other device is still on the receive screen and try again
+errLanTimeout: Connection timed out — check the address and network
+errLanUnreachable: "Couldn't reach the other device — make sure both devices are on the same Wi-Fi"
+errLanNetwork: 'Network error: {message}'
+errLanUnknownEndpoint: Unknown endpoint

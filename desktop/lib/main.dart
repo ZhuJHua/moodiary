@@ -51,7 +51,7 @@ class _MainWindowRoot extends StatelessWidget {
         builder: (_, child) => WindowFrame(showDivider: false, child: child!),
         onQuit: desktopWindow.requestExit,
       ),
-      child: TranslationProvider(child: const DesktopApp()),
+      child: const DesktopApp(),
     );
   }
 }
@@ -84,6 +84,7 @@ class _DesktopAppState extends ConsumerState<DesktopApp> {
 
   @override
   Widget build(BuildContext context) {
+    final appLocale = ref.watch(appLocaleProvider);
     final settings = ref.watch(appSettingsControllerProvider);
     final palette = ref.watch(kvValueProvider(MoodiaryKVs.moodPalette));
     final router = ref.watch(appRouterProvider);
@@ -94,8 +95,9 @@ class _DesktopAppState extends ConsumerState<DesktopApp> {
       routerConfig: router,
       debugShowCheckedModeBanner: false,
       theme: theme,
-      locale: TranslationProvider.of(context).flutterLocale,
-      supportedLocales: AppLocaleUtils.supportedLocales,
+      locale: appLocale.flutterLocale,
+      localizationsDelegates: const [GlobalAppLocalizations.delegate],
+      supportedLocales: GlobalAppLocalizations.supportedLocales,
       builder: (context, child) => MoodPaletteScope(
         palette: MoodPalette.fromName(palette),
         child: DesktopWorkspace(router: router, child: child!),

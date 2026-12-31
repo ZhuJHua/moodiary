@@ -160,9 +160,9 @@ void main() {
       final db = MoodiaryDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
       final tags = TagRepository(db);
-      addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
+      addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
       for (final locale in AppLocale.values) {
-        await LocaleSettings.setLocale(locale);
+        AppLocaleController.setLocale(locale);
         final backend = FakeRemoteBackend();
         final legacy = {
           'positive': DiaryMood.good,

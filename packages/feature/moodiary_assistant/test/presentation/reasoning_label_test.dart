@@ -4,7 +4,7 @@ import 'package:moodiary_assistant/src/presentation/widget/reasoning_label.dart'
 import 'package:moodiary_i18n/moodiary_i18n.dart';
 
 void main() {
-  setUpAll(() => LocaleSettings.setLocale(AppLocale.zh));
+  setUpAll(() => AppLocaleController.setLocale(AppLocale.zh));
 
   test('已知档位映射成中文', () {
     expect(reasoningLevelLabel('low', l10n), '低');

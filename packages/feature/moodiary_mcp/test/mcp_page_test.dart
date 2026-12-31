@@ -56,7 +56,6 @@ class _McpKeepAlive extends Fake implements McpKeepAlive {
 void main() {
   late _McpService service;
 
-  setUpAll(setupPluralResolvers);
   setUp(() {
     service = _McpService();
     KVStore.installForTesting(MemoryKVStorage());
@@ -119,31 +118,29 @@ void main() {
             mcpServiceProvider.overrideWithValue(service),
             mcpServerStateProvider.overrideWith(() => state),
           ],
-          child: TranslationProvider(
-            child: const MuiTestApp(
-              density: MuiDensity.pointer(),
-              brightness: .dark,
-              home: DesktopMcpPage(),
-            ),
+          child: const MuiTestApp(
+            density: MuiDensity.pointer(),
+            brightness: .dark,
+            home: DesktopMcpPage(),
           ),
         ),
       );
       state.failWithBusyPort();
       await tester.pumpAndSettle();
-      expect(find.text(l10n.app.mcpPortConflict(port: 54321)), findsOneWidget);
-      expect(find.text(l10n.app.mcpCopyConfigShort), findsNothing);
+      expect(find.text(l10n.mcp.portConflict(port: 54321)), findsOneWidget);
+      expect(find.text(l10n.mcp.copyConfigShort), findsNothing);
       state.stop();
       await tester.pumpAndSettle();
-      expect(find.text(l10n.app.mcpStatusStopped), findsOneWidget);
-      expect(find.text(l10n.app.mcpCopyConfigShort), findsOneWidget);
+      expect(find.text(l10n.mcp.statusStopped), findsOneWidget);
+      expect(find.text(l10n.mcp.copyConfigShort), findsOneWidget);
       state.run();
       await tester.pumpAndSettle();
-      expect(find.text(l10n.app.mcpStatusRunning), findsOneWidget);
+      expect(find.text(l10n.mcp.statusRunning), findsOneWidget);
       expect(find.text('http://127.0.0.1:8765/mcp'), findsOneWidget);
-      await tester.tap(find.text(l10n.app.mcpLanTitle));
+      await tester.tap(find.text(l10n.mcp.lanTitle));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text(l10n.app.mcpLanConfirmMessage), findsOneWidget);
+      expect(find.text(l10n.mcp.lanConfirmMessage), findsOneWidget);
       final warning = find.byIcon(LucideIcons.triangleAlert);
       expect(
         tester.widget<Icon>(warning).color,
@@ -152,11 +149,11 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(MoodiaryKVs.mcpAllowLan.get(), isFalse);
-      await tester.ensureVisible(find.text(l10n.app.mcpTokenTitle));
-      await tester.tap(find.text(l10n.app.mcpTokenTitle));
+      await tester.ensureVisible(find.text(l10n.mcp.tokenTitle));
+      await tester.tap(find.text(l10n.mcp.tokenTitle));
       await tester.pumpAndSettle();
       expect(find.text('sample-token'), findsOneWidget);
-      expect(find.text(l10n.app.mcpTokenHint), findsOneWidget);
+      expect(find.text(l10n.mcp.tokenHint), findsOneWidget);
     },
   );
 
@@ -164,7 +161,8 @@ void main() {
     testWidgets('${locale.name} shows details only for a busy port', (
       tester,
     ) async {
-      await tester.runAsync(() => LocaleSettings.setLocale(locale));
+      AppLocaleController.setLocale(locale);
+      addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
       await tester.binding.setSurfaceSize(const Size(400, 1400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final state = _ServerState();
@@ -176,25 +174,23 @@ void main() {
             mcpKeepAliveProvider.overrideWithValue(_McpKeepAlive()),
             mcpServerStateProvider.overrideWith(() => state),
           ],
-          child: TranslationProvider(
-            child: MuiTestApp(
-              locale: locale.flutterLocale,
-              home: const MobileMcpPage(),
-            ),
+          child: MuiTestApp(
+            locale: locale.flutterLocale,
+            home: const MobileMcpPage(),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(l10n.app.mcpStatusFailedTitle), findsOneWidget);
+      expect(find.text(l10n.mcp.statusFailedTitle), findsOneWidget);
       expect(find.text(l10n.common.loadFailed), findsNothing);
       final textCount = find.byType(Text).evaluate().length;
 
       state.failWithBusyPort();
       await tester.pumpAndSettle();
 
-      expect(find.text(l10n.app.mcpStatusFailedTitle), findsOneWidget);
-      expect(find.text(l10n.app.mcpPortInUse(port: 54321)), findsOneWidget);
+      expect(find.text(l10n.mcp.statusFailedTitle), findsOneWidget);
+      expect(find.text(l10n.mcp.portInUse(port: 54321)), findsOneWidget);
       expect(find.byType(Text), findsNWidgets(textCount + 1));
       expect(tester.takeException(), isNull);
     });

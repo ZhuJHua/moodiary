@@ -5,13 +5,12 @@
 // ignore_for_file: type=lint, unused_import
 // dart format off
 
-import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:slang/generated.dart';
 import 'strings.g.dart';
 
 // Path: <root>
-class MuiLocalizationsDataEn extends MuiLocalizationsData with BaseTranslations<MuiLocale, MuiLocalizationsData> {
+class MuiLocalizationsDataEn with BaseTranslations<MuiLocale, MuiLocalizationsData> implements MuiLocalizationsData {
 	/// You can call this constructor and build your own translation instance of this locale.
 	/// Constructing via the enum [MuiLocale.build] is preferred.
 	MuiLocalizationsDataEn({Map<String, Node>? overrides, PluralResolver? cardinalResolver, PluralResolver? ordinalResolver, TranslationMetadata<MuiLocale, MuiLocalizationsData>? meta})
@@ -21,8 +20,7 @@ class MuiLocalizationsDataEn extends MuiLocalizationsData with BaseTranslations<
 		    overrides: overrides ?? {},
 		    cardinalResolver: cardinalResolver,
 		    ordinalResolver: ordinalResolver,
-		  ),
-		  super(cardinalResolver: cardinalResolver, ordinalResolver: ordinalResolver);
+		  );
 
 	/// Metadata for the translations of <en>.
 	final TranslationMetadata<MuiLocale, MuiLocalizationsData> _meta;
@@ -64,8 +62,10 @@ class MuiLocalizationsDataEn extends MuiLocalizationsData with BaseTranslations<
 	@override String get selectDate => 'Select date';
 	@override String get selectDateRange => 'Select date range';
 	@override String get selectAnotherDate => 'Select another date';
-	@override String get selectedSingleDay => '1 day';
-	@override String selectedDays({required int count}) => '${count} days';
+	@override String selectedDays({required int count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count,
+		one: '1 day',
+		other: '${count} days',
+	);
 	@override String get inRange => 'In range';
 	@override String get today => 'Today';
 	@override String get invalidDate => 'Enter a date within the allowed range';

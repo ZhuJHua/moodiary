@@ -141,9 +141,9 @@ void main() {
     );
   });
 
-  test('cached summaries follow language changes in stored records', () async {
-    final locale = LocaleSettings.currentLocale;
-    addTearDown(() => LocaleSettings.setLocale(locale));
+  test('cached summaries follow language changes in stored records', () {
+    final locale = AppLocaleController.currentLocale;
+    addTearDown(() => AppLocaleController.setLocale(locale));
     final call = AssistantToolCall(
       callId: 'read',
       name: 'get_diary',
@@ -156,7 +156,7 @@ void main() {
       done: true,
     );
     for (final locale in [AppLocale.en, AppLocale.zh]) {
-      await LocaleSettings.setLocale(locale);
+      AppLocaleController.setLocale(locale);
       AssistantToolRegistry.prepare(call);
       expect(
         AssistantToolRegistry.summaryOf(call),

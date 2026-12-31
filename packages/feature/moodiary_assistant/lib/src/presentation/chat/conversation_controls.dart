@@ -313,20 +313,19 @@ Future<void> showAddContextMenu(
   required VoidCallback onPickFile,
   VoidCallback? onPickImage,
 }) async {
-  final a = l10n.assistant;
   final selected = await MMenu.show<AssistantContextAction>(
     anchorContext,
     entries: [
-      MMenuHeader(a.addContextTitle),
+      MMenuHeader(l10n.assistant.addContextTitle),
       MMenuEntry(
         value: .file,
-        label: a.addContextFile,
+        label: l10n.assistant.addContextFile,
         icon: LucideIcons.paperclip,
       ),
       if (onPickImage != null)
         MMenuEntry(
           value: .image,
-          label: a.addContextImage,
+          label: l10n.assistant.addContextImage,
           icon: LucideIcons.image,
         ),
     ],
@@ -346,18 +345,17 @@ Future<void> compactConversationWithFeedback(
   Translations l10n, {
   required bool Function() isMounted,
 }) async {
-  final a = l10n.assistant;
   final result = await conversation.compact();
   if (!isMounted()) return;
   switch (result) {
     case null:
       return;
     case .nothing:
-      toast.info(message: a.compactNothing);
+      toast.info(message: l10n.assistant.compactNothing);
     case .failed:
-      toast.error(message: a.compactFailed);
+      toast.error(message: l10n.assistant.compactFailed);
     case .compacted:
-      toast.success(message: a.compactedNow);
+      toast.success(message: l10n.assistant.compactedNow);
   }
 }
 

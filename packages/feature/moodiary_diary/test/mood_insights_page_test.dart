@@ -138,12 +138,6 @@ void main() {
     },
   );
 
-  setUpAll(() async {
-    setupPluralResolvers();
-    // Load deferred translations outside the widget tests' fake async clock.
-    await LocaleSettings.setLocale(AppLocale.en);
-    await LocaleSettings.setLocale(AppLocale.zh);
-  });
   late _Repository repository;
   late _Diaries diaries;
   late List<Override> overrides;
@@ -161,8 +155,8 @@ void main() {
       'desktop filters hydrated entries and drills into days and periods (narrow: $narrow)',
       (tester) async {
         if (narrow) {
-          await LocaleSettings.setLocale(AppLocale.en);
-          addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
+          AppLocaleController.setLocale(AppLocale.en);
+          addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
         }
         tester.view.physicalSize = narrow
             ? const Size(810, 560)
@@ -265,8 +259,8 @@ void main() {
         _testWidgets('$locale $brightness $palette calendar footer scale', (
           tester,
         ) async {
-          await LocaleSettings.setLocale(locale);
-          addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
+          AppLocaleController.setLocale(locale);
+          addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
           tester.view.physicalSize = const Size(390, 844);
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.resetPhysicalSize);
@@ -435,8 +429,8 @@ void main() {
       _testWidgets('$locale $scope $start header labels and picker target', (
         tester,
       ) async {
-        await LocaleSettings.setLocale(locale);
-        addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
+        AppLocaleController.setLocale(locale);
+        addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
         var picked = false;
         MoodInsightsScope? changed;
         await tester.pumpWidget(
@@ -478,8 +472,8 @@ void main() {
 
     for (final scale in [1.0, 3.0]) {
       _testWidgets('$locale header fits at text scale $scale', (tester) async {
-        await LocaleSettings.setLocale(locale);
-        addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
+        AppLocaleController.setLocale(locale);
+        addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
         await tester.pumpWidget(
           muiTestApp(
             MediaQuery(
@@ -519,8 +513,8 @@ void main() {
     }
 
     _testWidgets('$locale empty, error and retry states', (tester) async {
-      await LocaleSettings.setLocale(locale);
-      addTearDown(() => LocaleSettings.setLocale(AppLocale.zh));
+      AppLocaleController.setLocale(locale);
+      addTearDown(() => AppLocaleController.setLocale(AppLocale.zh));
       await tester.pumpWidget(
         muiTestApp(
           const MobileMoodInsightsPage(),

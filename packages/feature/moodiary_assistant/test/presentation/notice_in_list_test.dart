@@ -5,7 +5,6 @@ import 'package:moodiary_assistant/src/data/chat_repository.dart';
 import 'package:moodiary_assistant/src/presentation/chat/assistant_notice.dart';
 import 'package:moodiary_assistant/src/presentation/chat/chat_list.dart';
 import 'package:moodiary_components/moodiary_components.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:mui/testing.dart';
 
 AssistantTurn _turn(String id, {required bool fromUser}) => AssistantTurn(
@@ -39,72 +38,69 @@ void main() {
     bool keyByText = false,
     ValueNotifier<double>? width,
   }) {
-    return TranslationProvider(
-      child: MuiTestApp(
-        locale: const Locale('zh'),
-        home: MScaffold(
-          body: Center(
-            child: ValueListenableBuilder<double>(
-              valueListenable: width ?? ValueNotifier(400),
-              builder: (context, w, child) =>
-                  SizedBox(width: w, height: 600, child: child),
-              child: AssistantChatList(
-                key: listKey,
-                controller: controller,
-                scrollController: scroll,
-                bottomPadding: 80,
-                itemBuilder: (context, item, index) {
-                  if (item.id == 'pair') {
-                    return Column(
-                      crossAxisAlignment: .start,
-                      children: [
-                        for (final k in const ['a', 'b'])
-                          AssistantNotice(
-                            stateKey: k,
-                            icon: LucideIcons.brain,
-                            kind: '块 $k',
-                            detail: (context) => SizedBox(
-                              key: ValueKey<String>('detail-$k'),
-                              height: detailHeight,
-                              width: 200,
-                            ),
+    return MuiTestApp(
+      locale: const Locale('zh'),
+      home: MScaffold(
+        body: Center(
+          child: ValueListenableBuilder<double>(
+            valueListenable: width ?? ValueNotifier(400),
+            builder: (context, w, child) =>
+                SizedBox(width: w, height: 600, child: child),
+            child: AssistantChatList(
+              key: listKey,
+              controller: controller,
+              scrollController: scroll,
+              bottomPadding: 80,
+              itemBuilder: (context, item, index) {
+                if (item.id == 'pair') {
+                  return Column(
+                    crossAxisAlignment: .start,
+                    children: [
+                      for (final k in const ['a', 'b'])
+                        AssistantNotice(
+                          stateKey: k,
+                          icon: LucideIcons.brain,
+                          kind: '块 $k',
+                          detail: (context) => SizedBox(
+                            key: ValueKey<String>('detail-$k'),
+                            height: detailHeight,
+                            width: 200,
                           ),
-                      ],
-                    );
-                  }
-                  if (item.id.startsWith('notice')) {
-                    return AssistantNotice(
-                      key: keyByText
-                          ? ValueKey((item as AssistantTurn).text)
-                          : null,
-                      stateKey: 'thinking',
-                      icon: LucideIcons.brain,
-                      kind: item.id == 'notice' ? '已思考 6 秒' : '块 ${item.id}',
-                      summary: '摘要',
-                      detail: themedDetail
-                          ? (context) => Text(
-                              List.filled(40, '思考过程的一行文字').join('\n'),
-                              key: ValueKey<String>('detail-${item.id}'),
-                              style:
-                                  context.theme.typography.bodySmall.textMuted,
-                            )
-                          : (context) => SizedBox(
-                              key: ValueKey<String>('detail-${item.id}'),
-                              height: detailHeight,
-                              width: 200,
-                            ),
-                    );
-                  }
-                  return SizedBox(
-                    key: ValueKey<String>('box-${item.id}'),
-                    height: 60,
-                    width: 200,
+                        ),
+                    ],
                   );
-                },
-                scrollToBottomBuilder: (context, visible, onTap) => visible
-                    ? const SizedBox(key: ValueKey('to-bottom'))
-                    : const SizedBox.shrink(),
-              ),
+                }
+                if (item.id.startsWith('notice')) {
+                  return AssistantNotice(
+                    key: keyByText
+                        ? ValueKey((item as AssistantTurn).text)
+                        : null,
+                    stateKey: 'thinking',
+                    icon: LucideIcons.brain,
+                    kind: item.id == 'notice' ? '已思考 6 秒' : '块 ${item.id}',
+                    summary: '摘要',
+                    detail: themedDetail
+                        ? (context) => Text(
+                            List.filled(40, '思考过程的一行文字').join('\n'),
+                            key: ValueKey<String>('detail-${item.id}'),
+                            style: context.theme.typography.bodySmall.textMuted,
+                          )
+                        : (context) => SizedBox(
+                            key: ValueKey<String>('detail-${item.id}'),
+                            height: detailHeight,
+                            width: 200,
+                          ),
+                  );
+                }
+                return SizedBox(
+                  key: ValueKey<String>('box-${item.id}'),
+                  height: 60,
+                  width: 200,
+                );
+              },
+              scrollToBottomBuilder: (context, visible, onTap) => visible
+                  ? const SizedBox(key: ValueKey('to-bottom'))
+                  : const SizedBox.shrink(),
             ),
           ),
         ),

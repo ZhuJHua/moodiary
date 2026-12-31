@@ -66,29 +66,27 @@ void main() {
     var runs = 0;
     Future<void> show(MigrationPhase phase) async {
       await tester.pumpWidget(
-        TranslationProvider(
-          child: MuiTestApp(
-            density: const MuiDensity.pointer(),
-            brightness: .dark,
-            home: WindowFrame(
-              showDivider: false,
-              child: DesktopMigrationContent(
-                view: MigrationView(
-                  phase: phase,
-                  stages: const [MigrationStage.editor, MigrationStage.content],
-                  completed: const {MigrationStage.editor},
-                  active: phase == .running ? MigrationStage.content : null,
-                  failed: phase == .failed ? MigrationStage.content : null,
-                  done: 84,
-                  total: 128,
-                  failures: 0,
-                  diaries: 128,
-                  categories: 6,
-                  start: () {
-                    runs++;
-                  },
-                  shareLog: null,
-                ),
+        MuiTestApp(
+          density: const MuiDensity.pointer(),
+          brightness: .dark,
+          home: WindowFrame(
+            showDivider: false,
+            child: DesktopMigrationContent(
+              view: MigrationView(
+                phase: phase,
+                stages: const [MigrationStage.editor, MigrationStage.content],
+                completed: const {MigrationStage.editor},
+                active: phase == .running ? MigrationStage.content : null,
+                failed: phase == .failed ? MigrationStage.content : null,
+                done: 84,
+                total: 128,
+                failures: 0,
+                diaries: 128,
+                categories: 6,
+                start: () {
+                  runs++;
+                },
+                shareLog: null,
               ),
             ),
           ),
@@ -98,19 +96,19 @@ void main() {
     }
 
     await show(.landing);
-    await tester.tap(find.text(l10n.editor.migrationStart));
+    await tester.tap(find.text(l10n.migration.start));
     await show(.running);
     expect(find.text('84 / 128'), findsOneWidget);
     expect(
       tester.widget<MProgressBar>(find.byType(MProgressBar)).value,
       84 / 128,
     );
-    expect(find.text(l10n.editor.migrationWaiting), findsOneWidget);
+    expect(find.text(l10n.migration.waiting), findsOneWidget);
     expect(find.byType(MListDivider), findsNWidgets(2));
     await show(.failed);
-    await tester.tap(find.text(l10n.editor.migrationRetry));
+    await tester.tap(find.text(l10n.migration.retry));
     expect(runs, 2);
     await show(.done);
-    expect(find.text(l10n.editor.migrationEnter), findsOneWidget);
+    expect(find.text(l10n.migration.enter), findsOneWidget);
   });
 }

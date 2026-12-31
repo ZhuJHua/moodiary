@@ -136,8 +136,7 @@ bool _triggersFullTest(String path) =>
     path == '.fvmrc' ||
     path == '.github/workflows/quality.yml' ||
     path.startsWith('third_party/') ||
-    path.startsWith('tool/') ||
-    path.startsWith('i18n/');
+    path.startsWith('tool/');
 
 Future<List<String>?> _affectedPackages(
   String ref,

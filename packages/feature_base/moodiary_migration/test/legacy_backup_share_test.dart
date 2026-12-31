@@ -81,25 +81,23 @@ void main() {
         overrides: [
           legacyDataExporterProvider.overrideWithValue(_Exporter(archive)),
         ],
-        child: TranslationProvider(
-          child: MuiTestApp(
-            home: TransferScope(
-              register: (kind, {cancel, progress}) {
-                expect(kind, TransferKind.backup);
-                cancelTransfer = cancel;
-                return () => cancelTransfer = null;
-              },
-              child: desktop
-                  ? DesktopMigrationPage(resumeStartup: () async {})
-                  : MobileMigrationPage(resumeStartup: () async {}),
-            ),
+        child: MuiTestApp(
+          home: TransferScope(
+            register: (kind, {cancel, progress}) {
+              expect(kind, TransferKind.backup);
+              cancelTransfer = cancel;
+              return () => cancelTransfer = null;
+            },
+            child: desktop
+                ? DesktopMigrationPage(resumeStartup: () async {})
+                : MobileMigrationPage(resumeStartup: () async {}),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
     final generate = tester.widget<MButton>(
-      buttons(.filled, l10n.editor.legacyExport),
+      buttons(.filled, l10n.migration.legacyExport),
     );
     await tester.runAsync(generate.onPressed! as Future<void> Function());
     await tester.pumpAndSettle();
@@ -128,8 +126,8 @@ void main() {
     await generateArchive(tester, desktop: true);
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final share = buttons(.filled, l10n.editor.legacyShare);
-    final confirmation = buttons(.filled, l10n.editor.legacyShareConfirmed);
+    final share = buttons(.filled, l10n.migration.legacyShare);
+    final confirmation = buttons(.filled, l10n.migration.legacyShareConfirmed);
     await tester.tap(share);
     await tester.pumpAndSettle();
     expect(confirmation, findsNothing);
@@ -161,7 +159,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final share = tester.widget<MButton>(
-        buttons(.filled, l10n.editor.legacyShare),
+        buttons(.filled, l10n.migration.legacyShare),
       );
       await tester.runAsync(() async {
         final source = _PausedArchive();
@@ -184,7 +182,10 @@ void main() {
       expect(cancelTransfer, isNull);
       expect(output.existsSync(), isFalse);
       expect(staging.existsSync(), isFalse);
-      expect(buttons(.filled, l10n.editor.legacyShareConfirmed), findsNothing);
+      expect(
+        buttons(.filled, l10n.migration.legacyShareConfirmed),
+        findsNothing,
+      );
     },
   );
 
@@ -207,10 +208,13 @@ void main() {
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       await generateArchive(tester);
-      final share = buttons(.filled, l10n.editor.legacyShare);
-      final confirmation = buttons(.filled, l10n.editor.legacyShareConfirmed);
+      final share = buttons(.filled, l10n.migration.legacyShare);
+      final confirmation = buttons(
+        .filled,
+        l10n.migration.legacyShareConfirmed,
+      );
       expect(buttons(.filled), findsOneWidget);
-      expect(buttons(.outlined, l10n.editor.legacyAbandon), findsOneWidget);
+      expect(buttons(.outlined, l10n.migration.legacyAbandon), findsOneWidget);
       expect(buttons(.outlined), findsOneWidget);
       expect(confirmation, findsNothing);
       await tester.tap(share);
@@ -218,19 +222,19 @@ void main() {
       expect(confirmation, findsNothing);
       shareResult.complete(result);
       await tester.pumpAndSettle();
-      expect(find.text(l10n.editor.legacyGenerated), findsOneWidget);
+      expect(find.text(l10n.migration.legacyGenerated), findsOneWidget);
       if (result.isEmpty) {
         expect(confirmation, findsNothing);
         return;
       }
       expect(confirmation, findsOneWidget);
-      expect(buttons(.outlined, l10n.editor.legacyShare), findsOneWidget);
+      expect(buttons(.outlined, l10n.migration.legacyShare), findsOneWidget);
       await tester.ensureVisible(confirmation);
       await tester.tap(confirmation);
       await tester.pumpAndSettle();
-      expect(find.text(l10n.editor.legacySaved), findsOneWidget);
+      expect(find.text(l10n.migration.legacySaved), findsOneWidget);
       expect(
-        find.text(l10n.editor.legacySharedVerified(name: 'backup.zip')),
+        find.text(l10n.migration.legacySharedVerified(name: 'backup.zip')),
         findsOneWidget,
       );
     });

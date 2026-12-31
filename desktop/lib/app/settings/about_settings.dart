@@ -88,7 +88,7 @@ class _DesktopAboutSettingsPageState
               external: true,
               onTap: () => launchUrl(
                 Uri.parse(
-                  Localizations.localeOf(context).languageCode == 'zh'
+                  context.l10n.$meta.locale == AppLocale.zh
                       ? 'https://docs.moodiary.net/zh/privacy-policy.html'
                       : 'https://docs.moodiary.net/privacy-policy.html',
                 ),

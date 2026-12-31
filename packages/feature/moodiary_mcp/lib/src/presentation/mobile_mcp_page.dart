@@ -62,7 +62,7 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
     final state = ref.watch(mcpServerStateProvider);
     final lan = ref.watch(kvValueProvider(MoodiaryKVs.mcpAllowLan));
     return MScaffold(
-      appBar: MAppBar(title: Text(context.l10n.app.mcpPageTitle)),
+      appBar: MAppBar(title: Text(context.l10n.mcp.pageTitle)),
       body: CustomScrollView(
         slivers: [
           SliverPadding(
@@ -72,7 +72,7 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
           SliverPadding(
             padding: const .symmetric(horizontal: 8),
             sliver: MSliverSettingGroup(
-              title: context.l10n.app.mcpGroupSettings,
+              title: context.l10n.mcp.groupSettings,
               children: _settingTiles(context, state, lan),
             ),
           ),
@@ -83,7 +83,7 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
   }
 
   Widget _panel(BuildContext context, McpServerState state, bool lan) {
-    final l10n = context.l10n.app;
+    final l10n = context.l10n;
     final local = controller.localUri(state);
     final lanUri = lan ? controller.lanUri(state) : null;
     return MSurface(
@@ -93,12 +93,12 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
           _header(context, state, lan),
           const MDivider(space: 1, indent: 18, endIndent: 18),
           const Gap(6),
-          _addressRow(context, l10n.mcpAddressLocal, local),
+          _addressRow(context, l10n.mcp.addressLocal, local),
           _addressRow(
             context,
-            l10n.mcpAddressLan,
+            l10n.mcp.addressLan,
             lanUri,
-            placeholder: lan ? l10n.mcpNoWifi : l10n.mcpLanOff,
+            placeholder: lan ? l10n.mcp.noWifi : l10n.mcp.lanOff,
           ),
           Padding(
             padding: const .fromLTRB(12, 6, 12, 12),
@@ -106,7 +106,7 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
               height: 44,
               child: Builder(
                 builder: (anchorContext) => MButton(
-                  label: l10n.mcpCopyConfig,
+                  label: l10n.mcp.copyConfig,
                   onPressed: () =>
                       unawaited(_copyConfig(anchorContext, local, lanUri)),
                 ),
@@ -121,22 +121,22 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
   Widget _header(BuildContext context, McpServerState state, bool lan) {
     final colors = context.theme.colors;
     final typography = context.theme.typography;
-    final l10n = context.l10n.app;
+    final l10n = context.l10n;
     final led = switch (state.status) {
       .running => colors.success.text,
       .failed => colors.danger.text,
       .starting || .stopped => colors.border,
     };
     final title = switch (state.status) {
-      .running => l10n.mcpStatusRunning,
-      .starting => l10n.mcpStatusStarting,
-      .failed => l10n.mcpStatusFailedTitle,
-      .stopped => l10n.mcpStatusStopped,
+      .running => l10n.mcp.statusRunning,
+      .starting => l10n.mcp.statusStarting,
+      .failed => l10n.mcp.statusFailedTitle,
+      .stopped => l10n.mcp.statusStopped,
     };
     final micro = [
       'MCP',
-      lan ? l10n.mcpAddressLan : l10n.mcpMicroLocal,
-      l10n.mcpMicroPort(port: controller.port(state)),
+      lan ? l10n.mcp.addressLan : l10n.mcp.microLocal,
+      l10n.mcp.microPort(port: controller.port(state)),
     ].join(' · ');
     return MListTile.switchTile(
       value: ref.watch(kvValueProvider(MoodiaryKVs.mcpEnabled)),
@@ -171,7 +171,7 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
           if (state.status == .failed && state.failure == .portInUse) ...[
             const Gap(4),
             Text(
-              l10n.mcpPortInUse(port: controller.port(state)),
+              l10n.mcp.portInUse(port: controller.port(state)),
               maxLines: 2,
               overflow: .ellipsis,
               style: typography.bodySmall.textMuted,
@@ -189,7 +189,7 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
     String placeholder = '',
   }) {
     final typography = context.theme.typography;
-    final l10n = context.l10n.app;
+    final l10n = context.l10n;
     return Padding(
       padding: const .fromLTRB(18, 2, 8, 2),
       child: Row(
@@ -221,13 +221,13 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
             child: uri == null
                 ? null
                 : MIconButton(
-                    tooltip: l10n.mcpCopyAddress,
+                    tooltip: l10n.mcp.copyAddress,
                     icon: Icon(
                       LucideIcons.copy,
                       size: 20,
                       color: context.theme.colors.textMuted,
                     ),
-                    onPressed: () => _copy('$uri', l10n.mcpEndpointCopied),
+                    onPressed: () => _copy('$uri', l10n.mcp.endpointCopied),
                   ),
           ),
         ],
@@ -240,31 +240,31 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
     McpServerState state,
     bool lan,
   ) {
-    final l10n = context.l10n.app;
+    final l10n = context.l10n;
     return [
       MListTile.switchTile(
-        title: l10n.mcpLanTitle,
+        title: l10n.mcp.lanTitle,
         leading: const Icon(LucideIcons.wifi),
         value: lan,
         busy: controller.lanBusy,
         onChanged: (on) => unawaited(_setLan(on)),
       ),
       MListTile(
-        title: l10n.mcpPortTitle,
+        title: l10n.mcp.portTitle,
         leading: const Icon(LucideIcons.plug),
         secondaryTrailing: _value(context, '${controller.port(state)}'),
         trailing: const Icon(LucideIcons.chevronRight),
         onTap: () => unawaited(_editPort(state)),
       ),
       MListTile(
-        title: l10n.mcpTokenTitle,
+        title: l10n.mcp.tokenTitle,
         leading: const Icon(LucideIcons.key),
         trailing: const Icon(LucideIcons.chevronRight),
         onTap: () => unawaited(_openToken()),
       ),
       if (Platform.isAndroid)
         MListTile(
-          title: l10n.mcpKeepAlivePermissionTitle,
+          title: l10n.mcp.keepAlivePermissionTitle,
           leading: const Icon(LucideIcons.batteryCharging),
           secondaryTrailing: controller.permissions.isEmpty
               ? null
@@ -280,8 +280,8 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
         .where((status) => status.granted)
         .length;
     return granted == controller.permissions.length
-        ? context.l10n.app.mcpKeepAlivePermissionReady
-        : context.l10n.app.mcpKeepAlivePermissionSummary(
+        ? context.l10n.mcp.keepAlivePermissionReady
+        : context.l10n.mcp.keepAlivePermissionSummary(
             granted: granted,
             total: controller.permissions.length,
           );
@@ -308,7 +308,7 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
     Uri local,
     Uri? lan,
   ) async {
-    final l10n = context.l10n.app;
+    final l10n = context.l10n;
     var address = local;
     if (lan != null) {
       final picked = await pickMcpAddress(
@@ -322,7 +322,7 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
     }
 
     final config = await controller.config(address);
-    if (mounted && config != null) _copy(config, l10n.mcpConfigCopied);
+    if (mounted && config != null) _copy(config, l10n.mcp.configCopied);
   }
 
   Future<void> _setEnabled(bool on) async {
@@ -339,12 +339,12 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
   Future<void> _openToken() async {
     final token = await controller.ensureToken();
     if (!mounted || token == null) return;
-    final l10n = context.l10n.app;
+    final l10n = context.l10n;
     final action = await showTokenSheet(context, token, desktop: false);
     if (!mounted) return;
     switch (action) {
       case .copy:
-        _copy(token, l10n.mcpTokenCopied);
+        _copy(token, l10n.mcp.tokenCopied);
       case .regenerate:
         await _regenerateToken();
       case null:
@@ -359,7 +359,7 @@ class _MobileMcpPageState extends ConsumerState<MobileMcpPage>
     final success = await controller.regenerateToken();
     if (!mounted) return;
     if (success) {
-      toast.success(message: context.l10n.app.mcpTokenRegenerated);
+      toast.success(message: context.l10n.mcp.tokenRegenerated);
     } else {
       toast.error(message: context.l10n.common.loadFailed);
     }

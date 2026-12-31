@@ -109,12 +109,10 @@ GoRouter _host(Widget child) => GoRouter(
   ],
 );
 
-Widget _app(GoRouter router) => TranslationProvider(
-  child: MuiTestApp.router(routerConfig: router, locale: const Locale('zh')),
-);
+Widget _app(GoRouter router) =>
+    MuiTestApp.router(routerConfig: router, locale: const Locale('zh'));
 
 void main() {
-  setUpAll(setupPluralResolvers);
   setUp(() {
     KVStore.installForTesting(MemoryKVStorage());
     addTearDown(KVStore.resetForTesting);

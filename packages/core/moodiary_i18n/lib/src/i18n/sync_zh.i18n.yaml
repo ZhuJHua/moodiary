@@ -1,0 +1,464 @@
+cloudUpdate: 此云端需要更新版本
+cloudRecovery: 此云端需要恢复密钥，请升级应用
+cloudLegacy: 云端加密格式需要升级
+cloudUpgrade: 另一台设备可能正在升级云端，停止后可接手续传。
+cloudWipe:
+  other: '云端重置未完成，剩余 {count} 个文件'
+cloudMissing: 云端索引丢失，重置后由本机重新上传
+cloudInvalid: 云端状态无法验证
+cloudAmbiguous: 加密状态不确定，请继续开启或完成关闭
+cloudEnable: 继续开启加密
+cloudDisable: 完成关闭加密
+cloudConflictMessage: 云端由另一把密钥加密，同步已暂停。
+cloudMissingKeyMessage: 云端缺少密钥文件，重置后由本机重新上传。
+cloudDowngradeMessage: 本机已开启加密，但云端数据是明文。
+cloudAmbiguousTitle: 加密状态不确定
+cloudAmbiguousMessage: 上次开启或关闭加密没有完成。
+cloudEnableTitle: 开启加密未完成
+cloudEnableMessage: 部分文件仍是明文，同步已暂停。
+cloudDisableTitle: 关闭加密未完成
+cloudDisableMessage: 部分文件仍是密文，同步已暂停。
+cloudUnlockFirst: 请先输入加密密码解锁。
+cloudLegacyMessage: 升级后才能继续同步。
+cloudLegacyUnlock: 输入加密密码后即可升级。
+cloudUploadAgain: 重置后由本机重新上传。
+cloudUpgradeTitle: 升级未完成
+cloudWipeTitle: 云端重置未完成
+cloudWipeRemaining: '剩余 {count} 个文件未清空。'
+cloudMissingTitle: 云端索引丢失
+cloudCorruptTitle: 云端清单已损坏
+cloudCorruptMessage: 同步已中止以防数据丢失，重置后由本机重新上传。
+cloudUpdateTitle: 需要更新应用
+cloudUpdateMessage: 此云端由更新版本写入，请更新应用后再同步。
+cloudRecoveryMessage: 此云端需要恢复密钥，请更新应用。
+cloudWrapMessage: 其他设备解锁时需要这个密码。
+cloudResolve: 处理
+cloudFinishDisable: 完成关闭
+cloudResumeEnable: 继续开启
+cloudReset: '@:common.reset'
+cloudSet: 设置
+cloudUpgradeAction: 升级
+cloudUpgradeIntro: 升级云端加密
+cloudPartial: '{failed} 个文件处理失败，同步已暂停。'
+cloudBusy: 正在处理…
+cloudNeedsAction: 需要处理
+cloudResetHint: 清空后由本机重新上传，可更换密钥
+cloudLocalHint: 密码和密钥不变
+cloudRotateHint: 设置新密码，旧密码和旧密钥失效
+cloudResetPlainHint: 清除本机密钥，之后以明文同步
+keySetTitle: 设置加密密码
+keySetSubtitle: 其他设备解锁时需要输入这个密码
+keyChangeTitle: 修改加密密码
+keyChangeSubtitle: 其他设备下次同步时需要输入新密码
+keyConfirm: 确认密码
+keyMismatch: 两次输入的密码不一致
+cloudCleanup: 无法确认清理结果，可能仍有明文文件
+cloudOptions: 请先检查所有云端配置
+cloudDeferred:
+  other: '有 {count} 项更改待关闭日记后同步'
+cloudResend: 请关闭日记后重新发送
+cloudPassword: 修改密码只会重新包裹密钥。怀疑密码泄露时，请用「重置云端」并选择更换密钥。
+keySaved: 已设置加密密码
+cloudResetPlain: 不再加密
+keyLocalOffMessage: 本机将清除密钥，云端数据保持明文。
+cloudLocal: 保留本机密钥
+cloudOther: 其他设备请更新到新版，否则将停止同步。
+cloudGuide:
+  other: '升级会将文件与路径绑定，防止文件被替换。将下载并重新加密 {count} 个文件。建议连接 Wi-Fi、接上电源并保持应用在前台。'
+cloudStart: 开始升级
+cloudLater: 稍后
+cloudPause: 暂停
+cloudDone: 升级完成
+cloudRejected:
+  other: '{count} 个云端文件未通过加密校验'
+cloudSource: 请在原设备重新保存，或重置云端。
+cloudUnknown: 云端加密状态未知
+cloudAdopt: 解锁并使用云端密钥
+cloudWrap: 为本机密钥设置密码
+cloudRotate: 更换密钥
+cloudChanged: 云端数据已变更，请查看最新状态后重试。
+cloudRotateWarning: 更换密钥后，其他云端会出现密钥冲突。
+backupSyncWebdav: WebDAV
+backupSyncWebdavNoOption: '@:common.notConfigured'
+backupSyncWebdavOption: '@:common.configured'
+webdavOptionServer: 服务器地址
+webdavOptionUsername: 用户名
+webdavOptionPassword: 密码
+backupSyncS3: S3 / MinIO
+s3OptionEndpoint: Endpoint
+s3OptionRegion: Region
+s3OptionBucket: Bucket
+s3OptionAccessKey: Access Key
+s3OptionSecretKey: Secret Key
+s3OptionUseSsl: 使用 HTTPS
+sectionConnection: 连接
+sectionCredentials: 凭证
+sectionOptions: 选项
+configClear: 清除配置
+configClearConfirmTitle: 清除配置？
+configClearConfirmMessage: 清除后将停止与该后端同步，本地日记不受影响。
+configCleared: 已清除配置
+fieldRequired: '{field: String}不能为空'
+fieldOptional: 可留空
+fieldInvalidUrl: 地址格式不正确
+pageTitle: 备份与同步
+cloudSection: 云端同步
+method: 同步方式
+methodConfig: '{name} 配置'
+notConfiguredTap: 未配置（点击设置）
+testConnection: 测试连接
+test: 测试
+connectOk: 连接成功
+connectFailed: '连接失败：{error}'
+doneToast: '完成：{message}'
+failedToast: '失败：{message}'
+stopping: 正在停止…
+stop: 停止同步
+stoppingSubtitle: 等待当前条目完成后收尾
+stopSubtitle: 正在后台同步，点击停止
+willStop: 将在当前条目完成后停止
+syncNow: 立即同步
+lastSync: '上次同步：{time}'
+neverSynced: 尚未同步
+logEntry: 同步日志
+logEntrySubtitle: 按日期查看同步事件
+lanSection: 局域网同步
+lanSend: 发送
+lanSendSubtitle: 发送日记到同一 Wi-Fi 下的设备
+lanReceive: 接收
+lanReceiveSubtitle: 等待其他设备发送到本机
+encryptionSection: 加密
+autoSection: 自动同步
+autoSync: 自动同步
+autoSyncSubtitle: 修改后自动上传，并定时检查其他设备的变更
+pollInterval: 检查间隔
+pollIntervalSubtitle: 每隔此时间在后台拉取其他设备的变更
+pollIntervalNote: 每隔此时间在后台跑一次双向同步。间隔越短，与其他设备的变更同步越及时；但每次轮询都会抢占远端锁、读取清单并发起网络请求 —— 间隔过短会显著增加流量与耗电，还可能触发 WebDAV / S3 服务端限流甚至临时封禁。建议不低于 30 秒。
+networkSection: 网络
+concurrency: 并发请求数
+requestCount:
+  other: '{count} 个请求'
+concurrencySubtitle: 同步时同时进行的网络请求上限，弱网或服务端限流时调小
+concurrencyNote: 默认 8。值越大同步越快，但可能触发 WebDAV / S3 服务端限流或连接拒绝。
+seconds: '{count} 秒'
+minutes: '{count} 分钟'
+minutesSeconds: '{minutes} 分 {seconds} 秒'
+logToday: '@:common.today'
+logTodaySuffix: （今天）
+logClear: 清空日志
+logClearMessage: 将删除内存中的事件流和按天滚动的所有 jsonl 文件，操作不可恢复。
+logEventCount:
+  other: '{count} 条'
+logEmpty: 该日期暂无同步事件
+logGroupCount: '{kind} · {count} 条'
+logDetail: 事件详情
+logCopy: '@:common.copy'
+kindSyncStart: 同步开始
+kindSyncEnd: 同步结束
+kindManifestRead: 读取清单
+kindManifestWrite: 写回清单
+kindDiaryUpload: 上传日记
+kindDiaryDownload: 下载日记
+kindDiarySkip: 跳过日记
+kindDiaryTombstonePush: 推送日记删除
+kindDiaryTombstonePull: 同步日记删除
+kindCategoryUpload: 上传分类
+kindTagUpload: 上传标签
+kindCategoryDownload: 下载分类
+kindTagDownload: 下载标签
+kindCategorySkip: 跳过分类
+kindTagSkip: 跳过标签
+kindCategoryTombstonePush: 推送分类删除
+kindCategoryTombstonePull: 同步分类删除
+kindPlaceUpload: 上传地点
+kindPlaceDownload: 下载地点
+kindPlaceSkip: 跳过地点
+kindPlaceTombstonePush: 推送地点删除
+kindPlaceTombstonePull: 同步地点删除
+kindMediaUpload: 上传媒体
+kindMediaDownload: 下载媒体
+kindMediaSkip: 跳过媒体
+kindMediaDelete: 删除媒体
+kindLockAcquire: 获取同步锁
+kindLockRelease: 释放同步锁
+kindKeyfileUpload: 上传密钥文件
+kindKeyConflict: 云端密钥冲突
+kindReCipher: 重新加密
+kindError: 错误
+directionPull: 拉取
+directionPush: 推送
+directionRestore: 恢复
+directionReCipher: 重新加密
+reasonUpToDate: 已是最新
+reasonRemoteNewer: 远端有更新的编辑
+reasonLocalNewer: 本地有更新的编辑
+reasonOpenDiary: 日记打开中
+reasonLocalMissing: 本地文件缺失
+reasonProbeFailed: 远端状态未知
+reasonRemoteExists: 远端已存在
+reasonLocalExists: 本地已存在
+reasonRemoteMissing: 远端缺失
+reasonTakeover: 接管本机残留锁
+reasonExpiredLock: 清除过期锁
+reasonCasVerified: 条件写已验证
+reasonCasUnsupported: 服务器不支持条件写
+reasonRenewFailed: 续租失败
+reasonReleaseFailed: 释放失败
+reasonDecodeFailed: 远端对象格式异常
+reasonUnknownTombstone: 无法识别的删除记录
+reasonStopped: 已停止
+reasonAborted: 异常中止
+statusTitle: 同步状态
+encrypted: 已加密
+notEncrypted: 未加密
+statusFailed: 同步失败
+statusNoBackend: 未配置同步后端
+statusNoBackendDetail: 去「备份与同步」填一个
+statusSynced: 已同步
+statusNever: 尚未同步
+rowDiary: 日记
+rowCategory: 分类
+rowTag: 标签
+rowMedia: '@:common.media'
+statusRunning: 正在同步
+lanTransferEncrypted: 传输全程加密
+lanSendTitle: 局域网发送
+lanSendIntro: 只发送对方缺少的内容，按最后修改时间自动合并，重复发送不会产生重复数据。
+lanNearbyDevices: 附近的设备
+lanPeerIncompatible: '版本不兼容 · 对方 {version}'
+lanReceiverAddress: 接收方地址
+lanAddressHint: 选择上方设备后自动填写
+lanPin: 配对码
+lanPinHint: 输入接收页显示的 6 位数字
+lanSendAction: 发送
+lanBadAddress: 地址格式不正确
+lanSearching: 正在搜索，请在接收设备上打开「接收」页
+lanConnecting: 正在连接…
+lanPacking: 正在准备数据…
+lanUploading: 正在发送
+lanApplying: 等待对方保存…
+lanSendUpToDate: 对方已是最新，无需发送
+lanSendCompletedUpToDate: 发送完成，对方已是最新
+lanSendCompleted: '发送完成：{diaries} · {categories} · {tags}'
+lanSentDiaries:
+  other: '日记 {count} 条'
+lanSentCategories:
+  other: '分类 {count} 条'
+lanSentTags:
+  other: '标签 {count} 条'
+lanSendDetailsSeparator: ；
+lanSendCompletedWithDetails: '{base}（{details}）'
+lanReceiveTitle: 局域网接收
+lanStartFailed: '无法启动接收：{error}'
+lanPinCopied: 配对码已复制
+lanPinHelp: 在发送设备上输入 · 轻点复制
+lanAddressCopied: 地址已复制
+lanUpToDate: 内容已是最新，没有变更
+lanReceivedDiaries(param=diary):
+  other: '日记 {diary} 条'
+lanReceivedCategories(param=category):
+  other: '分类 {category} 条'
+lanReceivedTags(param=tag):
+  other: '标签 {tag} 条'
+lanReceived: '@:sync.lanReceivedDiaries · @:sync.lanReceivedCategories · @:sync.lanReceivedTags'
+lanReceivedFailed: '{base}（{failed} 条失败）'
+lanWaiting: 等待发送方连接…
+lanReceiving: 正在接收
+lanSaving: 正在保存…
+lanDone: 接收完成
+lanDonePartialHint: 部分内容没有收全，请检查存储空间后重新接收；在确认齐全之前不要删除发送方的数据
+lanDoneHint: 可继续接收，配对码不变
+lanFailed: 接收失败
+lanFailedHint: 配对码不变，对方可直接重试
+lanLocalAddress: 本机地址
+lanNoWifi: 未连接 Wi-Fi，无法获取本机地址
+keyGuardTitle: 云端数据已加密
+keyGuardMessageMismatch: 本机密钥与云端不一致，请输入云端的加密密码。
+keyGuardMessage: 输入加密密码以继续同步。
+keyGuardHint: 加密密码
+keyGuardConfirm: 解锁
+keyNeedPassword: 请输入密码
+keyConfigured: 已解锁
+e2eTitle: 端到端加密
+keyNew: 新密码
+keyChanged: 密码已修改
+keyEncryptCloudTitle: 加密云端数据？
+keyEncryptCloudMessage: 云端已有的日记、分类与媒体将被加密，密钥由你的密码保护。
+keyContinue: 继续
+keyWriteFailed: '密钥写入云端失败：{error}'
+keyEncryptionOn: 加密已开启
+keyDecryptTitle: 关闭加密？
+keyDecryptMessage: 云端数据将解密为明文，完成后本机将清除密钥。
+keyEncryptionOff: 加密已关闭
+keyProcessing: 正在处理云端数据
+keyPreparing: 准备
+keyChangeAction: 修改密码
+keyMissingTitle: 无法解密云端
+keyResetAction: 重置云端
+keyResetTitle: 重置云端？
+keyResetMessage: 云端文件将被清空，本机数据不受影响。
+keyResetConfirm: 清空并重置
+keyWiping: 正在清空云端
+keyWiped:
+  other: '已清空 {count} 个文件'
+keyWipePartial(param=failed):
+  other: '{failed} 个文件未能删除，可稍后再次重置'
+keyRemoteDecryptedTitle: 云端未加密
+keyRemoteDecryptedEncrypt: 重新加密云端
+keyRemoteDecryptedTurnOff: 本机也关闭加密
+errKeyConflict: 云端由另一把密钥加密，本机密钥解不开，已中止同步以免覆盖云端密钥文件
+lanReceiveHint: 发送方通常会自动发现本机，也可手动输入上方地址。接收期间请保持本页打开。
+errKeyfileCorrupt: 远端密钥文件已损坏（非 JSON 对象）
+errManifestVersion: '备份格式版本不兼容：数据是 v{remote}，本机支持 v{local}。请用对应版本的客户端处理，不要用当前版本覆盖它'
+errManifestEntriesCorrupt: 备份清单的 entries 字段已损坏（非对象），已中止以防丢失条目
+errDecryptFailed: 文件解密失败：密钥可能不匹配
+errManifestCorrupt: 远端 manifest 已损坏（非 JSON 对象），已中止同步以防丢失远端条目
+errManifestRace: manifest 写入被其他设备并发覆盖，已中止重新加密
+errManifestRacePush: manifest 写入被其他设备并发覆盖，已中止本次推送（本地与远端数据均未被破坏，请重试）
+errKeyfileNoLocalCache: 本机没有密钥文件（keys.json）缓存，无法初始化加密远端。请在备份与同步中设置加密密码后重试。
+errMediaNameInvalid: '媒体名不合法，已跳过该条目：{name}'
+errNotBackup: 不是有效的 Moodiary 备份文件
+errLegacyBackup: 这是 2.7.3 及更早版本的备份，2.10.0 无法导入。请用 2.7.3 导入后升级到 2.9.2 完成迁移。
+errBackupParse: '备份文件解析失败：{error}'
+errNotReceiver: 对方不是 Moodiary 局域网接收端
+errVersionMismatchDetail: '版本不兼容：发送方 {sender}，接收方 {receiver}。请将两台设备的 Moodiary 升级到同一版本'
+errReceiverOffline: 对方设备未在接收，请确认已打开「局域网接收」
+errS3Config: 请先完成 S3 配置
+errWebdavConfig: 请先完成 WebDAV 配置
+errWrongKeyPassword: 密码不正确，无法解开密钥文件
+errKdf: '密钥派生失败：{error}'
+errLocked: 另一台设备正在同步，请稍后再试
+errMediaUpload: 部分媒体文件上传失败，已跳过此日记
+errNoUserKey: 远端文件已加密，但当前未配置用户密钥
+errReadRemote: '读取远端对象失败（{key}）：{error}'
+errCreateRemote: '条件创建远端对象失败（{key}）：{error}'
+errNoBackend: 尚未配置同步后端
+uploading: '上传 / 导出中：{backend}'
+downloading: '下载 / 导入中：{backend}'
+syncing: '同步中：{backend}'
+pendingSummary: '云端同步中：{parts}'
+pendingNew: '{count} 篇待下载'
+pendingUpdate: '{count} 篇待更新'
+warnRemoteEmpty: 远端为空（尚未上传任何备份）
+warnFailedSkipped:
+  other: '{count} 个条目同步失败已跳过'
+warnMediaFailed:
+  other: '有 {count} 个媒体文件没有下载成功，相关日记的图片/录音可能缺失'
+warnStopped: 已手动停止，剩余条目将在下次同步继续
+warnFailedCount: '{count} 条失败'
+reCipherSummaryDiaries(param=diary):
+  other: '日记 {diary}'
+reCipherSummaryCategories(param=category):
+  other: '分类 {category}'
+reCipherSummaryTags(param=tag):
+  other: '标签 {tag}'
+reCipherSummaryMedia(param=media):
+  other: '媒体 {media}'
+reCipherSummary: '@:sync.reCipherSummaryDiaries + @:sync.reCipherSummaryCategories + @:sync.reCipherSummaryTags + @:sync.reCipherSummaryMedia（耗时 {ms}ms）'
+reCipherFailedSuffix(param=failed):
+  other: |-
+    {base}
+    {failed} 个对象失败已跳过
+stepPrepare: 准备
+stepDiary: '日记 {id}'
+stepCategory: '分类 {id}'
+stepTag: '标签 {id}'
+stepPlace: '地点 {id}'
+stepMediaInfo: '媒体信息 {id}'
+stepMedia: '媒体 {ref}'
+stepManifest: 写回 manifest
+statusPartial: 同步未完成
+summaryUpToDate: 没有需要同步的内容
+summaryUploadedDiaries:
+  other: '上传 {count} 篇日记'
+summaryUploadedCategories:
+  other: '上传 {count} 个分类'
+summaryUploadedTags:
+  other: '上传 {count} 个标签'
+summaryDownloadedDiaries:
+  other: '下载 {count} 篇日记'
+summaryDownloadedCategories:
+  other: '下载 {count} 个分类'
+summaryDownloadedTags:
+  other: '下载 {count} 个标签'
+summaryMedia:
+  other: '媒体 {count} 个'
+lanAuthLocked: 配对码错误次数过多，本次接收已锁定，请重新开始接收以更换配对码
+errWriteRemote: '写入远端对象失败（{key}）：{error}'
+errDeleteRemote: '删除远端对象失败（{key}）：{error}'
+errListRemote: '列出远端对象失败：{error}'
+errStatRemote: '查询远端对象失败（{key}）：{error}'
+errBucketMissing: 'Bucket「{bucket}」不存在'
+elapsedSeconds: '{seconds} 秒'
+pendingLocal:
+  other: '本地 {count} 篇待上传'
+healthConnected: 已连接
+healthUnreachable: '无法连接到 {backend}'
+healthAuthFailed: 用户名或密码已失效
+healthKeyConflict: 云端密钥与本机不一致
+healthUnreachableShort: 无法连接
+healthAuthFailedShort: 凭据失效
+healthKeyConflictShort: 密钥冲突
+healthSince: '自 {time} 起'
+reasonRecovered: 远端恢复可达
+logFilterProblems: 仅问题
+logRunInterrupted: 已中断
+logRunStopped: 已停止
+logRunFailed: 失败
+logRunPartial: 未完成
+logRunUpToDate: 已是最新
+directionSync: 同步
+elapsedMillis: '{ms} 毫秒'
+consoleTitle: 同步
+autoSyncEvery: '自动同步 · 每 {interval}'
+autoSyncOff: 自动同步已关闭
+nextPollIn: '{minutes} 分 {seconds} 秒后'
+nextPollInSeconds: '{seconds} 秒后'
+remoteCount: '远端 {count}'
+logHealth: 连接
+lastSuccess: '上次成功 {time}'
+pullToSync: 下拉同步
+releaseToSync: 松开同步
+pullUpToDate: 已是最新
+pullSynced: 同步完成
+pullSyncedCount:
+  other: '已同步 {count} 项'
+pullPartial: 部分同步失败
+pullStopped: 同步已停止
+pullFailed: 同步失败
+pullUnreachable: 无法连接
+pullBusy: 同步进行中
+statusSyncing: 同步中…
+remoteOverview: 远端概览
+eventHistory: 同步记录
+editKeyAfterSync: 同步完成后可修改加密设置
+openSettings: 同步与备份设置…
+checkedAt: '{time}检查'
+viewLiveLog: 查看实时日志
+statusOffline: 离线
+offlineHint: 日记保存在本机，网络恢复后将自动同步。
+localOnlyHint: 日记保存在本机。
+reconnectAction: 重新检测连接
+useLanSync: 使用局域网同步
+retrySync: 重试同步
+viewSyncLog: 查看同步日志
+checkServerConfig: 检查服务器配置…
+statusAttention: 需处理
+openEncryptionSettings: 前往加密与同步设置
+statusOff: 同步未开启
+lanPairSection: 连接与配对
+lanInfoSection: 连接信息
+lanCopyAddress: 复制地址
+lanCopyPin: 复制配对码
+lanPairHint: 在发送方设备的「局域网发送」页面输入上方 6 位数字即可开始接收。
+localArchiveBackend: 本地备份
+healthStatusSince: '{status}（{time}）'
+errLanPinMismatch: 配对码不正确
+errLanPeerBusy: 对方正忙，请稍后再试
+errLanPeerFailedStatus: '对方处理失败（{status}）'
+errLanPeerFailedDetail: '对方处理失败：{detail}'
+errLanUploadInterrupted: 传输中断，请确认对方仍停留在接收页后重试
+errLanTimeout: 连接超时，请检查地址和网络
+errLanUnreachable: 无法连接对方设备，请确认两台设备连接同一 Wi-Fi
+errLanNetwork: '网络异常：{message}'
+errLanUnknownEndpoint: 未知端点

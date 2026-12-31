@@ -151,7 +151,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                     color: scheme.textMuted,
                   ),
                   onTap: () => _open(
-                    LocaleSettings.currentLocale == AppLocale.zh
+                    context.l10n.$meta.locale == AppLocale.zh
                         ? 'https://docs.moodiary.net/zh/privacy-policy.html'
                         : 'https://docs.moodiary.net/privacy-policy.html',
                   ),

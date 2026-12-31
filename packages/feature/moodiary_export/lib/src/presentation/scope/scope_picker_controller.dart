@@ -112,7 +112,7 @@ class ScopePickerController extends ChangeNotifier {
           l10n.export.deletedCategory;
     }).toList();
     return names.length <= 2
-        ? names.join('、')
+        ? names.join(l10n.common.listSep)
         : l10n.common.categoryCount(count: names.length);
   }
 

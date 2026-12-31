@@ -61,7 +61,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   freezed: 4.0.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
-  intl: 0.20.3 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
   moodiary_lint: 0.0.1
   riverpod_generator: 4.0.10 # Managed by Melos, change it in the bootstrap config of the root pubspec.yaml
 

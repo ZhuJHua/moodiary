@@ -10,8 +10,6 @@ import 'package:moodiary_models/moodiary_models.dart';
 import 'package:mui/mui.dart';
 
 void main() {
-  setUpAll(setupPluralResolvers);
-
   Future<WidgetRef> mountRef(WidgetTester tester, MoodiaryDatabase db) async {
     late WidgetRef captured;
     await tester.pumpWidget(

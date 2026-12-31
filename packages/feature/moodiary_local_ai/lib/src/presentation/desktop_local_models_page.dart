@@ -322,16 +322,20 @@ String _requiredLabel(
   ModelRole role,
   HardwareInfo? hardware,
 ) {
-  final t = l10n.assistant;
-  if (hardware?.unified != false) return t.localRequired(gb: role.minimumGB);
+  if (hardware?.unified != false) {
+    return l10n.assistant.localRequired(gb: role.minimumGB);
+  }
   if (role.minTotalGB > 0) {
-    return t.localRequiredDiscreteTotal(
+    return l10n.assistant.localRequiredDiscreteTotal(
       vram: role.minVramGB,
       ram: role.minRamGB,
       total: role.minTotalGB,
     );
   }
-  return t.localRequiredDiscrete(vram: role.minVramGB, ram: role.minRamGB);
+  return l10n.assistant.localRequiredDiscrete(
+    vram: role.minVramGB,
+    ram: role.minRamGB,
+  );
 }
 
 class DesktopChatModelRow extends StatelessWidget {
@@ -360,9 +364,9 @@ class DesktopChatModelRow extends StatelessWidget {
     builder: (context, status, _) {
       final total = models.size(role);
       final phase = status.phase;
-      final t = context.l10n.assistant;
+      final l10n = context.l10n;
       final removeOnly = removeOnlyReason != null;
-      final contextLabel = t.localContext(
+      final contextLabel = l10n.assistant.localContext(
         k: models.contextTokens(role) ~/ 1024,
       );
       final subtitle = phase == .absent || phase == .installed
@@ -374,13 +378,13 @@ class DesktopChatModelRow extends StatelessWidget {
           : status.label(context.l10n, total);
       final delete = _DeleteButton(models, role);
       return MListTile(
-        title: start ? t.localStart : role.model,
+        title: start ? l10n.assistant.localStart : role.model,
         titleWidget: recommended
             ? Row(
                 spacing: 8,
                 children: [
                   Flexible(child: Text(role.model)),
-                  MTag(label: t.localRecommended),
+                  MTag(label: l10n.assistant.localRecommended),
                 ],
               )
             : null,
@@ -394,9 +398,12 @@ class DesktopChatModelRow extends StatelessWidget {
             : switch (phase) {
                 .installed =>
                   selected
-                      ? MTag(label: t.modelProviderDefault, tone: .selected)
+                      ? MTag(
+                          label: l10n.assistant.modelProviderDefault,
+                          tone: .selected,
+                        )
                       : MButton(
-                          label: t.makeDefault,
+                          label: l10n.assistant.makeDefault,
                           variant: .plain,
                           size: .sm,
                           onPressed: _select,

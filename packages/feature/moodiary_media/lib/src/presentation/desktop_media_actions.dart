@@ -11,11 +11,11 @@ extension _MediaActions on _MediaState {
       anchor,
       alignEnd: true,
       builder: (context, rebuild) {
-        final t = context.l10n;
-        final sizes = [t.media.compact, t.media.normal, t.media.large];
+        final l10n = context.l10n;
+        final sizes = [l10n.media.compact, l10n.media.normal, l10n.media.large];
         return [
           if (type.visual) ...[
-            MMenuHeader(t.media.gridSize),
+            MMenuHeader(l10n.media.gridSize),
             for (var i = 0; i < sizes.length; i++)
               MMenuEntry(
                 value: null,
@@ -30,17 +30,17 @@ extension _MediaActions on _MediaState {
               ),
             const MMenuDivider(),
           ],
-          MMenuHeader(t.media.maintenance),
+          MMenuHeader(l10n.media.maintenance),
           MMenuEntry(
             value: null,
-            label: t.media.refresh,
+            label: l10n.media.refresh,
             shortcut: shortcut,
             icon: LucideIcons.refreshCw,
             onSelected: refresh,
           ),
           MMenuEntry(
             value: null,
-            label: t.media.optimize,
+            label: l10n.media.optimize,
             icon: LucideIcons.images,
             onSelected: optimize,
           ),
@@ -332,54 +332,62 @@ extension _MediaActions on _MediaState {
     required bool ready,
     bool besideButtons = false,
   }) {
-    final t = context.l10n;
+    final l10n = context.l10n;
     MMenuEntry<void> action(String label, IconData icon, VoidCallback run) =>
         MMenuEntry(value: null, label: label, icon: icon, onSelected: run);
     if (multi) {
       return [
         if (!checking && checked.isNotEmpty)
-          action(t.media.downloadToFolder, LucideIcons.download, exportMany),
-        action(t.common.cancel, LucideIcons.x, () => changeSelection(false)),
+          action(l10n.media.downloadToFolder, LucideIcons.download, exportMany),
+        action(l10n.common.cancel, LucideIcons.x, () => changeSelection(false)),
       ];
     }
     return [
       if (ready) ...[
         if (type == .image) ...[
           if (!besideButtons)
-            action(t.media.view, LucideIcons.expand, () => openItem(item)),
-          action(t.media.copyImage, LucideIcons.copy, () => copy(item)),
+            action(l10n.media.view, LucideIcons.expand, () => openItem(item)),
+          action(l10n.media.copyImage, LucideIcons.copy, () => copy(item)),
         ],
         if (type == .video && !besideButtons)
-          action(t.media.playVideo, LucideIcons.play, () => openItem(item)),
+          action(l10n.media.playVideo, LucideIcons.play, () => openItem(item)),
         if (type == .audio)
           action(
             audio?.path == AppFiles.getRealPath('audio', item.fileName) &&
                     audio!.progress.value.playing
-                ? t.ui.pause
-                : t.ui.play,
+                ? l10n.ui.pause
+                : l10n.ui.play,
             LucideIcons.music,
             () => playAudio(item),
           ),
         action(
-          t.media.openWith,
+          l10n.media.openWith,
           LucideIcons.externalLink,
           () => openWith(item),
         ),
         if (!besideButtons)
-          action(t.media.download, LucideIcons.download, () => exportOne(item)),
+          action(
+            l10n.media.download,
+            LucideIcons.download,
+            () => exportOne(item),
+          ),
       ] else
-        action(t.media.checkAgain, LucideIcons.refreshCw, () => recheck(item)),
+        action(
+          l10n.media.checkAgain,
+          LucideIcons.refreshCw,
+          () => recheck(item),
+        ),
       if (!type.visual)
-        action(t.media.rename, LucideIcons.pencil, () => rename(item)),
+        action(l10n.media.rename, LucideIcons.pencil, () => rename(item)),
       const MMenuDivider(),
       action(
-        t.diary.graphOpenDiary,
+        l10n.diary.graphOpenDiary,
         LucideIcons.bookOpen,
         () => widget.openDiary(item.diaryId),
       ),
       if (ready)
         action(
-          t.media.select,
+          l10n.media.select,
           LucideIcons.listChecks,
           () => select(item, toggle: true),
         ),

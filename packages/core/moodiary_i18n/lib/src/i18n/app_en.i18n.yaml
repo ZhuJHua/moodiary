@@ -1,0 +1,221 @@
+moodColors: Mood colors
+moodPaletteClassic: Classic
+moodPaletteDefault: Default
+moodPaletteBlueOrange: Blue–orange
+moodPaletteColorblind: Colorblind friendly
+accentTitle: Accent color
+accentTomato: Tomato
+accentRed: Red
+accentRuby: Ruby
+accentCrimson: Crimson
+accentPink: Pink
+accentPlum: Plum
+accentPurple: Purple
+accentViolet: Violet
+accentIris: Iris
+accentIndigo: Indigo
+accentBlue: Blue
+accentCyan: Cyan
+accentTeal: Teal
+accentJade: Jade
+accentGreen: Green
+accentGrass: Grass
+accentOrange: Orange
+accentGray: Gray
+accentPreviewLight: Light preview
+accentPreviewDark: Dark preview
+accentPreviewAction: New entry
+accentPreviewTag: Daily
+accentPreviewTagMuted: Notes
+accentPreviewProgress: Monthly entries
+language: Language
+homeNavigatorDiary: Diary
+homeNavigatorAssistant: Assistant
+homePageAddDiaryButton: Create an entry
+categoryDeletedReset: Category deleted, showing all entries
+tagFilterReset: Tag renamed or deleted, showing all entries
+languageSystem: Follow system
+languageSimplifiedChinese: 简体中文
+languageEnglish: English
+settingsTitle: Settings
+sectionData: Data
+recycle: Recycle bin
+syncBackup: Sync and backup
+categoryManager: Categories
+placeManager: Places
+mapTitle: Footprints
+sectionDisplay: Display
+diarySettings: Entry preferences
+themeMode: Theme
+fontStyle: Font
+hapticsTitle: Haptic feedback
+hapticsSubtitle: Tactile feedback for controls and status changes
+sectionPrivacy: Privacy
+backgroundPrivacy: Hide content in the app switcher
+backgroundPrivacySubtitle: Blur the screen when the app goes to the background
+sectionMore: '@:common.more'
+about: About
+services: Third-party services
+themeModeSystem: Follow system
+themeModeLight: Light
+themeModeDark: Dark
+homeSelected: '{count} selected'
+homeNothingToDelete: Nothing to delete
+homeMovedToRecycle:
+  one: Moved 1 entry to the recycle bin
+  other: 'Moved {count} entries to the recycle bin'
+aboutCheckUpdate: Check for updates
+aboutUpToDate: You are on the latest version
+aboutUpdateAvailable: 'Version {version} is available'
+aboutUpdateDownload: Download
+aboutUpdateFailed: Could not check for updates, try again later
+aboutSource: Source code
+noLicenses: No licenses available
+aboutLicenses: Open source licenses
+aboutPrivacy: Privacy policy
+fontTitle: Fonts
+fontImportSubtitle: Import a ttf / otf font; long-press to remove one
+fontPreview: Preview
+fontPreviewSubtitle: Text size follows your system setting — the app no longer has its own
+fontSystem: System
+fontDeleteTitle: Remove this font
+fontDeleteMessage: 'Remove the font “{name}”?'
+fontVariable: Variable
+fontAdd: Add
+fontPreviewTitle: Pangrams
+fontPreviewText: |-
+  The quick brown fox jumps over the lazy dog.
+  Pack my box with five dozen liquor jugs.
+  How vexingly quick daft zebras jump!
+  Sphinx of black quartz, judge my vow.
+  Waltz, bad nymph, for quick jigs vex.
+  The five boxing wizards jump quickly.
+diaryPrefsEditor: Editor
+firstLineIndent: Indent the first line
+showWritingTime: Show writing time
+showWordCount: Show word count
+diaryPrefsWeather: Weather & location
+autoWeather: Record the weather
+autoWeatherSubtitle: Fetched from QWeather when you start an entry
+autoPosition: Record the location
+autoPositionSubtitle: City looked up via QWeather when you start an entry
+autoNearestPlace: Match saved places
+autoNearestPlaceSubtitle: When you start an entry near a saved place, use it instead of the city
+qweatherRequired: Set up QWeather first
+qweatherSetup: Set up
+servicesAssistant: AI assistant
+servicesQweather: QWeather
+servicesQweatherHostHint: devapi.qweather.com, or your own
+servicesMap: Map
+servicesSaved: '@:common.saved'
+servicesSaveFailed: Could not save, please try again
+dashJournalDays: Days journaling
+dashWordCount: Words
+dashCategoryCount: Categories
+dashTagCount: Tags
+homeNavigatorMe: Me
+meTitle: Me
+meYearLabel: Past year
+meThisMonth: '{count} this month'
+meStreak: '{count}-day streak'
+meHeatmapHint: Tap a square to see that day
+meHeatmapEmpty: Write your first entry to light up a square
+meHeatmapSemantics: Writing heatmap
+meDayNothing: Nothing written
+meLegendLess: Less
+meLegendMore: More
+meSectionRecall: Revisit
+meSectionManage: Manage
+meCalendar: Calendar
+sectionFeature: Features
+assistantEntry: AI assistant
+assistantStatusOff: 'Off'
+stressTitle: Stress-test data (debug)
+stressSubtitle: Generate or remove randomly linked entries for graph performance tests
+stressDialogTitle: Stress-test data
+stressDialogMessage: 'For pushing the knowledge graph and friends to their limits. Each entry links to {min}–{max} random others and starts with “{prefix}”, so they can all be removed in one go.'
+stressClear: Remove
+stressGenerate: Generate
+stressCountTitle: How many
+stressCountRange: 'Pick a number between {min} and {max}'
+stressGenerating: Generating
+stressGenerateFailed: Could not generate them
+stressGenerated:
+  one: Generated 1 linked entry
+  other: 'Generated {count} linked entries'
+stressEmpty: No stress-test entries
+stressClearing: Removing
+stressClearFailed: Could not remove them
+stressCleared:
+  one: Removed 1 stress-test entry
+  other: 'Removed {count} stress-test entries'
+repairTitle: Repair data
+repairSubtitle: Check and repair derived entry data
+repairMessage: Scans every entry to regenerate card previews and media references, clear dangling categories and rebuild the search index. Your text is never modified.
+repairStart: Start
+repairRunning: Repairing…
+repairFailed: The repair failed
+repairScanned:
+  one: Scanned 1 entry.
+  other: 'Scanned {count} entries.'
+repairAllGood: Everything checks out — nothing to repair.
+repairFixed:
+  one: 'Repaired 1 entry:'
+  other: 'Repaired {count} entries:'
+repairFixedPreview: '· card preview: {count}'
+repairFixedMedia: '· media references: {count}'
+repairReindexed:
+  one: Search index rebuilt (1 entry).
+  other: 'Search index rebuilt ({count} entries).'
+repairDoneTitle: Repair finished
+repairOk: Got it
+imageOptimizeTitle: Optimize images
+imageOptimizeSubtitle: Convert legacy HEIC photos and build missing thumbnails
+imageOptimizeMessage: HEIC photos in your entries will be converted to JPG (the original file is removed and references updated), then thumbnails are built for every image. This can take a few minutes with a large library; please keep the app open.
+imageOptimizeStart: Start
+imageOptimizeRunning: Processing images
+imageOptimizeDoneTitle: Done
+imageOptimizeScanned:
+  one: Checked 1 image.
+  other: 'Checked {count} images.'
+imageOptimizeConverted:
+  one: Converted 1 HEIC photo to JPG.
+  other: 'Converted {count} HEIC photos to JPG.'
+imageOptimizeConvertFailed:
+  one: 1 could not be converted (damaged or unreadable) and was left as is.
+  other: '{count} could not be converted (damaged or unreadable) and were left as is.'
+imageOptimizeThumbs: Thumbnails are ready.
+imageOptimizeFailed: Image optimization failed
+imageOptimizeOk: OK
+fontNameFailed: Could not read the font name
+fontExists: That font is already installed
+routeErrorTitle: Page not found
+routeErrorBackHome: Back to home
+sectionPreferences: Preferences
+sectionSmartServices: AI and services
+settingsGeneral: General
+settingsAppearance: Appearance
+settingsDiaryAndEditor: Diary & editor
+settingsPrivacyAndLock: Privacy & lock
+settingsSyncAndBackup: Sync & backup
+appLanguage: App language
+fontSystemDefault: System default
+fontSample: |-
+  White ducks swim in a yellow pond.
+  Green sorghum rises overhead.
+  Where can I put this restless heart?
+  A narrow path through the fields, this August sorrow.
+  The sky was washed by last night's rain; the ridge
+  Catches the sun and leaves a patch of shade.
+accentPresets: Preset colors
+aboutLegal: Project and legal information
+aboutVersion: 'Version {value}'
+licenseSearchPackages: 'Search packages ({count})'
+licenseCount: 'Licenses · {count}'
+licenseIndex: 'License {index} of {total}'
+licenseCopyAll: Copy full text
+licenseIntro: Moodiary is free software licensed under the GNU Affero General Public License v3.0. Below are the open-source Dart, Rust, and JavaScript packages included in this build.
+servicesQweatherKeyTitle: QWeather API key
+servicesQweatherKeyHint: Used to record the weather in entries. The key stays in secure storage on this device.
+servicesApiHost: API host
+sectionGeneral: General

@@ -132,7 +132,10 @@ class LanReceiverService {
       ('GET', lanHandshakePath) => _handshake(),
       ('GET', lanManifestPath) => await _manifest(request),
       ('POST', lanArchivePath) => await _archive(request),
-      _ => HttpServerResponse.text(HttpStatus.notFound, '未知端点'),
+      _ => HttpServerResponse.text(
+        HttpStatus.notFound,
+        l10n.sync.errLanUnknownEndpoint,
+      ),
     };
   }
 
@@ -173,7 +176,7 @@ class LanReceiverService {
       _onState(LanReceiveFailed(l10n.sync.lanAuthLocked, locked: true));
       return .text(HttpStatus.unauthorized, l10n.sync.lanAuthLocked);
     }
-    return .text(HttpStatus.unauthorized, '配对码不正确');
+    return .text(HttpStatus.unauthorized, l10n.sync.errLanPinMismatch);
   }
 
   Future<HttpServerResponse> _manifest(HttpServerRequest request) async {
@@ -197,7 +200,7 @@ class LanReceiverService {
     if (denied != null) return denied;
     if (_server == null) return .text(HttpStatus.serviceUnavailable, '');
     if (_busy) {
-      return .text(HttpStatus.conflict, '对方正忙，请稍后再试');
+      return .text(HttpStatus.conflict, l10n.sync.errLanPeerBusy);
     }
     _busy = true;
     File? inlineSpool;

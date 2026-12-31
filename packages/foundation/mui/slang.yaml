@@ -1,19 +1,21 @@
-# Must be off in an imported package, or TranslationProvider and LocaleSettings
-# clash with the app's.
 locale_handling: false
+lazy: false
+flutter_integration: false
 
 base_locale: zh
-fallback_strategy: base_locale
-
-lazy: false
+fallback_strategy: none
 
 input_directory: lib/src/i18n
-input_file_pattern: .i18n.json
+input_file_pattern: .i18n.yaml
 output_directory: lib/src/i18n
 output_file_name: strings.g.dart
 
 class_name: MuiLocalizationsData
 enum_name: MuiLocale
+
+string_interpolation: braces
+pluralization:
+  default_parameter: count
 
 flat_map: false
 timestamp: false

@@ -13,19 +13,19 @@ Future<TokenAction?> showTokenSheet(
   String token, {
   required bool desktop,
 }) {
-  final l10n = context.l10n.app;
+  final l10n = context.l10n;
   return MSheet.show<TokenAction>(
     context,
     width: 480,
     builder: (context) => MSheetScaffold<TokenAction>(
       showCloseButton: true,
-      title: l10n.mcpTokenTitle,
-      subtitle: l10n.mcpSecurityHint,
+      title: l10n.mcp.tokenTitle,
+      subtitle: l10n.mcp.securityHint,
       icon: LucideIcons.key,
       actions: [
-        MAction(label: l10n.mcpTokenRegenerate, value: .regenerate),
+        MAction(label: l10n.mcp.tokenRegenerate, value: .regenerate),
         MAction(
-          label: l10n.mcpCopy,
+          label: l10n.mcp.copy,
           role: .confirm,
           value: .copy,
           isPrimary: true,
@@ -50,7 +50,7 @@ Future<TokenAction?> showTokenSheet(
           ),
           if (desktop)
             Text(
-              context.l10n.app.mcpTokenHint,
+              context.l10n.mcp.tokenHint,
               style: context.theme.typography.bodySmall.textMuted,
             ),
         ],
@@ -62,7 +62,7 @@ Future<TokenAction?> showTokenSheet(
 Future<String?> promptMcpPort(BuildContext context, int current) {
   return MAlert.prompt(
     context,
-    title: context.l10n.app.mcpPortTitle,
+    title: context.l10n.mcp.portTitle,
     initialValue: '$current',
     hintText:
         '${McpSettingsController.minPort}–${McpSettingsController.maxPort}',
@@ -70,7 +70,7 @@ Future<String?> promptMcpPort(BuildContext context, int current) {
     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
     validator: (value) {
       return McpSettingsController.parsePort(value) == null
-          ? l10n.app.mcpPortInvalid
+          ? l10n.mcp.portInvalid
           : null;
     },
   );
@@ -82,20 +82,20 @@ Future<Uri?> pickMcpAddress(
   Uri lan, {
   required bool showIcons,
 }) {
-  final l10n = anchorContext.l10n.app;
+  final l10n = anchorContext.l10n;
   return MMenu.show<Uri>(
     anchorContext,
     alignEnd: true,
     entries: [
       MMenuEntry(
         value: local,
-        label: l10n.mcpAddressLocal,
+        label: l10n.mcp.addressLocal,
         subtitle: local.authority,
         icon: showIcons ? LucideIcons.smartphone : null,
       ),
       MMenuEntry(
         value: lan,
-        label: l10n.mcpAddressLan,
+        label: l10n.mcp.addressLan,
         subtitle: lan.authority,
         icon: showIcons ? LucideIcons.wifi : null,
       ),
@@ -106,18 +106,18 @@ Future<Uri?> pickMcpAddress(
 Future<bool> confirmMcpLan(BuildContext context, {IconData? icon}) =>
     MAlert.confirm(
       context,
-      title: context.l10n.app.mcpLanConfirmTitle,
+      title: context.l10n.mcp.lanConfirmTitle,
       icon: icon,
       pointerIconStatus: .warning,
-      message: context.l10n.app.mcpLanConfirmMessage,
-      confirmLabel: context.l10n.app.mcpLanConfirm,
+      message: context.l10n.mcp.lanConfirmMessage,
+      confirmLabel: context.l10n.mcp.lanConfirm,
     );
 
 Future<bool> confirmMcpTokenRegeneration(BuildContext context) =>
     MAlert.confirm(
       context,
-      title: context.l10n.app.mcpTokenRegenerateTitle,
-      message: context.l10n.app.mcpTokenRegenerateMessage,
-      confirmLabel: context.l10n.app.mcpTokenRegenerateConfirm,
+      title: context.l10n.mcp.tokenRegenerateTitle,
+      message: context.l10n.mcp.tokenRegenerateMessage,
+      confirmLabel: context.l10n.mcp.tokenRegenerateConfirm,
       isDestructive: true,
     );

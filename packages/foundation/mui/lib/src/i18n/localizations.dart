@@ -10,6 +10,17 @@ import 'strings.g.dart';
 
 export 'strings.g.dart' show MuiLocalizationsData;
 
+// slang ships no Chinese resolver; CLDR gives Chinese only `other`.
+String _zhCardinal(
+  num n, {
+  String? zero,
+  String? one,
+  String? two,
+  String? few,
+  String? many,
+  String? other,
+}) => other!;
+
 class GlobalMuiLocalizations
     extends LocalizationsDelegate<MuiLocalizationsData> {
   const GlobalMuiLocalizations();
@@ -23,12 +34,11 @@ class GlobalMuiLocalizations
   Future<MuiLocalizationsData> load(Locale locale) {
     // Fills the tables in place; the returned future carries nothing.
     unawaited(initializeDateFormatting());
-    final match = AppLocaleUtils.parseLocaleParts(
-      languageCode: locale.languageCode,
-      scriptCode: locale.scriptCode,
-      countryCode: locale.countryCode,
+    return SynchronousFuture(
+      locale.languageCode == 'zh'
+          ? MuiLocale.zh.buildSync(cardinalResolver: _zhCardinal)
+          : MuiLocale.en.buildSync(),
     );
-    return SynchronousFuture(match.buildSync());
   }
 
   @override
@@ -36,23 +46,14 @@ class GlobalMuiLocalizations
 }
 
 abstract final class MuiLocalizations {
-  static MuiLocalizationsData of(
-    BuildContext context, {
-    bool allowFallback = false,
-  }) {
+  static MuiLocalizationsData of(BuildContext context) {
     final data = Localizations.of<MuiLocalizationsData>(
       context,
       MuiLocalizationsData,
     );
-    if (data != null) return data;
-    assert(allowFallback, 'Missing GlobalMuiLocalizations.delegate');
-    final locale = AppLocaleUtils.parseLocaleParts(
-      languageCode: Localizations.maybeLocaleOf(context)?.languageCode ?? 'zh',
-    );
-    return _fallback.putIfAbsent(locale, locale.buildSync);
+    assert(data != null, 'Missing GlobalMuiLocalizations.delegate');
+    return data!;
   }
-
-  static final _fallback = <MuiLocale, MuiLocalizationsData>{};
 }
 
 extension MuiL10nContext on BuildContext {

@@ -27,7 +27,7 @@ class DesktopExportFiles {
 
   Future<void> save(
     List<String> paths,
-    Translations t, {
+    Translations l10n, {
     bool Function()? isCancelled,
   }) async {
     bool stopped() => !canDeliver() || (isCancelled?.call() ?? false);
@@ -47,10 +47,10 @@ class DesktopExportFiles {
         }
       }
       if (!stopped()) {
-        toast.success(message: t.export.exported(count: paths.length));
+        toast.success(message: l10n.export.exported(count: paths.length));
       }
     } catch (error) {
-      if (!stopped()) toast.error(message: t.export.failed(error: '$error'));
+      if (!stopped()) toast.error(message: l10n.export.failed(error: '$error'));
     }
   }
 }

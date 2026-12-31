@@ -52,12 +52,7 @@ Future<({Future<ExportScope?> result})> _open(
           ]),
         ),
       ],
-      child: TranslationProvider(
-        child: MuiTestApp(
-          navigatorKey: navigator,
-          home: const SizedBox.shrink(),
-        ),
-      ),
+      child: MuiTestApp(navigatorKey: navigator, home: const SizedBox.shrink()),
     ),
   );
   final result = navigator.currentState!.push<ExportScope>(

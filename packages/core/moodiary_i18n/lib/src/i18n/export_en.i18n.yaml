@@ -1,0 +1,233 @@
+pageTitle: Import & export
+sectionExport: Export
+sectionImport: Import
+sectionBackup: Backup
+formatDocx: DOCX
+backupExport: Export backup
+backupExportSubtitle: Packs all entries and media
+restoreFromBackup: Restore from backup
+backupRestoreSubtitle: Merged by modification time
+restoreConfirmMessage: The backup and your local data are merged by last modified time; newer entries win.
+restoreConfirmLabel: Restore
+restoring: Restoring…
+restoreDone: 'Restored: {summary}'
+restoreSummaryDiaries(param=diary):
+  one: 1 entry
+  other: '{diary} entries'
+restoreSummaryCategories(param=category):
+  one: 1 category
+  other: '{category} categories'
+restoreSummaryTags(param=tag):
+  one: 1 tag
+  other: '{tag} tags'
+restoreSummaryMedia(param=media):
+  one: 1 media file
+  other: '{media} media files'
+restoreSummary: '@:export.restoreSummaryDiaries / @:export.restoreSummaryCategories / @:export.restoreSummaryTags / @:export.restoreSummaryMedia'
+restoreSummarySkipped: '{base}, {skipped} skipped (this device has newer content)'
+restoreSummaryFailed: '{base}, {failed} failed'
+restorePartial: "Restore did not fully succeed: {summary}. Check storage space and connection, then retry — don't delete the old device's data yet"
+restoreStopped: 'Restore stopped (incomplete): {summary}'
+restoreFailed: 'Restore failed: {error}'
+packingBackup: Packing backup…
+backupReady: Backup created
+failed: 'Export failed: {error}'
+artifactMissing: The exported file is gone. Please try again.
+generated: Exported
+titleMarkdown: Export to Markdown
+titleDocx: Export to DOCX
+titlePdf: Export to PDF
+sectionScope: Scope
+selectDiaries: Select entries
+counting: Counting…
+entryCount: '@:common.entryCount'
+mergeIntoOneFile: Merge into one file
+mergeSubtitle: When off, one file per entry
+fileNameTemplate: File name template
+fileNameTemplateHint: 'Available placeholders: {date} date, {title} content snippet, {id} entry id'
+templateEmpty: "Template can't be empty"
+sectionContent: Content
+includeMeta: Date and weather
+mediaEmbed: Embed images
+mediaPlaceholder: Placeholder text only
+mediaNone: No media
+sectionLayout: Layout
+font: Font
+eastAsiaFont: Chinese font
+asciiFont: Latin font
+noFontSelected: No font selected yet
+fontSize: Font size
+fontSizeValue: '{size} pt'
+lineSpacing: Line spacing
+lineSpacingValue: '{value}×'
+firstLineIndent: Indent first line by two characters
+paper: Paper size
+fontNameHint: Enter a font name, e.g. “SimSun” or “Georgia”.
+fontNameEmpty: "Font name can't be empty"
+scopeEmpty: No entries in this scope
+cancelled: Export canceled
+exported:
+  one: 'Exported {count} file'
+  other: 'Exported {count} files'
+pickFontFirst: Pick a font first
+runButton:
+  one: Export 1 entry
+  other: 'Export {count} entries'
+partialTitle: Exported, but a few things were left out
+partialEntries(param=actual):
+  one: 'Only 1 of {requested} selected entries was available.'
+  other: 'Only {actual} of {requested} selected entries were available.'
+skippedMedia:
+  one: 1 media file was missing and was skipped
+  other: '{count} media files were missing and were skipped'
+unsupportedNodes:
+  one: "1 kind of content can't be exported in this version yet: {types}"
+  other: "{count} kinds of content can't be exported in this version yet: {types}"
+scopeAll: All entries
+scopeByCategory: By category
+scopeByDate: By date
+scopePicked: Pick manually
+scopePickedLabel: '{count} selected'
+dateRange: Date range
+tapToPick: Tap to choose
+dateRangeValue: '{from} – {to}'
+selectAll: '@:common.selectAll'
+nothingSelected: Nothing selected
+uncategorized: Uncategorized
+deletedCategory: Deleted category
+pdfFontPageTitle: PDF font
+importedFonts: Imported fonts
+importFont: Import font
+importingFont: Importing…
+importFailed: 'Import failed: {error}'
+fontNameUnreadable: "Can't read the font name; the file may be damaged"
+noPdfFontTitle: No fonts available for PDF yet
+noPdfFontMessage: Import a .ttf font to pick it here.
+progressConverting: 'Converting {done}/{total}'
+progressWriting: Laying out…
+progressWritingCount: 'Laying out {done}/{total}'
+progressSerializing: Writing file…
+mediaVideo: '@:common.video'
+mediaAudio: '@:common.audio'
+mediaAttachment: Attachment
+formatImage: '@:common.image'
+titleImage: Export as image
+sectionImage: '@:common.image'
+includePosition: Include location
+imageBrightnessSystem: Follow app
+imageBrightnessLight: Light
+imageBrightnessDark: Dark
+imageSize: Size and sharpness
+imageSizeValue: '{width} dp · {scale}×'
+imagePixelWidth: '{pixels} px wide'
+imageWatermark: Show Moodiary mark
+imageMerge: Merge into one long image
+imageMergeSubtitle: Off means one image per entry; over 9 are zipped
+previewSample: Preview sample
+importMarkdown: Import from Markdown
+importMarkdownSubtitle: A zip package or a single .md file
+importTitle: Import from Markdown
+importSectionFile: '@:common.file'
+importPickFile: Choose file
+importNoFile: Nothing chosen yet
+importScanning: Reading…
+importDetected: '@:common.entryCount'
+importSpec: Format
+importSpecEntries: Every .md file at the top level of the zip is one entry; a single .md file also works.
+importSpecAssets: Put images, videos and audio under assets/ (subfolders allowed) and reference them with relative paths.
+importSpecFrontMatter: An optional front matter at the top may set title, time, mood, category, tags, weather and position. A legacy title becomes a level-1 heading. A date at the start of the file name supplies a missing time.
+importSpecRoundTrip: Markdown exported by this app without merging can be imported back directly; merged single-file exports are not supported.
+importSpecExample: |-
+  diaries.zip
+  ├── 2026-09-06-sunny.md
+  ├── 2026-09-07-walk.md
+  └── assets/
+      ├── image/a.jpg
+      └── video/b.mp4
+
+  2026-09-06-sunny.md
+  ---
+  title: "Sunny"
+  time: 2026-09-06T10:30:00+08:00
+  mood: good
+  category: "Life"
+  tags: ["weekend"]
+  ---
+
+  Went out for a walk today.
+  ![](assets/image/a.jpg)
+importRunButton:
+  one: Import 1 entry
+  other: 'Import {count} entries'
+importProgress: 'Importing {done}/{total}'
+importSummaryDiaries(param=diary):
+  one: 1 entry
+  other: '{diary} entries'
+importSummaryCategories(param=category):
+  one: 1 new category
+  other: '{category} new categories'
+importSummaryPlaces(param=place):
+  one: 1 new place
+  other: '{place} new places'
+importSummary: '@:export.importSummaryDiaries / @:export.importSummaryCategories / @:export.importSummaryPlaces'
+importSummarySkipped: '{base}, {skipped} skipped (already exist)'
+importSummaryFailed: '{base}, {failed} failed'
+importDone: 'Imported: {summary}'
+importPartial: 'Import did not fully succeed: {summary}'
+importStopped: 'Import stopped (incomplete): {summary}'
+importRunFailed: 'Import failed: {error}'
+importEmpty: No .md files found in the package
+importMissingMedia:
+  one: 1 media file could not be imported (missing or unreadable) and was kept as a plain link
+  other: '{count} media files could not be imported (missing or unreadable) and were kept as plain links'
+scopeTitle: Export scope
+chooseCategories: Choose categories
+fontManagement: Manage or remove these shared fonts in Appearance.
+fontSupport: Supports .ttf
+layoutOptions: Size and spacing
+dropMarkdown: Drop a .zip or .md file here or click to choose one
+importChange: Change file
+importPreview: Import preview
+importing: Importing…
+frontMatter: Front matter
+importProcessed: Processed
+importDateFromFile: Date from file name
+importExampleCompact: |-
+  diaries.zip
+  ├── 2026-12-13-beach.md
+  └── assets/image/beach.jpg
+
+  ---
+  title: Beach
+  time: 2026-12-13T15:20:00+08:00
+  mood: great
+  category: Travel
+  ---
+importSkipped: Skipped duplicates
+importErrors: Failed
+importMore: Import more
+importFinished: Import complete
+importDiaries: New entries
+importCategories: New categories
+importPlaces: New places
+importMediaCount: 'Media files · {count}'
+plainMarkdown: Plain Markdown
+imageOptions: Image options
+pngHint: Long image · Copy directly
+includeLocationWeather: Include location and weather
+saveFile: Save file…
+contentPreview: Content preview
+batchPreview: Preview of the first entry
+importSelectedFile: Selected file
+importPreviewHint: 'Entries ({count}) · Duplicates are skipped'
+importReady: 'Entries ({count}) · Missing categories and places will be created'
+importStatus: Import progress
+importSuccess: 'Entries imported ({count})'
+dropToEditor: Move the files into an entry editor to insert them.
+dropRestore: Drop to restore a backup
+dropRestoreHint: Review the backup before merging entries, categories, tags and media.
+dropConfirm: You’ll be asked to confirm before anything is imported.
+dropMarkdownCount: 'Drop to import Markdown files ({count})'
+dropMarkdownHint: Preview one entry per file with its detected title and date.
+dropHint: Drop a .zip backup or .md file here
+mediaTitled: '{label}: {name}'

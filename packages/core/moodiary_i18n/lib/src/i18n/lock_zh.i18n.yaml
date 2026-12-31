@@ -1,0 +1,46 @@
+title: 访问密码
+subtitle: 启动与敏感操作时验证
+changePassword: 修改访问密码
+lockNow: 离开即锁定
+lockNowSubtitle: 回到应用时重新验证
+biometric: 生物识别
+biometricSubtitle: 代替访问密码
+turnedOn: 访问密码已开启
+turnedOff: 访问密码已关闭
+passwordChanged: 访问密码已修改
+setPassword: 设置访问密码
+confirmPassword: 再次输入
+mismatch: 两次不一致，请重新设置
+saveFailed: 保存失败，请重试
+enterNew: 输入新密码
+confirmNew: 再次输入
+prompt: 输入访问密码
+attemptsLeft:
+  other: '密码错误，还剩 {count} 次'
+cooldown: '尝试过多，{seconds} 秒后重试'
+biometricTitle: 验证身份
+biometricReason: 使用生物识别继续
+biometricUsePasscode: 使用密码
+authSubtitle: 需要验证身份
+actionSyncKeyChange: 修改加密密码
+actionSyncKeyDisable: 关闭加密
+actionSyncCloudReset: 重置云端
+actionPasscodeDisable: 关闭访问密码
+actionPasscodeChange: 修改访问密码
+actionDataExport: 导出数据
+actionBiometricEnable: 开启生物识别
+actionLanSend: 局域网发送
+actionSyncConfig: 修改同步配置
+idleLock: 闲置后锁定
+idleMinutes: '{count} 分钟'
+sectionAppLock: 应用锁
+enableTitle: 开启应用锁
+changePasscodeShort: 修改密码
+pinSubtitle: 4 位数字密码
+touchIdTitle: 使用 Touch ID 解锁
+windowsHelloTitle: 使用 Windows Hello 解锁
+onSleepTitle: 系统睡眠或锁屏时锁定
+lockedTitle: Moodiary 已锁定
+reasonIdle: '闲置 {minutes} 分钟后自动锁定，输入密码继续'
+reasonLaunch: 输入密码继续
+setupAction: 设置应用锁

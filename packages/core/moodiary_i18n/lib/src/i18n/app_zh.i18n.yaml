@@ -1,0 +1,218 @@
+moodColors: 心情配色
+moodPaletteClassic: 经典
+moodPaletteDefault: 默认
+moodPaletteBlueOrange: 蓝橙
+moodPaletteColorblind: 色盲友好
+accentTitle: 强调色
+accentTomato: 番茄红
+accentRed: 红色
+accentRuby: 宝石红
+accentCrimson: 绯红
+accentPink: 粉色
+accentPlum: 李紫
+accentPurple: 紫色
+accentViolet: 紫罗兰
+accentIris: 鸢尾紫
+accentIndigo: 靛蓝
+accentBlue: 蓝色
+accentCyan: 青色
+accentTeal: 蓝绿
+accentJade: 翡翠绿
+accentGreen: 绿色
+accentGrass: 草绿
+accentOrange: 橙色
+accentGray: 灰色
+accentPreviewLight: 浅色预览
+accentPreviewDark: 深色预览
+accentPreviewAction: 写一篇日记
+accentPreviewTag: 日常
+accentPreviewTagMuted: 随笔
+accentPreviewProgress: 本月记录
+language: 语言
+homeNavigatorDiary: 日记
+homeNavigatorAssistant: 助手
+homePageAddDiaryButton: 新建日记
+categoryDeletedReset: 分类已被删除，已切回全部
+tagFilterReset: 标签已改名或删除，已切回全部
+languageSystem: 跟随系统
+languageSimplifiedChinese: 简体中文
+languageEnglish: English
+settingsTitle: 设置
+sectionData: 数据
+recycle: 回收站
+syncBackup: 数据同步与备份
+categoryManager: 分类管理
+placeManager: 常用地点
+mapTitle: 足迹
+sectionDisplay: 显示
+diarySettings: 日记设置
+themeMode: 主题模式
+fontStyle: 字体样式
+hapticsTitle: 触感反馈
+hapticsSubtitle: 交互与状态变化时的轻触震动
+sectionPrivacy: 隐私
+backgroundPrivacy: 后台隐私保护
+backgroundPrivacySubtitle: 退到后台时遮罩内容
+sectionMore: '@:common.more'
+about: 关于
+services: 第三方服务
+themeModeSystem: 跟随系统
+themeModeLight: 浅色
+themeModeDark: 深色
+homeSelected: '已选 {count}'
+homeNothingToDelete: 没有可删除的日记
+homeMovedToRecycle:
+  other: '已移入回收站（{count} 篇）'
+aboutCheckUpdate: 检查更新
+aboutUpToDate: 当前已是最新版本
+aboutUpdateAvailable: '发现新版本 {version}'
+aboutUpdateDownload: 前往下载
+aboutUpdateFailed: 检查更新失败，请稍后重试
+aboutSource: 源码仓库
+noLicenses: 暂无许可证
+aboutLicenses: 开源许可
+aboutPrivacy: 隐私政策
+fontTitle: 字体
+fontImportSubtitle: 导入 ttf / otf 字体，长按可删除
+fontPreview: 预览
+fontPreviewSubtitle: 字号跟随系统设置，App 内不再单独提供
+fontSystem: 系统
+fontDeleteTitle: 删除字体
+fontDeleteMessage: '确认删除字体「{name}」吗？'
+fontVariable: 可变
+fontAdd: 添加
+fontPreviewTitle: 八月的忧愁
+fontPreviewText: |-
+  黄水塘里游着白鸭，
+  高粱梗油青的刚高过头，
+  这跳动的心怎样安插，
+  田里一窄条路，八月里这忧愁？
+  天是昨夜雨洗过的，山岗
+  照着太阳又留一片影；
+  羊跟着放羊的转进村庄，
+  一大棵树荫下罩着井，又像是心！
+  从没有人说过八月什么话，
+  夏天过去了，也不到秋天。
+  但我望着田垄，土墙上的瓜，
+  仍不明白生活同梦怎样的连牵。
+diaryPrefsEditor: 编辑器
+firstLineIndent: 首行缩进
+showWritingTime: 展示写作时长
+showWordCount: 展示字数统计
+diaryPrefsWeather: 天气与位置
+autoWeather: 自动记录天气
+autoWeatherSubtitle: 新建日记时从和风天气获取
+autoPosition: 自动记录位置
+autoPositionSubtitle: 新建日记时从和风天气获取所在城市
+autoNearestPlace: 自动匹配常用地点
+autoNearestPlaceSubtitle: 新建日记时若在某个常用地点附近，就记为该地点而不是城市
+qweatherRequired: 需先配置和风天气
+qweatherSetup: 去配置
+servicesAssistant: AI 助手
+servicesQweather: 和风天气
+servicesQweatherHostHint: devapi.qweather.com 或自定义
+servicesMap: 地图
+servicesSaved: '@:common.saved'
+servicesSaveFailed: 保存失败，请重试
+dashJournalDays: 记录天数
+dashWordCount: 总字数
+dashCategoryCount: 分类数
+dashTagCount: 标签数
+homeNavigatorMe: 我的
+meTitle: 我的
+meYearLabel: 过去一年
+meThisMonth: '本月 {count} 篇'
+meStreak: '连续 {count} 天'
+meHeatmapHint: 点一个格子看那天
+meHeatmapEmpty: 写下第一篇，点亮第一格
+meHeatmapSemantics: 写作热力图
+meDayNothing: 没有记录
+meLegendLess: 少
+meLegendMore: 多
+meSectionRecall: 回顾
+meSectionManage: 管理
+meCalendar: 日历
+sectionFeature: 功能
+assistantEntry: 智能助手
+assistantStatusOff: 已关闭
+stressTitle: 压测数据（调试）
+stressSubtitle: 批量生成或清除随机双链日记，用于图谱性能测试
+stressDialogTitle: 压测数据
+stressDialogMessage: '用于知识图谱等极限性能测试。每篇随机链接 {min}–{max} 篇其他日记，正文首行以「{prefix}」开头，可一键清除。'
+stressClear: 清除压测
+stressGenerate: 生成
+stressCountTitle: 生成数量
+stressCountRange: '数量需在 {min}–{max} 之间'
+stressGenerating: 正在生成
+stressGenerateFailed: 生成失败
+stressGenerated:
+  other: '已生成 {count} 篇双链日记'
+stressEmpty: 没有压测日记
+stressClearing: 正在清除
+stressClearFailed: 清除失败
+stressCleared:
+  other: '已清除 {count} 篇压测日记'
+repairTitle: 数据修复
+repairSubtitle: 检查并修复日记的衍生数据
+repairMessage: 将扫描全部日记，重新生成卡片预览与媒体引用、清理失效分类并重建搜索索引，不会改动日记正文。
+repairStart: 开始修复
+repairRunning: 正在修复数据…
+repairFailed: 数据修复失败
+repairScanned:
+  other: '共扫描 {count} 篇日记。'
+repairAllGood: 所有数据正常，无需修复。
+repairFixed:
+  other: '修复 {count} 篇：'
+repairFixedPreview: '· 卡片预览 {count} 篇'
+repairFixedMedia: '· 媒体引用 {count} 篇'
+repairReindexed:
+  other: '搜索索引已重建（{count} 篇）。'
+repairDoneTitle: 修复完成
+repairOk: 好
+imageOptimizeTitle: 图片优化
+imageOptimizeSubtitle: 转码旧的 HEIC 图片，补齐缩略图
+imageOptimizeMessage: 日记里的 HEIC 图片会转成 JPG（原文件删除，正文引用一并更新），然后为所有图片补齐缩略图。图片多时需要几分钟，期间请不要退出。
+imageOptimizeStart: 开始
+imageOptimizeRunning: 正在处理图片
+imageOptimizeDoneTitle: 优化完成
+imageOptimizeScanned:
+  other: '共检查 {count} 张图片。'
+imageOptimizeConverted:
+  other: 'HEIC 转为 JPG {count} 张。'
+imageOptimizeConvertFailed:
+  other: '转码失败 {count} 张（文件损坏或无法读取），已保持原样。'
+imageOptimizeThumbs: 缩略图已就绪。
+imageOptimizeFailed: 图片优化失败
+imageOptimizeOk: 好
+fontNameFailed: 字体名称获取失败
+fontExists: 字体已存在
+routeErrorTitle: 页面不存在
+routeErrorBackHome: 返回首页
+sectionPreferences: 偏好
+sectionSmartServices: 智能与服务
+settingsGeneral: 通用
+settingsAppearance: 外观
+settingsDiaryAndEditor: 日记与编辑器
+settingsPrivacyAndLock: 隐私与锁定
+settingsSyncAndBackup: 同步与备份
+appLanguage: 应用语言
+fontSystemDefault: 系统默认
+fontSample: |-
+  黄水塘里游着白鸭，
+  高粱梗油青的刚高过头，
+  这跳动的心怎样安插，
+  田里一窄条路，八月里这忧愁？
+  天是昨夜雨洗过的，山岗
+  照着太阳又留一片影。
+accentPresets: 预设配色
+aboutLegal: 项目与法律信息
+aboutVersion: '版本 {value}'
+licenseSearchPackages: '搜索组件名称（共 {count} 项）'
+licenseCount: '{count} 份许可'
+licenseIndex: '第 {index} / {total} 份'
+licenseCopyAll: 复制全文
+licenseIntro: Moodiary 是遵循 GNU Affero General Public License v3.0 许可的自由软件。以下为本应用包含的开源 Dart、Rust 与 JavaScript 组件许可信息。
+servicesQweatherKeyTitle: 和风天气 API Key
+servicesQweatherKeyHint: 用于为日记自动记录当日天气，密钥仅保存在本机钥匙串中
+servicesApiHost: API Host
+sectionGeneral: 常规

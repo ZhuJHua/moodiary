@@ -28,7 +28,6 @@ class _Archive extends Fake implements IBackupArchive {
 }
 
 void main() {
-  setUpAll(setupPluralResolvers);
   for (final packing in [true, false]) {
     testWidgets(
       'settings backup stops on lock during ${packing ? 'generation' : 'folder selection'}',
@@ -59,21 +58,19 @@ void main() {
           ProviderScope(
             retry: (_, _) => null,
             overrides: [backupArchiveProvider.overrideWithValue(archive)],
-            child: TranslationProvider(
-              child: MuiTestApp(
-                density: const MuiDensity.pointer(),
-                home: TransferScope(
-                  register: (kind, {cancel, progress}) {
-                    expect(kind, TransferKind.backup);
-                    return () => finished = true;
+            child: MuiTestApp(
+              density: const MuiDensity.pointer(),
+              home: TransferScope(
+                register: (kind, {cancel, progress}) {
+                  expect(kind, TransferKind.backup);
+                  return () => finished = true;
+                },
+                child: DesktopSettingsView(
+                  pickDirectory: () {
+                    requests++;
+                    return picker.future;
                   },
-                  child: DesktopSettingsView(
-                    pickDirectory: () {
-                      requests++;
-                      return picker.future;
-                    },
-                    request: (path: ExportRoute.path, sequence: 1),
-                  ),
+                  request: (path: ExportRoute.path, sequence: 1),
                 ),
               ),
             ),

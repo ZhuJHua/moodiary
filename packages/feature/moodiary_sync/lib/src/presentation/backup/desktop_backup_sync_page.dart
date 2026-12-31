@@ -208,7 +208,10 @@ class _DesktopRemoteSectionState extends ConsumerState<_DesktopRemoteSection> {
         : short == null
         ? context.l10n.common.configured
         : status.health.isBad && since != null
-        ? '$short（${formatDesktopClock(since)}）'
+        ? context.l10n.sync.healthStatusSince(
+            status: short,
+            time: formatDesktopClock(since),
+          )
         : short;
 
     return MSliverSettingGroup(

@@ -76,8 +76,8 @@ void main() {
     await Future<void>.delayed(Duration.zero);
   }
 
-  setUp(() async {
-    await LocaleSettings.setLocale(AppLocale.zh);
+  setUp(() {
+    AppLocaleController.setLocale(AppLocale.zh);
     KVStore.installForTesting(MemoryKVStorage());
     addTearDown(KVStore.resetForTesting);
     MoodiaryKVs.reminders.set(Reminder.encode([morning, evening]));
@@ -92,7 +92,7 @@ void main() {
     addTearDown(() async {
       await service.dispose();
       expect(notifications.handler, isNull);
-      await LocaleSettings.setLocale(AppLocale.zh);
+      AppLocaleController.setLocale(AppLocale.zh);
     });
   });
 
@@ -130,7 +130,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       expect(notifications.schedules, hasLength(2));
       expect(notifications.schedules.last.slots.single.id, 1);
-      await LocaleSettings.setLocale(AppLocale.en);
+      AppLocaleController.setLocale(AppLocale.en);
       await Future<void>.delayed(Duration.zero);
       final schedule = notifications.schedules.last;
       expect(notifications.schedules, hasLength(3));

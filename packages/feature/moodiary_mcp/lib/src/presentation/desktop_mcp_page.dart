@@ -61,17 +61,17 @@ class _DesktopMcpPageState extends ConsumerState<DesktopMcpPage>
     final type = context.theme.typography;
     final conflict = state.status == .failed && state.failure == .portInUse;
     final (status, color) = switch (state.status) {
-      .running => (context.l10n.app.mcpStatusRunning, colors.success.text),
-      .failed => (context.l10n.app.mcpStatusFailedTitle, colors.danger.text),
-      .starting => (context.l10n.app.mcpStatusStarting, colors.textMuted),
-      .stopped => (context.l10n.app.mcpStatusStopped, colors.textMuted),
+      .running => (context.l10n.mcp.statusRunning, colors.success.text),
+      .failed => (context.l10n.mcp.statusFailedTitle, colors.danger.text),
+      .starting => (context.l10n.mcp.statusStarting, colors.textMuted),
+      .stopped => (context.l10n.mcp.statusStopped, colors.textMuted),
     };
     return DesktopSettingsPage(
-      title: context.l10n.app.mcpPageTitle,
+      title: context.l10n.mcp.pageTitle,
       slivers: [
         MSliverSettingGroup(
           first: true,
-          title: context.l10n.app.mcpService,
+          title: context.l10n.mcp.service,
           trailing: Row(
             mainAxisSize: .min,
             spacing: 6,
@@ -82,29 +82,27 @@ class _DesktopMcpPageState extends ConsumerState<DesktopMcpPage>
           ),
           children: [
             MListTile.switchTile(
-              title: context.l10n.app.mcpEnable,
+              title: context.l10n.mcp.enable,
               value: ref.watch(kvValueProvider(MoodiaryKVs.mcpEnabled)),
               busy: controller.enabledBusy,
               onChanged: _setEnabled,
               subtitleWidget: conflict
                   ? Text(
-                      context.l10n.app.mcpPortHint(
-                        port: controller.port(state),
-                      ),
+                      context.l10n.mcp.portHint(port: controller.port(state)),
                       style: type.bodySmall.dangerText,
                     )
                   : null,
             ),
-            _address(context.l10n.app.mcpLocalAddress, local),
+            _address(context.l10n.mcp.localAddress, local),
             if (state.status != .failed)
               MListTile(
-                title: context.l10n.app.mcpClientConfig,
+                title: context.l10n.mcp.clientConfig,
                 subtitle: state.running
-                    ? context.l10n.app.mcpConfigHint
-                    : context.l10n.app.mcpOffHint,
+                    ? context.l10n.mcp.configHint
+                    : context.l10n.mcp.offHint,
                 trailing: Builder(
                   builder: (anchor) => MButton(
-                    label: context.l10n.app.mcpCopyConfigShort,
+                    label: context.l10n.mcp.copyConfigShort,
                     variant: .neutral,
                     icon: const Icon(LucideIcons.copy, size: 16),
                     onPressed: () => _copyConfig(anchor, local, network),
@@ -114,12 +112,12 @@ class _DesktopMcpPageState extends ConsumerState<DesktopMcpPage>
           ],
         ),
         MSliverSettingGroup(
-          title: context.l10n.app.mcpGroupSettings,
+          title: context.l10n.mcp.groupSettings,
           children: [
             MListSubgroup(
               parent: MListTile.switchTile(
-                title: context.l10n.app.mcpLanTitle,
-                subtitle: context.l10n.app.mcpLanHint,
+                title: context.l10n.mcp.lanTitle,
+                subtitle: context.l10n.mcp.lanHint,
                 value: lan,
                 onChanged: _setLan,
                 busy: controller.lanBusy,
@@ -127,17 +125,17 @@ class _DesktopMcpPageState extends ConsumerState<DesktopMcpPage>
               children: [
                 if (lan)
                   _address(
-                    context.l10n.app.mcpLanAddress,
+                    context.l10n.mcp.lanAddress,
                     network,
-                    placeholder: context.l10n.app.mcpNoWifi,
+                    placeholder: context.l10n.mcp.noWifi,
                   ),
               ],
             ),
             MListTile(
-              title: context.l10n.app.mcpPortTitle,
+              title: context.l10n.mcp.portTitle,
               secondaryTrailing: Text(
                 conflict
-                    ? context.l10n.app.mcpPortConflict(
+                    ? context.l10n.mcp.portConflict(
                         port: controller.port(state),
                       )
                     : '${controller.port(state)}',
@@ -149,8 +147,8 @@ class _DesktopMcpPageState extends ConsumerState<DesktopMcpPage>
               onTap: () => _editPort(state),
             ),
             MListTile(
-              title: context.l10n.app.mcpTokenTitle,
-              subtitle: context.l10n.app.mcpSecurityHint,
+              title: context.l10n.mcp.tokenTitle,
+              subtitle: context.l10n.mcp.securityHint,
               trailing: const Icon(LucideIcons.chevronRight),
               onTap: _openToken,
             ),
@@ -177,10 +175,9 @@ class _DesktopMcpPageState extends ConsumerState<DesktopMcpPage>
       trailing: uri == null
           ? null
           : MIconButton(
-              tooltip: context.l10n.app.mcpCopyAddress,
+              tooltip: context.l10n.mcp.copyAddress,
               icon: const Icon(LucideIcons.copy, size: 16),
-              onPressed: () =>
-                  _copy('$uri', context.l10n.app.mcpEndpointCopied),
+              onPressed: () => _copy('$uri', context.l10n.mcp.endpointCopied),
             ),
     );
   }
@@ -195,7 +192,7 @@ class _DesktopMcpPageState extends ConsumerState<DesktopMcpPage>
     Uri local,
     Uri? lan,
   ) async {
-    final l10n = context.l10n.app;
+    final l10n = context.l10n;
     var address = local;
     if (lan != null) {
       final picked = await pickMcpAddress(
@@ -209,7 +206,7 @@ class _DesktopMcpPageState extends ConsumerState<DesktopMcpPage>
     }
 
     final config = await controller.config(address);
-    if (mounted && config != null) _copy(config, l10n.mcpConfigCopied);
+    if (mounted && config != null) _copy(config, l10n.mcp.configCopied);
   }
 
   Future<void> _setEnabled(bool on) async {
@@ -229,12 +226,12 @@ class _DesktopMcpPageState extends ConsumerState<DesktopMcpPage>
   Future<void> _openToken() async {
     final token = await controller.ensureToken();
     if (!mounted || token == null) return;
-    final l10n = context.l10n.app;
+    final l10n = context.l10n;
     final action = await showTokenSheet(context, token, desktop: true);
     if (!mounted) return;
     switch (action) {
       case .copy:
-        _copy(token, l10n.mcpTokenCopied);
+        _copy(token, l10n.mcp.tokenCopied);
       case .regenerate:
         await _regenerateToken();
       case null:
@@ -249,7 +246,7 @@ class _DesktopMcpPageState extends ConsumerState<DesktopMcpPage>
     final success = await controller.regenerateToken();
     if (!mounted) return;
     if (success) {
-      toast.success(message: context.l10n.app.mcpTokenRegenerated);
+      toast.success(message: context.l10n.mcp.tokenRegenerated);
     } else {
       toast.error(message: context.l10n.common.loadFailed);
     }

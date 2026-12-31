@@ -30,14 +30,14 @@ fvm dart run melos bs                  # melos bootstrap (syncs shared deps + pu
 # Code Gen
 fvm dart tool/task.dart build-runner   # whole workspace
 fvm dart tool/task.dart gen-rust       # regenerate Rust FFI bindings after touching rust/src/api
-fvm dart tool/task.dart i18n           # slang codegen after editing i18n/flutter
+fvm dart tool/task.dart i18n           # slang codegen after editing i18n YAML files
 fvm dart tool/task.dart pigeon         # pigeon bindings after editing desktop / moodiary_native / mhaptics pigeons/*.dart
 fvm dart tool/task.dart gen            # gen-rust + i18n + pigeon
 (cd packages/feature_base/moodiary_data && fvm dart run drift_dev make-migrations)  # after bumping schemaVersion
 
 # Lint & Test
 fvm dart tool/task.dart analyze        # generated-binding checks + layer checks + dart format check (tracked files) + flutter analyze (whole repo; --diff=<ref> limits format and analyze to affected packages, as test does)
-fvm dart tool/task.dart test           # affected packages only: changed vs --diff=<ref> (default: the merge-base with origin/develop, plus uncommitted/untracked; commit ranges like HEAD^1..HEAD inspect committed diffs only) plus transitive dependents; files under a package's rust/ crate don't count; root config/tool/i18n changes or --all run everything
+fvm dart tool/task.dart test           # affected packages only: changed vs --diff=<ref> (default: the merge-base with origin/develop, plus uncommitted/untracked; commit ranges like HEAD^1..HEAD inspect committed diffs only) plus transitive dependents; files under a package's rust/ crate don't count; root config/tool changes or --all run everything
 (cd mobile && fvm flutter test)        # mobile/ only
 (cd desktop && fvm flutter test)       # desktop/ only
 for d in packages/foundation/*/rust; do (cd "$d" && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test); done
@@ -83,7 +83,7 @@ Keep dependency versions pinned; match shared native pins across packages.
 
 ### Layout notes
 
-Package roles are each pubspec's `description`; layer = directory. `i18n/flutter` (slang) holds app translations. Local AI is `moodiary_local_ai`, which only desktop depends on. It holds the models, semantic search and on-device assistant, and owns `sqlite3_vec` and `fast_llama`, whose crate builds llama.cpp with CMake using Metal for Apple silicon and Vulkan for Windows x64. Shared packages reach it through two ports that are null until an app binds them: `semanticSearchProvider` (`moodiary_data`) and `localAssistantProvider` (`moodiary_agent`). Cloud and on-device chats each implement `AssistantBackend`, which owns prompts, history wording, limits and requests. The shared conversation and its UI go through that interface and `AssistantTraits` and never check which backend is active. Compare against `localProviderId` only to identify the provider itself (`LlmProvider.isLocal`). MCP resolves the current semantic index per tool call so installing or deleting a model preserves the server. Tool searches fall back to keywords without usable vectors and report lower bounds during backfill. Window-level Pigeon bridges tied to host windowing or app lifecycle belong in `desktop/` (`pigeons/window_events.dart`, `macos/Runner`, `windows/runner`). All other app-level Flutter-to-native calls use Pigeon APIs in `moodiary_native` (clipboard, location, reminder notifications and permission, file staging, keyboard height, background keep-alive; `windows/` implements the desktop APIs in C++). Avoid ad-hoc MethodChannels and native feature code in app runners. `sharedDarwinSource: true` shares Swift sources between iOS and macOS. The `mhaptics` plugin in `foundation` belongs exclusively to `mui`. One pigeon file per feature, generating only the platforms it needs, all into one Kotlin package and one Swift module; each platform's error class comes from the first file that targets it (in `moodiary_native`, Kotlin and Swift: `html_clipboard.dart`), and every later file sets `includeErrorClass: false` for that platform, while Windows C++ outputs use `moodiary_native::<feature>` namespaces.
+Package roles are each pubspec's `description`; layer = directory. `packages/core/moodiary_i18n/lib/src/i18n` (slang) holds app translations. Local AI is `moodiary_local_ai`, which only desktop depends on. It holds the models, semantic search and on-device assistant, and owns `sqlite3_vec` and `fast_llama`, whose crate builds llama.cpp with CMake using Metal for Apple silicon and Vulkan for Windows x64. Shared packages reach it through two ports that are null until an app binds them: `semanticSearchProvider` (`moodiary_data`) and `localAssistantProvider` (`moodiary_agent`). Cloud and on-device chats each implement `AssistantBackend`, which owns prompts, history wording, limits and requests. The shared conversation and its UI go through that interface and `AssistantTraits` and never check which backend is active. Compare against `localProviderId` only to identify the provider itself (`LlmProvider.isLocal`). MCP resolves the current semantic index per tool call so installing or deleting a model preserves the server. Tool searches fall back to keywords without usable vectors and report lower bounds during backfill. Window-level Pigeon bridges tied to host windowing or app lifecycle belong in `desktop/` (`pigeons/window_events.dart`, `macos/Runner`, `windows/runner`). All other app-level Flutter-to-native calls use Pigeon APIs in `moodiary_native` (clipboard, location, reminder notifications and permission, file staging, keyboard height, background keep-alive; `windows/` implements the desktop APIs in C++). Avoid ad-hoc MethodChannels and native feature code in app runners. `sharedDarwinSource: true` shares Swift sources between iOS and macOS. The `mhaptics` plugin in `foundation` belongs exclusively to `mui`. One pigeon file per feature, generating only the platforms it needs, all into one Kotlin package and one Swift module; each platform's error class comes from the first file that targets it (in `moodiary_native`, Kotlin and Swift: `html_clipboard.dart`), and every later file sets `includeErrorClass: false` for that platform, while Windows C++ outputs use `moodiary_native::<feature>` namespaces.
 
 Paths are relative to the repository root unless stated otherwise.
 
@@ -111,11 +111,11 @@ Within `core` and `feature_base`, dependencies may only point to an earlier tier
 - **`moodiary_storage` stays at tier 0**: `moodiary_startup` passes `rootDir` and `secureKv` to `MmkvKVStorage.create`; storage does not resolve the file layout.
 - **`moodiary_logging` stays in foundation** because the release log path is injected via `AppLogger.configure`; reading `AppFiles` directly would float the package above core, out of reach of almost everyone.
 
-**core knows no domain type** (`Diary` / `Category` / `Font`): domain models live in `moodiary_models`, schema tables in `moodiary_data`. `moodiary_i18n` belongs in core even though its namespaces carry feature names: that knowledge is JSON keys, not type dependencies.
+**core knows no domain type** (`Diary` / `Category` / `Font`): domain models live in `moodiary_models`, schema tables in `moodiary_data`. `moodiary_i18n` belongs in core even though its namespaces carry feature names: that knowledge is YAML keys, not type dependencies.
 
 ### Package barrels: bare exports, visibility in the file
 
-A barrel exports whole `src/` files without `show`. Anything a file does not need to share gets a `_` prefix; a symbol other files in the package use but nobody outside should is `@internal` plus a `hide` on the barrel (the analyzer demands the hide); a symbol only tests use is `@visibleForTesting`. `show` stays only where a file's public surface cannot be trimmed: FRB `frb_generated.dart`, third-party re-exports (`re_highlight`) and the picker skin.
+A barrel exports whole `src/` files without `show`. Anything a file does not need to share gets a `_` prefix; a symbol other files in the package use but nobody outside should is `@internal` plus a `hide` on the barrel (the analyzer demands the hide); a symbol only tests use is `@visibleForTesting`. `show` stays only where a file's public surface cannot be trimmed: FRB `frb_generated.dart`, slang `strings.g.dart`, third-party re-exports (`re_highlight`) and the picker skin.
 
 ### Routing: go_router, parameters via `extra`
 
@@ -153,15 +153,16 @@ Routes carry no path or query parameters, because the app never targets the web.
 - `colors.status(...)` exposes fixed Radix red (danger), grass (success), amber (warning) and blue (info), each with `solid`, `solidHover`, `solidPressed`, `onSolid`, `subtle`, `subtleHover`, `subtlePressed`, `onSubtle`, `text` and `border`. Heatmaps use `chartLow` and `chartHigh` as endpoints, and graph edges use `chartIncoming` and `chartOutgoing`.
 - mui has zero `moodiary_*` deps and ships its own slang strings.
 
-### i18n: slang, not gen-l10n (both modes in [moodiary_i18n/AGENTS.md](packages/core/moodiary_i18n/AGENTS.md))
+### i18n: slang, not gen-l10n (details in [moodiary_i18n/AGENTS.md](packages/core/moodiary_i18n/AGENTS.md))
 
-Two unrelated slang outputs: the App (default mode, `Translations` / top-level `l10n`) and mui (`locale_handling: false` + hand-written delegate, `context.muiL10n`). **i18n** is the mechanism, **l10n** the resolved strings, **Localizations** only Flutter's chain (mui alone).
+Two slang catalogs, each behind a Flutter `LocalizationsDelegate`: the App (`moodiary_i18n`, `context.l10n` / top-level `l10n`) and mui (`context.muiL10n`). **i18n** is the mechanism, **l10n** the resolved strings, **Localizations** Flutter's delegate chain.
 
 - Widgets use `context.l10n.xxx` (rebuilds on language change); services / export / callbacks use top-level `l10n.xxx`. Parameters are named. Write `l10n.xxx.yyy` in full.
-- One namespace file per feature, under `i18n/flutter` (Dart); feature packages do not install slang (mui excepted).
-- After editing `i18n/flutter/*.i18n.json` run `fvm dart tool/task.dart i18n` (generated files are committed).
+- One namespace file per feature under `packages/core/moodiary_i18n/lib/src/i18n/`; other packages do not install slang (mui excepted).
+- After editing a `*.i18n.yaml` file run `fvm dart tool/task.dart i18n` (generated files are committed). A missing English key or a mismatched parameter fails to compile.
+- To change the language, write `MoodiaryKVs.language`; `appLocaleProvider` applies it.
 - Text for the model (prompts, tool descriptions, tool results) is hardcoded English and never enters i18n; text for the user goes through slang.
-- Some Chinese literals are kept on purpose (sync log lines, font family names, legal text); check moodiary_i18n's list before translating one.
+- Some Chinese literals are kept on purpose (font family names, legal text, stress-test marker); check moodiary_i18n's list before translating one.
 
 ### KV: MMKV, synchronous
 

@@ -15,7 +15,7 @@ class DividerPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n.editor.toolbar;
+    final l10n = context.l10n;
     return FloatingCard(
       padding: const .all(16),
       child: Column(
@@ -23,7 +23,7 @@ class DividerPicker extends StatelessWidget {
         crossAxisAlignment: .stretch,
         children: [
           PopoverHeader(
-            title: t.divider,
+            title: l10n.editor.toolbar.divider,
             value: current == null ? '' : _variantLabel(context, current!),
           ),
           const SizedBox(height: 14),
@@ -114,14 +114,14 @@ class _StyleChoice extends StatelessWidget {
 }
 
 String _variantLabel(BuildContext context, HorizontalRuleVariant v) {
-  final t = context.l10n.editor.toolbar;
+  final l10n = context.l10n;
   return switch (v) {
-    .solid => t.dividerSolid,
-    .dashed => t.dividerDashed,
-    .dotted => t.dividerDotted,
-    .double => t.dividerDouble,
-    .wavy => t.dividerWavy,
-    .text => t.dividerText,
+    .solid => l10n.editor.toolbar.dividerSolid,
+    .dashed => l10n.editor.toolbar.dividerDashed,
+    .dotted => l10n.editor.toolbar.dividerDotted,
+    .double => l10n.editor.toolbar.dividerDouble,
+    .wavy => l10n.editor.toolbar.dividerWavy,
+    .text => l10n.editor.toolbar.dividerText,
   };
 }
 

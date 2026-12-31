@@ -194,7 +194,7 @@ class _MetaPickerSheetState<T> extends State<MetaPickerSheet<T>> {
         MAction(label: context.l10n.common.cancel, role: .cancel),
         if (multi)
           MAction(
-            label: context.l10n.picker.done,
+            label: context.l10n.common.done,
             role: .confirm,
             isPrimary: true,
             enabled:

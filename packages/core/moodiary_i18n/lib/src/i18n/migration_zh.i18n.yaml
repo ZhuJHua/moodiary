@@ -1,0 +1,75 @@
+title: 升级数据迁移
+legacyTitle: 发现旧版本日记数据
+legacyIntro: '检测到来自 v{version} 的数据。2.10.0 已不再提供旧数据库转换功能，原始数据完整保存在本机。'
+legacyIntroUnknown: 检测到旧版本的数据。2.10.0 已不再提供旧数据库转换功能，原始数据完整保存在本机。
+legacyDatabaseSize: 旧数据库大小
+legacyMedia: 媒体与字体
+legacyMediaSummary:
+  other: '{count} 个文件 · {size}'
+legacyExport: 导出数据
+legacyAbandon: 放弃旧数据，直接使用
+legacyExporting: 正在导出备份
+legacyProgress(param=total):
+  other: '已处理 {done} / {total} 个文件'
+legacyKeepOpen: 请勿离开应用。取消操作会在当前文件处理完毕后生效。
+legacyGenerated: 备份已生成
+legacyGeneratedNote: 备份目前仅保存在应用内。请先将它保存到应用外，卸载后才能保留。
+legacyShare: 分享备份
+legacyShareConfirmed: 我已保存
+legacySaved: 备份已保存
+legacySharedVerified: '你已分享 {name}。卸载前，请确认文件已保存在应用外。'
+legacyRecoverOne: 1. 卸载 Moodiary 2.10.0，保留备份文件。
+legacyRecoverTwo: 2. 安装 2.7.3，导入刚刚保存的 ZIP 备份。
+legacyRecoverThree: 3. 覆盖安装 2.9.2，打开应用并完成数据迁移。
+legacyRecoverFour: 4. 覆盖安装 2.10.0。
+legacyOpenReleases: 打开版本下载页
+legacyFinishExit: 完成，退出应用
+legacyExportFailed: 备份导出失败
+legacySpaceError: 剩余空间不足，无法生成备份。请释放空间后重试。
+legacyLargeFile: '「{name}」超过备份格式的 4 GiB 限制，请手动另存该文件。'
+legacyExportError: 无法读取源文件或写入备份。请检查设备存储后重试。
+legacyShareFailed: 未能分享备份，请重试。
+legacyOpenFailed: 无法打开版本下载页。
+legacyProbeFailed: 未能完成本机数据检查
+legacyProbeNote: 请重试以检查数据并继续启动应用。
+legacyAbandonConfirm: 确认放弃旧数据
+legacyAbandonWarning: 备份尚未确认保存到应用外。放弃后，旧日记将无法通过本应用找回。
+legacyAbandonSaved: 备份已保存。确定放弃旧日记并继续使用应用吗？
+legacyUnderstand: 我了解
+stepEditor: 日记格式转换
+stepEditorDesc: 旧格式正文转换为新编辑器格式，转换前自动备份原文
+contentIntro: 新版编辑器需要把日记升级到新格式，完成后才能继续使用。
+stepContent: 日记格式升级
+stepContentDesc: 升级到新版编辑器格式，升级前自动备份全部日记
+contentDoneSubtitle: 全部日记已升级到新格式
+start: 开始迁移
+exit: 退出应用
+landingNote: 迁移过程中请勿退出应用；迁移成功前不会删除任何旧数据
+runningTitle: 正在迁移数据
+runningSubtitle: 请保持应用在前台，不要关闭应用
+stageDone: '@:common.done'
+stagePending: 未开始
+stageFailed: 失败
+stageFailedCount: '{count} 篇失败'
+dataSafeNote: 迁移成功前不会删除任何旧数据
+failedTitle: 部分数据迁移失败
+failedSubtitle:
+  other: '{count} 篇日记迁移失败，其余已完成。原文已自动备份，重试不会丢失数据。'
+errorTitle: 迁移出错
+errorSubtitle: 迁移过程中出现错误。原文已自动备份，重试不会丢失数据。
+retry: '@:common.retry'
+shareLog: 分享失败日志
+failedNote: 日志仅包含错误信息，不含日记内容；迁移成功前不会删除任何旧数据
+doneTitle: 迁移完成
+summaryDiaries: 日记
+summaryDiariesCount: '{count} 篇'
+summaryCategories: 分类
+summaryCategoriesCount: '{count} 个'
+enter: 开始使用
+desktopIntro: 正在将日记升级到新版编辑器格式，请保持应用开启，不要退出
+converted: 已自动备份原文并转换全部旧格式正文
+upgrading: 正在升级富文本结构与搜索索引…
+verify: 校验数据并启动
+verifyDetail: 核对条目总数并恢复主窗口
+waiting: 等待中
+desktopNote: 迁移成功前不会删除任何旧数据；如意外中断，下次打开会自动续传

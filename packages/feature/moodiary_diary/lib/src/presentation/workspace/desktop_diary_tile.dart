@@ -330,7 +330,7 @@ class _DesktopDiaryTileState extends State<DesktopDiaryTile> {
         multi = widget.multi,
         open = widget.onTap,
         contextMenu = widget.entries;
-    final t = context.l10n,
+    final l10n = context.l10n,
         theme = context.theme,
         colors = theme.colors,
         typography = theme.typography;
@@ -414,7 +414,7 @@ class _DesktopDiaryTileState extends State<DesktopDiaryTile> {
                       children: [
                         Expanded(
                           child: DiaryMatchText(
-                            title.isEmpty ? t.common.untitled : title,
+                            title.isEmpty ? l10n.common.untitled : title,
                             query: widget.query,
                             style: typography.bodyMedium.emphasized.text,
                           ),
@@ -423,14 +423,14 @@ class _DesktopDiaryTileState extends State<DesktopDiaryTile> {
                           ?widget.hoverAction,
                           MIconButton(
                             diameter: 22,
-                            tooltip: t.common.more,
+                            tooltip: l10n.common.more,
                             icon: const Icon(LucideIcons.ellipsis, size: 14),
                             onPressed: menu,
                           ),
                         ] else
                           Text(
                             pending
-                                ? t.insights.today
+                                ? l10n.insights.today
                                 : widget.date ??
                                       formatDesktopRowDate(context, row.time),
                             style: typography.bodySmall.textMuted.tabular,

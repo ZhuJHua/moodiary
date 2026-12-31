@@ -19,13 +19,12 @@ const List<int> customModelContextPresets = [
 const List<int> customModelOutputPresets = [4096, 8192, 16384, 32768, 65536];
 
 String customModelSubtitle(Translations l10n, CustomLlmModel model) {
-  final a = l10n.assistant;
   return [
     '${formatContextTokens(model.contextLimit)} / '
         '${formatContextTokens(model.outputLimit)}',
-    if (model.toolCall) a.tool,
-    if (model.reasoning) a.modelProviderBadgeReasoning,
-    if (model.attachment) a.modelProviderBadgeVision,
+    if (model.toolCall) l10n.assistant.tool,
+    if (model.reasoning) l10n.assistant.modelProviderBadgeReasoning,
+    if (model.attachment) l10n.assistant.modelProviderBadgeVision,
   ].join(' · ');
 }
 
@@ -134,7 +133,7 @@ class _CustomModelEditSheetState extends State<CustomModelEditSheet> {
   }
 
   Widget _limitSubgroup({
-    required Translations t,
+    required Translations l10n,
     required String title,
     required List<int> presets,
     required int selected,
@@ -151,7 +150,7 @@ class _CustomModelEditSheetState extends State<CustomModelEditSheet> {
         options: [
           for (final v in presets)
             MSelectOption(value: v, label: formatContextTokens(v)),
-          MSelectOption(value: _kCustomLimitValue, label: t.common.custom),
+          MSelectOption(value: _kCustomLimitValue, label: l10n.common.custom),
         ],
         onChanged: (v) => setState(() {
           _userTouchedConfig = true;
@@ -189,26 +188,27 @@ class _CustomModelEditSheetState extends State<CustomModelEditSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.l10n;
-    final a = t.assistant;
+    final l10n = context.l10n;
     final contextError =
         _contextSelect == _kCustomLimitValue && _resolvedContextLimit <= 0
-        ? a.customModelLimitInvalid
+        ? l10n.assistant.customModelLimitInvalid
         : null;
     final outputError =
         _outputSelect == _kCustomLimitValue && _resolvedOutputLimit <= 0
-        ? a.customModelLimitInvalid
+        ? l10n.assistant.customModelLimitInvalid
         : _outputExceedsContext
-        ? a.customModelOutputExceedsContext
+        ? l10n.assistant.customModelOutputExceedsContext
         : null;
 
     return MSheetScaffold<CustomLlmModel>(
-      title: widget.initial == null ? a.customModelAdd : a.customModelEdit,
+      title: widget.initial == null
+          ? l10n.assistant.customModelAdd
+          : l10n.assistant.customModelEdit,
       showCloseButton: true,
       actions: [
-        MAction(label: t.common.cancel, role: .cancel),
+        MAction(label: l10n.common.cancel, role: .cancel),
         MAction(
-          label: t.common.save,
+          label: l10n.common.save,
           role: .confirm,
           isPrimary: true,
           enabled: _canSave,
@@ -222,7 +222,7 @@ class _CustomModelEditSheetState extends State<CustomModelEditSheet> {
         children: [
           MField(
             controller: _id,
-            label: a.customModelId,
+            label: l10n.assistant.customModelId,
             hintText: 'gpt-4o',
             autofocus: widget.initial == null,
             showClear: false,
@@ -232,16 +232,16 @@ class _CustomModelEditSheetState extends State<CustomModelEditSheet> {
           ),
           MField(
             controller: _name,
-            label: a.customModelDisplayName,
-            hintText: a.customModelDisplayNameHint,
+            label: l10n.assistant.customModelDisplayName,
+            hintText: l10n.assistant.customModelDisplayNameHint,
             showClear: false,
             onSubmitted: (_) => _submit(),
           ),
           MListGroup(
             children: [
               _limitSubgroup(
-                t: t,
-                title: a.customModelContextLimit,
+                l10n: l10n,
+                title: l10n.assistant.customModelContextLimit,
                 presets: customModelContextPresets,
                 selected: _contextSelect,
                 defaultValue: CustomLlmModel.defaultContextLimit,
@@ -250,8 +250,8 @@ class _CustomModelEditSheetState extends State<CustomModelEditSheet> {
                 errorText: contextError,
               ),
               _limitSubgroup(
-                t: t,
-                title: a.customModelOutputLimit,
+                l10n: l10n,
+                title: l10n.assistant.customModelOutputLimit,
                 presets: customModelOutputPresets,
                 selected: _outputSelect,
                 defaultValue: CustomLlmModel.defaultOutputLimit,
@@ -265,7 +265,7 @@ class _CustomModelEditSheetState extends State<CustomModelEditSheet> {
             children: [
               MListTile.switchTile(
                 leading: const Icon(LucideIcons.wrench),
-                title: a.tool,
+                title: l10n.assistant.tool,
                 value: _toolCall,
                 onChanged: (v) => setState(() {
                   _userTouchedConfig = true;
@@ -274,7 +274,7 @@ class _CustomModelEditSheetState extends State<CustomModelEditSheet> {
               ),
               MListTile.switchTile(
                 leading: const Icon(LucideIcons.brain),
-                title: a.modelProviderBadgeReasoning,
+                title: l10n.assistant.modelProviderBadgeReasoning,
                 value: _reasoning,
                 onChanged: (v) => setState(() {
                   _userTouchedConfig = true;
@@ -283,7 +283,7 @@ class _CustomModelEditSheetState extends State<CustomModelEditSheet> {
               ),
               MListTile.switchTile(
                 leading: const Icon(LucideIcons.image),
-                title: a.modelProviderBadgeVision,
+                title: l10n.assistant.modelProviderBadgeVision,
                 value: _attachment,
                 onChanged: (v) => setState(() {
                   _userTouchedConfig = true;

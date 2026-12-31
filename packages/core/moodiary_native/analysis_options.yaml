@@ -6,4 +6,5 @@ analyzer:
     - web/**
     - windows/**
     - linux/**
+    - ios/**
 include: package:moodiary_lint/analysis_options.yaml

@@ -27,23 +27,23 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Moodiary 使用相机拍摄照片和视频，并添加到日记中。</string>
+	<string>Moodiary uses the camera to take photos and videos for your diary entries.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_moodiary._tcp</string>
 	</array>
 	<key>NSFaceIDUsageDescription</key>
-	<string>开启应用锁后，Moodiary 使用面容 ID 解锁 App。</string>
+	<string>Moodiary uses Face ID to unlock the app when App Lock is on.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Moodiary 使用本地网络，在同一 Wi-Fi 下与你的其它设备互传日记数据。</string>
+	<string>Moodiary uses the local network to transfer diary data with your other devices on the same Wi-Fi.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Moodiary 在你使用 App 时获取位置，用于为日记添加地点和天气。</string>
+	<string>Moodiary uses your location while you use the app to add the place and weather to a diary entry.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Moodiary 使用麦克风录制语音和视频声音，并添加到日记中。</string>
+	<string>Moodiary uses the microphone to record voice notes and video sound for your diary entries.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Moodiary 将你拍摄或导出的照片和视频保存到照片图库。</string>
+	<string>Moodiary saves the photos and videos you take or export to your photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Moodiary 读取照片图库，以便你将照片和视频添加到日记中。</string>
+	<string>Moodiary reads your photo library so you can add photos and videos to your diary entries.</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

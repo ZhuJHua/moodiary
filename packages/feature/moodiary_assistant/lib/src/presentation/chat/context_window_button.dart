@@ -128,7 +128,7 @@ class _ContextWindowButtonState extends State<ContextWindowButton> {
     return ListenableBuilder(
       listenable: _merged,
       builder: (context, _) {
-        final a = context.l10n.assistant;
+        final l10n = context.l10n;
         final theme = context.theme;
         final colors = theme.colors;
         final typography = theme.typography;
@@ -162,7 +162,7 @@ class _ContextWindowButtonState extends State<ContextWindowButton> {
                 children: [
                   Expanded(
                     child: Text(
-                      a.contextWindowTitle,
+                      l10n.assistant.contextWindowTitle,
                       maxLines: 1,
                       overflow: .ellipsis,
                       style: typography.labelMedium.textMuted,
@@ -173,7 +173,9 @@ class _ContextWindowButtonState extends State<ContextWindowButton> {
                       variant: .plain,
                       size: .sm,
                       busy: _compacting.value,
-                      label: isCompacted ? a.contextRestore : a.contextCompact,
+                      label: isCompacted
+                          ? l10n.assistant.contextRestore
+                          : l10n.assistant.contextCompact,
                       onPressed: isCompacted ? _handleRestore : _handleCompact,
                     ),
                 ],
@@ -187,13 +189,13 @@ class _ContextWindowButtonState extends State<ContextWindowButton> {
               spacing: 8,
               children: [
                 Text(
-                  a.contextUsedPercent(percent: usage.percent),
+                  l10n.assistant.contextUsedPercent(percent: usage.percent),
                   maxLines: 1,
                   style: typography.labelMedium.emphasized.text.tabular,
                 ),
                 Flexible(
                   child: Text(
-                    a.contextUsedTokens(
+                    l10n.assistant.contextUsedTokens(
                       used: formatContextTokens(usage.used, limit: usage.limit),
                       limit: formatContextTokens(
                         usage.limit,
@@ -237,21 +239,21 @@ class _ContextWindowButtonState extends State<ContextWindowButton> {
             _breakdownRow(
               typography,
               systemColor,
-              a.contextSystemTools,
+              l10n.assistant.contextSystemTools,
               formatContextTokens(usage.systemAndTools, limit: usage.limit),
             ),
             const SizedBox(height: 6),
             _breakdownRow(
               typography,
               conversationColor,
-              a.contextConversation,
+              l10n.assistant.contextConversation,
               formatContextTokens(usage.conversation, limit: usage.limit),
             ),
             const SizedBox(height: 6),
             _breakdownRow(
               typography,
               availableColor,
-              a.contextAvailable,
+              l10n.assistant.contextAvailable,
               formatContextTokens(usage.available, limit: usage.limit),
             ),
           ],

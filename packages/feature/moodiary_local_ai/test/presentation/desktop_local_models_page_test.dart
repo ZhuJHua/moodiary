@@ -56,7 +56,6 @@ HardwareInfo _unified(int gb) =>
     HardwareInfo(ramBytes: gb << 30, vramBytes: gb << 30, unified: true);
 
 void main() {
-  setUpAll(setupPluralResolvers);
   late Directory temp;
 
   setUp(() {
@@ -133,11 +132,9 @@ void main() {
             filePickerProvider.overrideWithValue(picker),
             indexingPercentProvider.overrideWithValue(null),
           ],
-          child: TranslationProvider(
-            child: const MuiTestApp(
-              density: MuiDensity.pointer(),
-              home: DesktopLocalModelsPage(),
-            ),
+          child: const MuiTestApp(
+            density: MuiDensity.pointer(),
+            home: DesktopLocalModelsPage(),
           ),
         ),
       );
@@ -231,18 +228,16 @@ void main() {
             filePickerProvider.overrideWithValue(picker),
             indexingPercentProvider.overrideWithValue(null),
           ],
-          child: TranslationProvider(
-            child: ValueListenableBuilder(
-              valueListenable: showPage,
-              builder: (_, visible, _) => MuiTestApp(
-                navigatorKey: key,
-                density: const MuiDensity.pointer(),
-                builder: (_, child) =>
-                    MToastHost(navigatorKey: key, child: child!),
-                home: visible
-                    ? const DesktopLocalModelsPage()
-                    : const SizedBox.shrink(),
-              ),
+          child: ValueListenableBuilder(
+            valueListenable: showPage,
+            builder: (_, visible, _) => MuiTestApp(
+              navigatorKey: key,
+              density: const MuiDensity.pointer(),
+              builder: (_, child) =>
+                  MToastHost(navigatorKey: key, child: child!),
+              home: visible
+                  ? const DesktopLocalModelsPage()
+                  : const SizedBox.shrink(),
             ),
           ),
         ),
@@ -303,11 +298,9 @@ void main() {
             localHardwareProvider.overrideWith((_) => hardwareCompleter.future),
             localModelsProvider.overrideWithValue(null),
           ],
-          child: TranslationProvider(
-            child: const MuiTestApp(
-              density: MuiDensity.pointer(),
-              home: DesktopLocalModelsPage(),
-            ),
+          child: const MuiTestApp(
+            density: MuiDensity.pointer(),
+            home: DesktopLocalModelsPage(),
           ),
         ),
       );
@@ -367,12 +360,10 @@ void main() {
             localModelsProvider.overrideWithValue(populated),
             indexingPercentProvider.overrideWithValue(null),
           ],
-          child: TranslationProvider(
-            child: const MuiTestApp(
-              platform: TargetPlatform.windows,
-              density: MuiDensity.pointer(),
-              home: DesktopLocalModelsPage(),
-            ),
+          child: const MuiTestApp(
+            platform: TargetPlatform.windows,
+            density: MuiDensity.pointer(),
+            home: DesktopLocalModelsPage(),
           ),
         ),
       );

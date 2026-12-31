@@ -47,8 +47,6 @@ class _ControlledService implements AssistantService {
 }
 
 void main() {
-  setUpAll(setupPluralResolvers);
-
   group('estimateTokens & formatContextTokens', () {
     test('estimates ASCII and non-ASCII Unicode runes cleanly', () {
       expect(estimateTokens(''), 0);
@@ -248,7 +246,7 @@ void main() {
         chats: chats,
         selection: AssistantModelSelection(backends, presetRepo),
         memories: memories,
-        translations: AppLocale.zh.buildSync(),
+        l10n: AppLocale.zh.translations,
       );
       addTearDown(controller.dispose);
       return controller;

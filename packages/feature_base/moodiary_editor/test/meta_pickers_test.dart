@@ -63,20 +63,18 @@ void main() {
               ]),
             ),
           ],
-          child: TranslationProvider(
-            child: MuiTestApp(
-              home: MScaffold(
-                body: Builder(
-                  builder: (context) => MButton(
-                    variant: .plain,
-                    onPressed: () async {
-                      result = await CategoryPickerSheet.show(
-                        context: context,
-                        currentCategoryId: null,
-                      );
-                    },
-                    label: 'Open',
-                  ),
+          child: MuiTestApp(
+            home: MScaffold(
+              body: Builder(
+                builder: (context) => MButton(
+                  variant: .plain,
+                  onPressed: () async {
+                    result = await CategoryPickerSheet.show(
+                      context: context,
+                      currentCategoryId: null,
+                    );
+                  },
+                  label: 'Open',
                 ),
               ),
             ),

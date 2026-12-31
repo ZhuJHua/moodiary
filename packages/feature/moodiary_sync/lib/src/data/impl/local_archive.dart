@@ -415,7 +415,7 @@ class LocalArchiveBackend implements RemoteObjectStore {
   File _file(String key) => File(p.join(root, key));
 
   @override
-  String get displayName => '本地备份';
+  String get displayName => l10n.sync.localArchiveBackend;
 
   @override
   String? get persistentBackendId => null;

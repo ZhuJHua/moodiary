@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_lock/moodiary_lock.dart';
 import 'package:moodiary_storage/moodiary_storage.dart';
 import 'package:moodiary_storage/testing.dart';
@@ -46,12 +45,10 @@ void main() {
 
   Widget host() => ProviderScope(
     retry: (_, _) => null,
-    child: TranslationProvider(
-      child: MuiTestApp(
-        theme: _mui,
-        locale: const Locale('zh'),
-        home: const MobileLockPage(lockType: 'pause'),
-      ),
+    child: MuiTestApp(
+      theme: _mui,
+      locale: const Locale('zh'),
+      home: const MobileLockPage(lockType: 'pause'),
     ),
   );
 
@@ -149,9 +146,7 @@ void main() {
 
   Widget wrapApp(Widget home) => ProviderScope(
     retry: (_, _) => null,
-    child: TranslationProvider(
-      child: MuiTestApp(theme: _mui, locale: const Locale('zh'), home: home),
-    ),
+    child: MuiTestApp(theme: _mui, locale: const Locale('zh'), home: home),
   );
 
   testWidgets('设置密码异步保存期间键盘退格重输不会重复保存或误弹底层路由', (t) async {

@@ -1,10 +1,14 @@
-base_locale: zh
-fallback_strategy: base_locale
+locale_handling: false
+lazy: false
+flutter_integration: false
 
-input_directory: ../../../i18n/flutter
+base_locale: zh
+fallback_strategy: none
+
+input_directory: lib/src/i18n
 namespaces: true
-input_file_pattern: .i18n.json
-output_directory: lib/i18n
+input_file_pattern: .i18n.yaml
+output_directory: lib/src/i18n
 output_file_name: strings.g.dart
 
 translate_var: l10n
@@ -12,6 +16,8 @@ class_name: Translations
 enum_name: AppLocale
 
 string_interpolation: braces
+pluralization:
+  default_parameter: count
 
 flat_map: false
 timestamp: false

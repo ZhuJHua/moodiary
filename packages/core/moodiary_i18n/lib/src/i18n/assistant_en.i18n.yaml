@@ -1,0 +1,381 @@
+chats: Chats
+toggleChats: Toggle chat list
+renameChat: Rename chat
+deleteChat: Delete chat
+pendingApproval: Pending
+connectHint: Connect a model to search, organize and review your diary.
+keyPrivacy: Your API key stays in secure storage on this device and is never uploaded to Moodiary servers.
+stopAndSwitch: Stop generating and switch chats?
+partialReply: The reply so far will be saved.
+discardDraft: Discard this draft?
+discardHint: Switching chats clears unsent content.
+settingFunctionAIAssistant: AI assistant
+diaryEdit: '@:common.edit'
+inputHint: Say something…
+scrollToBottom: Scroll to bottom
+send: Send
+notConfiguredBanner: No model provider configured yet. Tap to set up.
+needProvider: Please add and select an available provider in Model Providers first.
+needApiKey: Please set the API key in Model providers first.
+settingTitle: AI assistant settings
+modelSwitched: 'Switched to {model}'
+providerEntryLoading: Loading…
+providerEntryEmpty: No provider yet, tap to add one
+providerEntryDefaultGone: The default provider is gone, tap to choose another
+copied: Copied
+copyTooltip: '@:common.copy'
+newChat: New chat
+menuCompactNow: Compact history
+menuSettings: Assistant settings
+compactedNow: Earlier messages compacted
+compactNothing: Nothing to compact
+compactFailed: Compaction failed, try again later
+providerKeyMissingBanner: '“{name}” has no API key. Tap to add one'
+providerMissingBanner: 'The original provider was deleted; answering with “{name}”. Tap to pick another'
+modelSwitchTitle: Switch model
+modelSwitchNoImages:
+  one: This model cannot read images; 1 image in the history will be skipped.
+  other: 'This model cannot read images; {count} images in the history will be skipped.'
+modelSwitchDropPending: The selected image will be removed.
+modelSwitchSmallerContext: This model has a smaller context; the history will be compacted before sending.
+modelSwitchConfirm: Switch anyway
+enableAssistant: Enable assistant
+entryPointsHidden: Entry points hidden
+noModelConnected: No model connected
+connectModel: Connect a model
+hideAssistant: Hide assistant
+assistantHidden: Assistant hidden
+historyEmpty: No chats yet
+historyToday: '@:common.today'
+historyLast7: Last 7 days
+historyEarlier: Earlier
+historyModelUnset: Not set
+stop: Stop generating
+regenerate: Regenerate
+thinking: Thinking…
+protocolTitle: Protocol
+protocolSwitchTitle: Switch protocol?
+protocolSwitchMessage: Switching protocols will clear the configured models.
+protocolOpenAiCompletions: OpenAI /chat/completions
+protocolOpenAiResponses: OpenAI /responses
+protocolAnthropicMessages: Anthropic /messages
+modelListFetch: Fetch models from endpoint
+modelListNeedKey: Enter an API key first
+modelListManualHint: You can enter a model id by hand
+modelListFetched:
+  one: Found 1 model
+  other: 'Found {count} models'
+netTimeout: Connection timed out
+netUnreachable: Network unavailable — check your connection
+netStatus: 'Server returned {code}'
+netDecode: "Couldn't read the response"
+netUnknown: Request failed
+reasoningOff: No thinking
+reasoningLevelMinimal: Minimal
+reasoningLevelLow: Low
+reasoningLevelMedium: Medium
+reasoningLevelHigh: High
+reasoningLevelMax: Max
+thoughtFor: 'Thought for {duration}s'
+tool: Tools
+toolSectionNote: 'Tools follow the permission mode: reads run at once, writes ask according to the mode. Note what deletion does: an entry goes to the recycle bin, a saved fact is gone for good.'
+personalSectionTitle: Personalization
+notesTitle: Notes for the assistant
+notesEmpty: Not set
+notesLede: 'Notes the assistant reads in every conversation: how to address you, preferences, things to avoid.'
+notesFieldLabel: Notes
+notesSaved: '@:common.saved'
+memoryTitle: Assistant memory
+savedMemories: Saved memories
+memoryCount: '{count}'
+memoryTileSubtitle: When on, the assistant keeps what you tell it, on this device only
+memoryLede: What the assistant saved about you. It lives only on this device, and never leaves in a sync or an export.
+memorySearchHint: Search memories
+memoryMeta: '{date} · {source}'
+memorySourceSaid: you said it
+memorySourceAsked: you asked me to
+memoryKindPreference: Preference
+memoryKindTheme: Theme
+memoryKindGoal: Goal
+memoryKindFact: Fact
+memoryDeleteTitle: Delete this memory?
+memoryDeleteMessage: '“{text}” is deleted for good and the assistant will not recall it again.'
+memoryClearTitle: Clear every memory?
+memoryClearMessage: Everything the assistant saved is deleted for good. This cannot be undone.
+memoryClearConfirm: Clear all
+memoryEdit: '@:common.edit'
+memoryEditTitle: Edit memory
+memoryFieldText: Text
+memoryFieldKind: Kind
+memoryEmpty: Nothing saved yet
+memoryEmptyDes: Say “remember that…” in a chat, or tell the assistant about a habit, and it saves it.
+memoryNoMatch: No memory matches
+toolSearchTitle: Search entries
+toolSearchDes: Find your local entries by keyword or browse them by date and category.
+toolGetTitle: Read full entry
+toolGetDes: Read the full text of entries by ID, several at a time.
+toolOverviewTitle: Diary overview
+toolOverviewDes: Counts your entries in total and per category, and their date span.
+toolCreateTitle: Create entry
+toolCreateDes: Saves content as a new local entry when you ask.
+toolUpdateTitle: Edit entry
+toolUpdateDes: Change the body, mood or category of entries, several at a time.
+toolDeleteTitle: Delete entry
+toolDeleteDes: Move entries to the recycle bin, where you can restore them.
+toolListCategoriesTitle: View categories
+toolListCategoriesDes: Lists all of your diary categories.
+toolCreateCategoryTitle: Create category
+toolCreateCategoryDes: Add diary categories.
+toolUpdateCategoryTitle: Rename category
+toolUpdateCategoryDes: Rename categories.
+toolDeleteCategoryTitle: Delete category
+toolDeleteCategoryDes: Delete categories, only while they hold no entries.
+toolRecallMemoryTitle: Recall memory
+toolRecallMemoryDes: Look up saved long-term facts about you when they are needed.
+toolRememberTitle: Remember a fact
+toolRememberDes: Save durable facts about you — lasting preferences, recurring themes, ongoing goals — so they can be recalled in later chats.
+toolForgetTitle: Forget a memory
+toolForgetDes: Delete saved memories.
+compactionNotice: Earlier messages summarized to save context
+compactionSheetTitle: Context summary
+compactionSheetNote: To save context, earlier messages are folded into the summary below before being sent to the model. The full messages are kept in this conversation and you can still scroll back to them.
+compactionRestore: Send full history again
+disclaimerTitle: Before you start
+disclaimerContent: |-
+  The Moodiary assistant is powered by third-party large language models. Please be aware:
+
+  • AI-generated content may be inaccurate, incomplete, or even misleading. Do not rely on it as professional (medical, psychological, legal, or financial) advice, or as the basis for any important decision.
+
+  • When you send a message, your input is sent to the model provider you configured. When the assistant uses the diary tools, relevant local diary excerpts are sent as well in order to generate a reply. It is up to you to decide whether to trust that provider.
+
+  • Your API key is stored only in local secure storage and is never uploaded to Moodiary's servers.
+
+  By continuing, you acknowledge and accept the risks above.
+disclaimerLocalContent: |-
+  The Moodiary local assistant runs offline on this device. Please be aware:
+
+  • AI-generated content may be inaccurate, incomplete, or even misleading. Do not rely on it as professional (medical, psychological, legal, or financial) advice, or as the basis for any important decision.
+
+  • All inference runs locally on this device. Your messages and diary entries are never uploaded to third-party providers or Moodiary's servers.
+
+  By continuing, you acknowledge and accept the above.
+disclaimerAgree: Agree & continue
+disclaimerDecline: Not now
+disclaimerGateTitle: Accept the disclaimer to use the assistant
+disclaimerGateAction: View disclaimer
+imageMessageLabel: '[Image]'
+citationRead: View entries
+citationCreated: Create entry
+citationUpdated: Edit entry
+citationDeleted: Delete entry
+citationCount: '{count}'
+emptyGreetingMorning: Good morning
+emptyGreetingAfternoon: Good afternoon
+emptyGreetingEvening: Good evening
+emptySubtitle: What do you want to write down?
+localModels: Local models
+localNoChatModel: No chat model downloaded
+localStart: Use a local model
+localCloud: Use a cloud model
+localKey: Requires an API key
+localConnect: Connect
+localOthers: Other local models
+localRequired: 'Requires {gb} GB RAM or more'
+localRequiredDiscrete: 'Requires {vram} GB VRAM and {ram} GB RAM'
+localRequiredDiscreteTotal: 'Requires {vram} GB VRAM and {ram} GB RAM ({total} GB combined)'
+localContext: '{k}K context'
+localChat: Chat models
+localRecommended: Recommended
+localThinking: Thinking
+localPreparing: 'Preparing {percent}%'
+localLoading: 'Loading model {percent}%'
+localUnavailable: The original provider is unavailable on this device.
+localHardwareUnsupported: Requires an Apple Silicon Mac with at least 16 GB of memory.
+localHardwareUnsupportedWindows: Requires a Vulkan 1.2 GPU with at least 6 GB VRAM and 16 GB RAM.
+localModelMissing: The previous local model was removed. Tap to switch to another downloaded local model.
+localSkipped: I skipped that action. What would you like to do instead?
+localContextFull: This conversation is too long. Shorten your question or start a new chat.
+localCallTooLong: The action was too long to finish and did not run. Try splitting it into smaller parts.
+localNoAnswer: I don’t have enough information to answer.
+localOOM: Not enough memory. Close other apps or try a smaller model.
+localOnly: This chat uses local models only. Start a new chat to use a cloud model.
+localMemory: 'Installed memory {gb} GB'
+localMemoryDiscrete: 'VRAM {vram} GB · RAM {ram} GB'
+localSearch: Search models
+localSearchPurpose: For search and the assistant
+localOther: '@:common.other'
+localSource: Model source
+localSourceLocked: Pause downloads to switch
+localDelete: 'Delete the {name} model?'
+localDeleteHint: This also removes partial downloads. Your entries are kept.
+localImport: Import model
+localImportDone:
+  one: Imported 1 model file
+  other: 'Imported {count} model files'
+localImportExisting: Selected model files are already installed
+localImportNoMatch: No matching model files found
+modelProviderTitle: Model providers
+modelProviderAdd: Add
+modelProviderNoKey: No key
+modelProviderEmptyTitle: No model providers yet
+modelProviderEmptyHint: Tap Add at the bottom right to create one
+modelProviderDeleteTitle: Delete provider
+modelProviderDeleteContent: 'Delete “{name}”? Its API key will be removed too.'
+modelProviderDeleteAffects:
+  one: 1 conversation uses it; it will answer with the default provider afterwards.
+  other: '{count} conversations use it; they will answer with the default provider afterwards.'
+modelProviderDeleted: '@:common.deleted'
+modelProviderEditNew: Add provider
+modelProviderEditEdit: Edit provider
+modelProviderNameHint: e.g. DeepSeek / local Ollama
+modelProviderBaseUrl: Base URL
+modelProviderBaseUrlHint: Leave empty to use the official endpoint
+modelProviderApiKey: API key
+modelProviderApiKeyHintSet: Configured, leave empty to keep unchanged
+modelProviderApiKeyHintUnset: Paste API key
+modelProviderNeedName: Please enter a name
+modelProviderNeedModel: Please enter a model
+modelProviderSaved: '@:common.saved'
+modelProviderGetApiKey: Get API key
+llmPickerTitle: Choose provider
+llmPickerCustomDes: Configure a provider manually
+llmPickerRefresh: Refresh
+llmPickerRefreshed: Updated
+llmPickerLoadFailed: Failed to load
+llmPickerModelCount:
+  one: 1 model
+  other: '{count} models'
+llmPickerUpdatedAt: 'Updated {time}'
+llmPickerEmpty: No preset providers available
+llmPickerDataSource: Data from models.dev
+llmPickerSearchHint: Search providers
+modelProviderPickModel: Choose a model
+modelProviderBadgeReasoning: Reasoning
+modelProviderBadgeVision: Vision
+modelProviderSearchModelHint: Search models
+modelProviderNoModelMatch: No matching models
+modelProviderFillKey: Add key
+modelProviderManage: Manage providers
+modelCatalogMissing: No model catalog yet
+modelCatalogDownload: Download model catalog
+modelCatalogUpdatedAt: 'Catalog updated {time}'
+modelNotInCatalog: Not in catalog
+summaryLoading: Loading…
+summaryNoProvider: No model provider configured
+summaryKeySet: Key set
+summaryKeyUnset: No key
+summaryTitle: AI assistant setup
+streamError: |-
+
+  (error: {error})
+requestFailed: '(request failed: {error})'
+modelProviderDefault: Default
+modelProviderDefaultModel: Default model
+modelListCount:
+  one: 1 model
+  other: '{count} models'
+modelListUpdate: Update list
+modelListEmpty: No models available yet
+modelDeprecated: Retired
+composerFullscreen: Full-screen editor
+toolArgs: Arguments
+toolResult: Result
+permissionTitle: Permissions
+permissionConfirm: Ask before changes
+permissionConfirmDes: Asks before creating, editing or deleting
+permissionAuto: Auto edit
+permissionAutoDes: Asks only before overwriting text or deleting for good
+permissionFull: Full access
+permissionFullDes: Runs everything without asking
+permissionSessionOnly: Only for this conversation
+approvalSkip: Skip
+approvalOrReply: or just reply
+approvalConfirmCreate: Create
+approvalConfirmUpdate: Apply
+approvalConfirmUpdateCount: 'Apply to {count}'
+approvalOverwrite: Overwrite text
+approvalConfirmTrash: Move to recycle bin
+approvalConfirmDelete: '@:common.delete'
+approvalConfirmRemember: Remember
+approvalFieldCategory: '@:common.category'
+approvalFieldContent: Text
+approvalFieldAppend: Append
+approvalFieldPrepend: Prepend
+approvalFieldName: '@:common.name'
+approvalNoCategory: Uncategorized
+approvalContentNew:
+  one: about 1 character
+  other: 'about {count} characters'
+approvalContentRewrite: 'Full rewrite, about {from} → {to} characters'
+approvalOverwriteWarning: Overwrites the current text; there is no version history to go back to
+approvalIrreversible: Cannot be undone
+approvalDiaryCount: '@:common.entryCount'
+approvalItemCount: '@:common.itemCount'
+approvalCategoryTo: 'category → {name}'
+approvalMore: '{count} more'
+toolAwaitingConfirm: Waiting for you
+toolSkipped: Skipped
+truncatedNotice: Reply was cut short
+continueTurn: Continue
+errorMaxTurns: Ran out of tool turns — try a narrower question
+errorUnknownTool: The model called a tool that does not exist
+errorCancelled: Stopped
+toolDone: Done
+toolFailed: Failed
+toolNoMatch: No matches
+toolMatched: '@:common.entryCount'
+toolRead: '{count} in full'
+toolListed: '@:common.itemCount'
+toolUpdated: Updated
+toolTrashed: Moved to recycle bin
+toolTrashedCount: '{count} moved to recycle bin'
+toolBatchDiaries: '@:common.entryCount'
+toolBatchItems: '@:common.itemCount'
+toolDeleted: '@:common.deleted'
+toolLinksTitle: Entry links
+toolLinksDes: Read linked entries and backlinks
+toolTagsTitle: Tags
+toolTagsDes: List tags and entry counts
+toolBatchOutcome: '{succeeded} succeeded · {failed} failed'
+approvalFieldMood: Mood
+approvalFieldTags: Tags
+approvalFieldTime: Date and time
+approvalFieldColor: Color
+approvalCleared: Cleared
+builtInTools: Built-in tools
+availableToolsCount: '{count} available'
+defaultProvider: Default provider
+providers: Providers
+providerCount: 'Configured ({count})'
+searchMemoryCount: 'Search memories ({count})'
+providerKeysHint: API keys stay in secure storage on this device and are excluded from sync and exports.
+makeDefault: Set as default
+presetCatalog: Presets
+notesPrivacy: Notes are stored locally and sent to the selected provider as system instructions when you start a conversation.
+saveChangesKey: 'Edited · Press {key} to save'
+availableModelsCount: 'Available models ({count})'
+customModelAdd: Add model
+customModelEdit: Edit model
+customModelId: Model ID
+customModelDisplayName: Display name
+customModelDisplayNameHint: Optional
+customModelContextLimit: Context window
+customModelOutputLimit: Max output
+customModelLimitInvalid: Enter a positive integer
+customModelOutputExceedsContext: Cannot exceed context window
+contextWindowTitle: Context window
+contextCompact: Compact
+contextRestore: Restore
+contextUsedPercent: '{percent}% used'
+contextUsedTokens: '{used} / {limit} tokens'
+contextSystemTools: Instructions & tools
+contextConversation: Conversation
+contextAvailable: Available
+addContextTitle: Add context
+addContextFile: '@:common.file'
+addContextImage: '@:common.image'
+fileTooLarge: File is too large (max 512 KB)
+fileUnsupportedText: Unsupported file (plain text only)
+fileLimitReached(param=max):
+  one: At most 1 file can be attached
+  other: 'At most {max} files can be attached'

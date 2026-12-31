@@ -11,9 +11,12 @@ import '../sync_test_harness.dart';
 
 void main() {
   late AppLocale previousLocale;
-  setUpAll(() => previousLocale = LocaleSettings.currentLocale);
-  tearDownAll(() => LocaleSettings.setLocale(previousLocale));
-  setUp(() => LocaleSettings.setLocale(AppLocale.en));
+  setUpAll(() => previousLocale = AppLocaleController.currentLocale);
+  tearDownAll(() => AppLocaleController.setLocale(previousLocale));
+  setUp(() {
+    AppLocaleController.setLocale(AppLocale.en);
+    addTearDown(() => AppLocaleController.setLocale(previousLocale));
+  });
 
   Future<void> pumpBackupSync(WidgetTester tester) async {
     KVStore.installForTesting(MemoryKVStorage());
@@ -27,9 +30,7 @@ void main() {
         overrides: [
           activeSyncBackendProvider.overrideWithValue(FakeRemoteBackend()),
         ],
-        child: TranslationProvider(
-          child: const MuiTestApp(home: MobileBackupSyncPage()),
-        ),
+        child: const MuiTestApp(home: MobileBackupSyncPage()),
       ),
     );
     await tester.pumpAndSettle();

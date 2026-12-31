@@ -200,15 +200,12 @@ Future<void> _pumpHome(
         return logger;
       }),
     ],
-    child: TranslationProvider(
-      child: MuiTestApp(
-        navigatorKey: navigatorKey,
-        builder: navigatorKey == null
-            ? null
-            : (_, child) =>
-                  MToastHost(navigatorKey: navigatorKey, child: child!),
-        home: home == null ? const DiaryHomePage() : Builder(builder: home),
-      ),
+    child: MuiTestApp(
+      navigatorKey: navigatorKey,
+      builder: navigatorKey == null
+          ? null
+          : (_, child) => MToastHost(navigatorKey: navigatorKey, child: child!),
+      home: home == null ? const DiaryHomePage() : Builder(builder: home),
     ),
   ),
 );
@@ -324,7 +321,6 @@ void main() {
       KVStore.installForTesting(MemoryKVStorage());
       addTearDown(KVStore.resetForTesting);
       MoodiaryKVs.homeViewMode.set(mode.number);
-      setupPluralResolvers();
       final diaries = _Diaries();
       addTearDown(diaries.events.close);
       final sync = _Sync();

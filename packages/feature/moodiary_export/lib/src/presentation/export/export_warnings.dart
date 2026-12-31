@@ -14,7 +14,7 @@ extension ExportWarnings on ExportOutcome {
     if (unsupportedNodes.isNotEmpty)
       l10n.export.unsupportedNodes(
         count: unsupportedNodes.length,
-        types: unsupportedNodes.join('、'),
+        types: unsupportedNodes.join(l10n.common.listSep),
       ),
   ];
 }

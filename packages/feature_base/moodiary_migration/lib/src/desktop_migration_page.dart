@@ -164,28 +164,28 @@ class DesktopMigrationContent extends StatelessWidget {
     final (icon, title, subtitle) = switch (view.phase) {
       .landing => (
         LucideIcons.database,
-        context.l10n.editor.migrationTitle,
-        context.l10n.editor.migrationContentIntro,
+        context.l10n.migration.title,
+        context.l10n.migration.contentIntro,
       ),
       .running => (
         LucideIcons.refreshCw,
-        context.l10n.editor.migrationRunningTitle,
-        context.l10n.editor.migrationDesktopIntro,
+        context.l10n.migration.runningTitle,
+        context.l10n.migration.desktopIntro,
       ),
       .failed when view.failures > 0 => (
         LucideIcons.circleAlert,
-        context.l10n.editor.migrationFailedTitle,
-        context.l10n.editor.migrationFailedSubtitle(count: view.failures),
+        context.l10n.migration.failedTitle,
+        context.l10n.migration.failedSubtitle(count: view.failures),
       ),
       .failed => (
         LucideIcons.circleAlert,
-        context.l10n.editor.migrationErrorTitle,
-        context.l10n.editor.migrationErrorSubtitle,
+        context.l10n.migration.errorTitle,
+        context.l10n.migration.errorSubtitle,
       ),
       .done => (
         LucideIcons.circleCheck,
-        context.l10n.editor.migrationDoneTitle,
-        context.l10n.editor.migrationContentDoneSubtitle,
+        context.l10n.migration.doneTitle,
+        context.l10n.migration.contentDoneSubtitle,
       ),
     };
     final stages = <MigrationStage?>[...view.stages, null];
@@ -220,11 +220,11 @@ class DesktopMigrationContent extends StatelessWidget {
                 ),
                 if (view.phase == .done) ...[
                   Text(
-                    '${context.l10n.editor.migrationSummaryDiaries} ${context.l10n.editor.migrationSummaryDiariesCount(count: view.diaries)} · ${context.l10n.editor.migrationSummaryCategories} ${context.l10n.editor.migrationSummaryCategoriesCount(count: view.categories)}',
+                    '${context.l10n.migration.summaryDiaries} ${context.l10n.migration.summaryDiariesCount(count: view.diaries)} · ${context.l10n.migration.summaryCategories} ${context.l10n.migration.summaryCategoriesCount(count: view.categories)}',
                     style: type.bodyMedium.text,
                   ),
                   MButton(
-                    label: context.l10n.editor.migrationEnter,
+                    label: context.l10n.migration.enter,
                     onPressed: () => const DiaryHomeRoute().go(context),
                   ),
                 ] else ...[
@@ -243,20 +243,20 @@ class DesktopMigrationContent extends StatelessWidget {
                       children: [
                         MButton(
                           variant: .tonal,
-                          label: context.l10n.editor.migrationExit,
+                          label: context.l10n.migration.exit,
                           onPressed: () => ServicesBinding.instance
                               .exitApplication(.cancelable),
                         ),
                         if (view.shareLog case final share?)
                           MButton(
                             variant: .tonal,
-                            label: context.l10n.editor.migrationShareLog,
+                            label: context.l10n.migration.shareLog,
                             onPressed: share,
                           ),
                         MButton(
                           label: view.phase == .landing
-                              ? context.l10n.editor.migrationStart
-                              : context.l10n.editor.migrationRetry,
+                              ? context.l10n.migration.start
+                              : context.l10n.migration.retry,
                           onPressed: view.start,
                         ),
                       ],
@@ -269,10 +269,10 @@ class DesktopMigrationContent extends StatelessWidget {
                       Flexible(
                         child: Text(
                           view.phase == .failed
-                              ? context.l10n.editor.migrationFailedNote
+                              ? context.l10n.migration.failedNote
                               : view.phase == .running
-                              ? context.l10n.editor.migrationDesktopNote
-                              : context.l10n.editor.migrationLandingNote,
+                              ? context.l10n.migration.desktopNote
+                              : context.l10n.migration.landingNote,
                           style: type.bodySmall.textMuted,
                           textAlign: .center,
                         ),
@@ -301,20 +301,20 @@ class DesktopMigrationContent extends StatelessWidget {
     final pending = !active && !completed && !failed && view.phase != .landing;
     final (title, description) = switch (stage) {
       .editor => (
-        context.l10n.editor.migrationStepEditor,
+        context.l10n.migration.stepEditor,
         completed
-            ? context.l10n.editor.migrationConverted
-            : context.l10n.editor.migrationStepEditorDesc,
+            ? context.l10n.migration.converted
+            : context.l10n.migration.stepEditorDesc,
       ),
       .content => (
-        context.l10n.editor.migrationStepContent,
+        context.l10n.migration.stepContent,
         active
-            ? context.l10n.editor.migrationUpgrading
-            : context.l10n.editor.migrationStepContentDesc,
+            ? context.l10n.migration.upgrading
+            : context.l10n.migration.stepContentDesc,
       ),
       null => (
-        context.l10n.editor.migrationVerify,
-        context.l10n.editor.migrationVerifyDetail,
+        context.l10n.migration.verify,
+        context.l10n.migration.verifyDetail,
       ),
     };
     return Opacity(
@@ -366,10 +366,10 @@ class DesktopMigrationContent extends StatelessWidget {
                 else if (failed || pending || completed)
                   Text(
                     failed
-                        ? context.l10n.editor.migrationStageFailed
+                        ? context.l10n.migration.stageFailed
                         : completed
-                        ? context.l10n.editor.migrationStageDone
-                        : context.l10n.editor.migrationWaiting,
+                        ? context.l10n.migration.stageDone
+                        : context.l10n.migration.waiting,
                     style: completed
                         ? type.bodySmall.emphasized.withColor(c.success.text)
                         : failed

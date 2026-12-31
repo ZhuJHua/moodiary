@@ -1,41 +1,56 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodiary_i18n/moodiary_i18n.dart';
 import 'package:moodiary_preferences/moodiary_preferences.dart';
 import 'package:moodiary_startup/moodiary_startup.dart';
+import 'package:moodiary_storage/moodiary_storage.dart';
+import 'package:moodiary_storage/testing.dart';
 
 void main() {
-  group('resolveSystemLanguage', () {
-    test('parses hyphenated macOS BCP-47 tags like zh-Hans-CN', () {
-      expect(
-        resolveSystemLanguage(
-          platformLanguageCode: 'und',
-          systemLocaleTag: 'zh-Hans-CN',
-        ),
-        Language.chinese,
-      );
-      expect(
-        resolveSystemLanguage(
-          platformLanguageCode: 'zh',
-          systemLocaleTag: 'en_US',
-        ),
-        Language.chinese,
-      );
-    });
+  setUp(() => KVStore.installForTesting(MemoryKVStorage()));
+  tearDown(() {
+    KVStore.resetForTesting();
+    AppLocaleController.setLocale(AppLocale.zh);
+  });
 
-    test('parses underscore POSIX tags and falls back to English', () {
-      expect(
-        resolveSystemLanguage(
-          platformLanguageCode: null,
-          systemLocaleTag: 'zh_CN.UTF-8',
+  testWidgets('follows the system until a language is chosen', (tester) async {
+    final dispatcher = tester.platformDispatcher;
+    addTearDown(dispatcher.clearLocalesTestValue);
+    dispatcher.localesTestValue = const [Locale('en', 'US')];
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        child: Consumer(
+          builder: (_, ref, _) => Text(
+            ref.watch(appLocaleProvider).languageCode,
+            textDirection: .ltr,
+          ),
         ),
-        Language.chinese,
-      );
-      expect(
-        resolveSystemLanguage(
-          platformLanguageCode: 'C',
-          systemLocaleTag: 'fr-FR',
-        ),
-        Language.english,
-      );
-    });
+      ),
+    );
+
+    void expectLocale(AppLocale locale) {
+      expect(find.text(locale.languageCode), findsOneWidget);
+      expect(AppLocaleController.currentLocale, locale);
+    }
+
+    expectLocale(.en);
+
+    dispatcher.localesTestValue = const [Locale('zh', 'CN')];
+    await tester.pump();
+    expectLocale(.zh);
+
+    MoodiaryKVs.language.set(Language.english.languageCode);
+    await tester.pump();
+    expectLocale(.en);
+
+    dispatcher.localesTestValue = const [Locale('zh', 'TW')];
+    await tester.pump();
+    expectLocale(.en);
+
+    MoodiaryKVs.language.set(Language.system.languageCode);
+    await tester.pump();
+    expectLocale(.zh);
   });
 }

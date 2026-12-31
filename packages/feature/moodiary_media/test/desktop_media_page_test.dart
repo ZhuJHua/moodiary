@@ -220,35 +220,33 @@ Future<void> _showMedia(
             (_) async => (width: 800, height: 600, duration: null),
           ),
       ],
-      child: TranslationProvider(
-        child: MuiTestApp(
-          platform: TargetPlatform.macOS,
-          density: const MuiDensity.pointer(),
-          home: DesktopMediaPage(
-            locked: repo.locked,
-            launch: (path, {mime, required canDeliver}) async {
-              repo.launches.add(path);
-              return true;
-            },
-            initialType: target == null ? .image : .file,
-            initialDiaryId: target?.toString(),
-            initialFileName: target == null ? null : 'file-$target.bin',
-            details: true,
-            gridSize: 1,
-            onGridSize: (_) {},
-            openDiary: (id) => repo.opened = id,
-            pickFolder: () async {
-              repo.folderRequests++;
-              return repo.folder;
-            },
-            saveFile: (_, name, {folder, required canDeliver}) async {
-              repo.writes.add(name);
-              repo.saved = name;
-              return true;
-            },
-            fullScreen: () => false,
-            setFullScreen: (_) => repo.fullscreenRequests++,
-          ),
+      child: MuiTestApp(
+        platform: TargetPlatform.macOS,
+        density: const MuiDensity.pointer(),
+        home: DesktopMediaPage(
+          locked: repo.locked,
+          launch: (path, {mime, required canDeliver}) async {
+            repo.launches.add(path);
+            return true;
+          },
+          initialType: target == null ? .image : .file,
+          initialDiaryId: target?.toString(),
+          initialFileName: target == null ? null : 'file-$target.bin',
+          details: true,
+          gridSize: 1,
+          onGridSize: (_) {},
+          openDiary: (id) => repo.opened = id,
+          pickFolder: () async {
+            repo.folderRequests++;
+            return repo.folder;
+          },
+          saveFile: (_, name, {folder, required canDeliver}) async {
+            repo.writes.add(name);
+            repo.saved = name;
+            return true;
+          },
+          fullScreen: () => false,
+          setFullScreen: (_) => repo.fullscreenRequests++,
         ),
       ),
     ),
@@ -263,7 +261,6 @@ Future<void> tap(WidgetTester tester, String text) async {
 
 void main() {
   setUpAll(() async {
-    setupPluralResolvers();
     final root = Directory.systemTemp.createTempSync('media-desktop-');
     addTearDown(() => root.deleteSync(recursive: true));
     PlatformService.get().applicationSupportPath = root.path;
