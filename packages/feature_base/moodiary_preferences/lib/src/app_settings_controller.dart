@@ -53,13 +53,12 @@ class AppSettingsController extends _$AppSettingsController {
   }
 
   Future<void> bumpTheme() async {
-    final operationRef = ref;
     final revision = ++_revision;
     final builder = ref.read(themeBuilderProvider);
     final font = await ref.read(fontRepositoryProvider).getActiveFont();
-    if (!operationRef.mounted || revision != _revision) return;
+    if (!ref.mounted || revision != _revision) return;
     final built = await builder.buildTheme(customFont: font?.themeDescriptor);
-    if (!operationRef.mounted || revision != _revision) return;
+    if (!ref.mounted || revision != _revision) return;
     initFromBuilt(
       built,
       themeMode: themeModeFromIndex(MoodiaryKVs.themeMode.get()),

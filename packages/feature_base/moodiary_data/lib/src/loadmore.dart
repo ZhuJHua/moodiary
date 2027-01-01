@@ -88,6 +88,7 @@ mixin LoadMoreMixin<ItemT, StateT extends PagedList<ItemT>>
         _missedEvent = false;
         final rows = await load(limit: pageSize, offset: 0);
         if (!active()) break;
+        // Reading state flushes any pending rebuild, which swaps this.ref.
         final _ = state;
         if (!active()) break;
         if (_missedEvent) continue;

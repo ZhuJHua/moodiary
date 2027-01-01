@@ -182,12 +182,11 @@ class EditController extends _$EditController {
     bool onlyIfUnset = false,
     bool Function()? canApply,
   }) async {
-    final operationRef = ref;
     try {
-      final geo = await operationRef
+      final geo = await ref
           .read(geoRepositoryProvider)
           .getGeo(locale, coords: coords, isCurrent: canApply);
-      if (!operationRef.mounted || canApply?.call() == false) {
+      if (!ref.mounted || canApply?.call() == false) {
         return (place: null, failure: null);
       }
       final name = geo.name;
@@ -195,13 +194,13 @@ class EditController extends _$EditController {
       if (name == null || at == null) {
         return (place: null, failure: geo.failure);
       }
-      final places = operationRef.read(placeRepositoryProvider);
+      final places = ref.read(placeRepositoryProvider);
       var place = await places.getPlaceById(Place.idForName(name));
-      if (!operationRef.mounted || canApply?.call() == false) {
+      if (!ref.mounted || canApply?.call() == false) {
         return (place: null, failure: null);
       }
       place ??= await places.getPlaceByName(name);
-      if (!operationRef.mounted || canApply?.call() == false) {
+      if (!ref.mounted || canApply?.call() == false) {
         return (place: null, failure: null);
       }
       if (place == null) {
@@ -212,7 +211,7 @@ class EditController extends _$EditController {
         );
         await places.insertAPlace(place);
       }
-      if (!operationRef.mounted || canApply?.call() == false) {
+      if (!ref.mounted || canApply?.call() == false) {
         return (place: place, failure: null);
       }
       if (!onlyIfUnset || state.value?.placeId == null) changePlace(place.id);
@@ -228,23 +227,22 @@ class EditController extends _$EditController {
     bool onlyIfUnset = false,
     bool Function()? canApply,
   }) async {
-    final operationRef = ref;
     try {
       var at = coords;
       if (at == null) {
-        final located = await operationRef
+        final located = await ref
             .read(geoRepositoryProvider)
             .currentCoordinates();
         at = located.coords;
         if (at == null) return (weather: null, failure: located.failure);
       }
-      if (!operationRef.mounted || canApply?.call() == false) {
+      if (!ref.mounted || canApply?.call() == false) {
         return (weather: null, failure: GeoFailure.lookupFailed);
       }
-      final result = await operationRef
+      final result = await ref
           .read(weatherRepositoryProvider)
           .getWeather(locale: locale, coords: at, isCurrent: canApply);
-      if (!operationRef.mounted || canApply?.call() == false) return result;
+      if (!ref.mounted || canApply?.call() == false) return result;
       final weather = result.weather;
       if (weather != null && (!onlyIfUnset || state.value?.weather == null)) {
         changeWeather(weather);
@@ -258,8 +256,7 @@ class EditController extends _$EditController {
   Future<DraftSaveResult> autoSave({
     ({String content, String contentText})? finalEdit,
   }) async {
-    final operationRef = ref;
-    final keepAlive = operationRef.keepAlive();
+    final keepAlive = ref.keepAlive();
     try {
       if (finalEdit != null) {
         _latest = _latest?.copyWith(
@@ -269,13 +266,13 @@ class EditController extends _$EditController {
       }
       while (_inFlight != null) {
         await _inFlight;
-        if (!operationRef.mounted) return .failed;
+        if (!ref.mounted) return .failed;
       }
-      final repository = operationRef.read(diaryRepositoryProvider);
+      final repository = ref.read(diaryRepositoryProvider);
       // A microtask, so listeners don't fire while the tree is locked.
       final future = finalEdit == null
-          ? _doAutoSave(operationRef, repository)
-          : Future.microtask(() => _doAutoSave(operationRef, repository));
+          ? _doAutoSave(repository)
+          : Future.microtask(() => _doAutoSave(repository));
       _inFlight = future;
       try {
         return await future;
@@ -287,10 +284,7 @@ class EditController extends _$EditController {
     }
   }
 
-  Future<DraftSaveResult> _doAutoSave(
-    Ref operationRef,
-    DiaryRepository repository,
-  ) async {
+  Future<DraftSaveResult> _doAutoSave(DiaryRepository repository) async {
     while (true) {
       final current = _latest;
       if (current == null) return .saved;
@@ -306,7 +300,7 @@ class EditController extends _$EditController {
         if (_wasNewDraft && _isBlank(next)) {
           if (_persisted) {
             await repository.hardDeleteDiary(next.id);
-            if (operationRef.mounted) _persisted = false;
+            if (ref.mounted) _persisted = false;
           }
         } else if (rowDirty) {
           final indexMode = next.content == saved?.content
@@ -316,10 +310,10 @@ class EditController extends _$EditController {
             await repository.updateADiary(newDiary: next, index: indexMode);
           } else {
             await repository.insertADiary(next);
-            if (operationRef.mounted) _persisted = true;
+            if (ref.mounted) _persisted = true;
           }
         }
-        if (!operationRef.mounted) {
+        if (!ref.mounted) {
           return identical(_latest, current) ? .saved : .failed;
         }
         _saved = next;
