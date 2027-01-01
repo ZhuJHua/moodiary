@@ -1,4 +1,4 @@
--- See AGENTS.md before changing the schema.
+-- See .agents/skills/moodiary-db-migration/SKILL.md before changing the schema.
 
 -- rid is an explicit rowid alias, because VACUUM moves implicit ones. It only
 -- aligns FTS5 and never leaves the repository.

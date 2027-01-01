@@ -1,6 +1,6 @@
 # moodiary_local_ai: on-device AI
 
-Only desktop depends on this package. Shared packages reach it through two ports that are null until an app binds them: `semanticSearchProvider` (`moodiary_data`) and `localAssistantProvider` (`moodiary_agent`). `src/models` imports no other folder, and `src/search` imports only `models`.
+Only desktop depends on this package. Shared packages reach it through two ports that are null until an app binds them: `semanticSearchProvider` (`moodiary_data`) and `localAssistantProvider` (`moodiary_agent`).
 
 ## Models
 
@@ -25,4 +25,4 @@ Only desktop depends on this package. Shared packages reach it through two ports
 - Titles reuse the chat's system prompt and schemas so the next message hits the cache. Compaction uses its own prompt, because under the chat's prompt summaries lose the user's preferences.
 - Near the context limit, drop complete earlier turns, then clip tool results, then shorten the question. Report the length before trimming, or a trimmed chat never compacts. Never dispatch or retry a truncated tool call.
 - Memory writes need approval in every mode except full. A decline ends the turn with an app-written reply, so the model cannot claim the write succeeded.
-- Stop cancels queued writes and keeps committed tool results. Tool rounds are bounded: two rounds without new diaries, or round six, asks for a final answer, and eight is the limit.
+- Stop cancels queued writes and keeps committed tool results.

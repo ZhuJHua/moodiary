@@ -2,11 +2,7 @@
 
 For using mui in the app, see the `moodiary-ui` skill (`.agents/skills/moodiary-ui/SKILL.md`). mui depends on no `moodiary_*` package and ships its own slang strings.
 
-## Theme
-
 - Raw Radix steps stay inside the theme engine. `radix_scales.dart` holds the official Radix 3.3.0 tables and is read-only.
-- `MuiAccent` offers 18 presets and defaults to `gray`, also for unknown stored names. `sky`, `mint`, `lime`, `yellow` and `amber` are left out because step 9 is under 2:1 on white; `brown`, `gold` and `bronze` because they barely differ from gray.
-- Solid accent and status fills use step 9 with the preset's contrast color. `gray` always uses step 12 with step 1 text.
 
 ## Components
 

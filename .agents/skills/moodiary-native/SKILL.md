@@ -38,6 +38,6 @@ Each `fast_*` package ships its own crate, library, hook, toolchain file and loc
 
 ## Windows
 
-- Install Visual Studio C++ Build Tools with ATL, the Windows SDK, the Vulkan SDK, CMake, Ninja, Python 3 and NASM, and set `git config --global core.longpaths true`. Put the Vulkan SDK's `Bin` on `PATH`: build hooks never see `VULKAN_SDK`.
+- Install Visual Studio C++ Build Tools with ATL, the Windows SDK, the Vulkan SDK, CMake, Ninja, Python 3 and NASM, and set `git config --global core.longpaths true` and `git config --global core.symlinks true`. Put the Vulkan SDK's `Bin` on `PATH`: build hooks never see `VULKAN_SDK`.
 - `fast_llama` builds in `%USERPROFILE%\.fl` to stay under MAX_PATH. Set `CARGO_TARGET_DIR` to it when running cargo on that crate directly.
 - The AUMID `cn.yooss.moodiary` must match in `windows/runner/main.cpp`, `windows/installer/moodiary.iss` and `moodiary_native`'s `win_utils.h`. The single-instance mutex must match in `main.cpp` and `windows/installer/ui.iss`.

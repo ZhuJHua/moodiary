@@ -168,6 +168,7 @@ Future<void> resetAllData(Ref ref) async {
       failed.add('database.deleteFiles');
     }
   }
+  // Stop before clearing KV or SecureKV so the PIN still protects the database.
   if (!databaseCleared) {
     throw StateError('resetAllData: ${failed.join(', ')} failed');
   }

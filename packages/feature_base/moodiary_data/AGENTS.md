@@ -2,13 +2,10 @@
 
 For schema changes, use the `moodiary-db-migration` skill (`.agents/skills/moodiary-db-migration/SKILL.md`).
 
-## State and errors
+## Errors and tests
 
-- Riverpod owns the database and repositories. `moodiaryDatabaseProvider` is synchronous and valid only after startup.
 - Repositories throw. Callers catch where needed and at least `logger.e`, so a library failure never looks like an empty list.
-- After an `await`, check `ref.mounted` before using the result. In `LoadMoreMixin`, check again after reading `state`, since that read can flush a rebuild.
 - Tests that rely on cascades must enable `PRAGMA foreign_keys = ON`.
-- In SQL, write the `key` column as `"key"`.
 
 ## Change notification
 

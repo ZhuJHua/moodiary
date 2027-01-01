@@ -4,7 +4,7 @@
 
 ## Sessions
 
-- Each open chat owns an `AssistantConversationController`. Token updates go through `AssistantChatController.streaming` so only the active reply rebuilds.
+- Deliver token updates through `AssistantChatController.streaming` so only the active reply rebuilds.
 - Never fall back from one backend to the other. Persist an explicit switch before sending.
 - Cancel stale background work on session or model changes, and never retry a cancellation.
 

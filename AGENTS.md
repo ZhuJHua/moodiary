@@ -4,18 +4,12 @@ Moodiary is a Flutter + Rust diary app. `packages/` holds four dependency layers
 
 ## Where to look
 
-Read the matching file before working in an area. Skills live in `.agents/skills/<name>/SKILL.md`; `.claude/skills` links to them.
+Task skills (UI, translations, database migrations, native builds, releases) live in `.agents/skills/<name>/SKILL.md`, linked from `.claude/skills/`. Read the matching guide before working in these areas:
 
-| Work | Read |
+| Area | Guide |
 |---|---|
-| Any UI | skill `moodiary-ui` |
-| User-visible strings | skill `moodiary-i18n` |
-| Database schema | skill `moodiary-db-migration` |
-| Rust, Pigeon, build hooks, Windows toolchain | skill `moodiary-native` |
-| Releases and CI | skill `moodiary-release` |
-| `mobile/`, `desktop/` | their `AGENTS.md` |
+| Desktop windowing and exit writes | `desktop/AGENTS.md` |
 | Diary data, search index, repositories | `packages/feature_base/moodiary_data/AGENTS.md` |
-| Startup and data reset | `packages/feature_base/moodiary_startup/AGENTS.md` |
 | Sync and LAN transfer | `packages/feature/moodiary_sync/AGENTS.md` |
 | Assistant | `packages/feature/moodiary_assistant/AGENTS.md` |
 | On-device AI | `packages/feature/moodiary_local_ai/AGENTS.md` |
@@ -48,28 +42,13 @@ fvm dart tool/task.dart test           # affected packages; --all for everything
 
 ## Architecture
 
-`tool/check_layers.dart` enforces the layers, platform naming, native package owners and theme tokens.
-
-### Layers
-
-`foundation -> core -> feature_base -> feature -> apps`. Features never import each other: shared logic sinks a layer, and the app composes features. Within `core` and `feature_base`, packages depend only on earlier tiers (names without the `moodiary_` prefix):
-
-| Tier | core | feature_base |
-|---|---|---|
-| 0 | i18n, router, native, http, storage | models, content |
-| 1 | platform | data |
-| 2 | files | components, migration, preferences |
-| 3 | theme | tools, editor, startup |
-| 4 | | agent |
-
-- core knows no domain type (`Diary`, `Category`, `Font`).
-- `moodiary_storage` and `moodiary_logging` receive their paths by injection. Resolving paths themselves would push them up the layers.
+`foundation -> core -> feature_base -> feature -> apps`. Features never import each other: shared logic sinks a layer, and the app composes features. `core` knows no domain type (`Diary`, `Category`, `Font`), and packages inside `core` and `feature_base` depend only on earlier tiers; `tool/check_layers.dart` enforces the exact tier order, platform naming, native package owners and theme tokens.
 
 ### Apps and shared packages
 
 - `mobile/` and `desktop/` hold only what depends on the platform. Everything else lives in `packages/`, including features only desktop offers.
 - Share a screen only when both versions are identical. Otherwise write independent `MobileXxxPage` and `DesktopXxxPage` side by side in the feature's folder, sharing controllers and components. No cross-platform inheritance, `part` links, builder injection or platform switches.
-- Barrels export whole `src/` files. Limit visibility in the file with `_`, `@visibleForTesting`, or `@internal` plus a `hide` on the barrel. Use `show` only for generated or third-party exports.
+- Barrels export whole `src/` files. Limit visibility in the file with `_`, `@visibleForTesting`, or `@internal` plus a `hide` on the barrel (use `show` only for generated or third-party exports).
 - Routes carry no path or query parameters. Route classes in `moodiary_router` send a `params` map of JSON scalars as `extra`, and pages read it in `fromRoute(GoRouterState)`.
 
 ### State: Riverpod 3
@@ -78,7 +57,6 @@ fvm dart tool/task.dart test           # affected packages; --all for everything
 - Apps bind shared packages' ports in `lib/app/di/overrides.dart`, covered by `test/app/di/port_overrides_test.dart`.
 - Process-level facades (`AppLogger`, `PlatformService`, `KVStore`, `SecureKVStore`, `Fast*Runtime`, `LegacyDatabaseGuard`) stay outside Riverpod.
 - Trigger toasts, snackbars and navigation where the action is called, from its awaited result, not from flags in state.
-- Use `@freezed` where `copyWith` or deep collection equality is needed, records for up to four plain values, and handwritten `sealed` classes for state machines and events. `mui` and `flutter_tiptap` use no build_runner.
 
 ### Key-value storage and secrets
 
