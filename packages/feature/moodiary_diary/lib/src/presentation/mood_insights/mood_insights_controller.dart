@@ -26,7 +26,6 @@ class MoodInsightsController extends _$MoodInsightsController {
   @override
   Future<MoodInsightsCardData> build() async {
     _repository = ref.watch(moodInsightsRepositoryProvider);
-    final operationRef = ref;
     final sub = ref
         .watch(diaryRepositoryProvider)
         .diaryEvents
@@ -36,7 +35,7 @@ class MoodInsightsController extends _$MoodInsightsController {
     try {
       return await _compute();
     } catch (e, s) {
-      if (operationRef.mounted) _stale = true;
+      _stale = true;
       logger.e('Mood card load failed', error: e, stackTrace: s);
       rethrow;
     }

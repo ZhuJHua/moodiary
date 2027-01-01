@@ -91,11 +91,12 @@ class DiaryListState extends PagedList<DiarySummary> {
 class DiaryController extends _$DiaryController
     with LoadMoreMixin<DiarySummary, DiaryListState> {
   late DiaryRepository _repository;
-  Set<String> _activeCategories = {};
-  Set<String> _tagIdsForName = {};
 
   late DiarySort _sort;
-  Future<void>? _membership;
+  // Category or tag ids this list filters by. The future also identifies the
+  // build that started it; _members stays null until it completes.
+  Future<Set<String>>? _membership;
+  Set<String>? _members;
   final _hiddenFromWindow = <String, DiarySummary>{};
 
   @override
@@ -113,35 +114,32 @@ class DiaryController extends _$DiaryController
         DiarySort.getType(ref.watch(kvValueProvider(MoodiaryKVs.homeSortMode)));
     final sub = _repository.diaryEvents.listen(_applyChange);
     ref.onDispose(sub.cancel);
-    final operationRef = ref;
     _membership = null;
+    _members = null;
     if (uncategorized) {
       final categories = ref.watch(categoryRepositoryProvider);
       final categorySub = categories.categoryEvents.listen(
-        (_) => operationRef.invalidateSelf(),
+        (_) => ref.invalidateSelf(),
       );
       ref.onDispose(categorySub.cancel);
-      _membership = categories.getAllCategories().then((categories) {
-        if (operationRef.mounted) {
-          _activeCategories = {for (final category in categories) category.id};
-        }
-      });
+      _membership = categories.getAllCategories().then(
+        (categories) => {for (final category in categories) category.id},
+      );
     } else if (tagName != null) {
       final tags = ref.watch(tagRepositoryProvider);
       Future<Set<String>> liveIds() async => {
         for (final tag in await tags.getAllTags())
           if (tag.name == tagName) tag.id,
       };
-      final initialIds = liveIds().then((ids) {
-        if (operationRef.mounted) _tagIdsForName = ids;
-      });
-      _membership = initialIds;
+      final membership = _membership = liveIds();
       final tagSub = tags.tagEvents.listen((_) async {
-        await initialIds;
-        if (!operationRef.mounted) return;
+        final known = await membership;
+        if (!ref.mounted || !identical(_membership, membership)) return;
         final ids = await liveIds();
-        if (operationRef.mounted && !setEquals(ids, _tagIdsForName)) {
-          operationRef.invalidateSelf();
+        if (ref.mounted &&
+            identical(_membership, membership) &&
+            !setEquals(ids, known)) {
+          ref.invalidateSelf();
         }
       });
       ref.onDispose(tagSub.cancel);
@@ -169,12 +167,11 @@ class DiaryController extends _$DiaryController
     required int offset,
   }) async {
     if (offset == 0) _hiddenFromWindow.clear();
-    final operationRef = ref;
     final membership = _membership;
-    if (membership != null) {
-      await membership;
-      if (!operationRef.mounted) return null;
-      _membership = null;
+    if (membership != null && _members == null) {
+      final members = await membership;
+      if (!ref.mounted) return null;
+      if (identical(_membership, membership)) _members = members;
     }
     return _repository.getDiarySummariesByCategory(
       categoryId: categoryId,
@@ -190,7 +187,7 @@ class DiaryController extends _$DiaryController
   void _applyChange(DiaryEvent event) {
     final page = state.value;
     if (page == null ||
-        _membership != null ||
+        (_membership != null && _members == null) ||
         state.hasError ||
         state.isReloading ||
         isRefreshing) {
@@ -202,9 +199,9 @@ class DiaryController extends _$DiaryController
         d.show &&
         (placeId == null || d.placeId == placeId) &&
         (tagName != null
-            ? d.tagIds.any(_tagIdsForName.contains)
+            ? d.tagIds.any(_members!.contains)
             : uncategorized
-            ? !_activeCategories.contains(d.categoryId)
+            ? !_members!.contains(d.categoryId)
             : categoryId == null || d.categoryId == categoryId);
     final compare = diarySummarySortComparator(page.sort);
     var restoredToWindow = false;
@@ -302,17 +299,18 @@ Future<RestoreBatchResult> restoreDiariesByIds(
 class RecycleBinDiaries extends _$RecycleBinDiaries {
   late DiaryRepository _repository;
 
-  bool _missedEvent = false;
-
   @override
   FutureOr<List<Diary>> build() async {
     _repository = ref.watch(diaryRepositoryProvider);
-    final operationRef = ref;
-    final sub = _repository.diaryEvents.listen(_applyChange);
+    var missed = false;
+    final sub = _repository.diaryEvents.listen((event) {
+      if (state.value == null) missed = true;
+      _applyChange(event);
+    });
     ref.onDispose(sub.cancel);
     var list = await _repository.getRecycleBinDiaries();
-    for (var i = 0; operationRef.mounted && _missedEvent && i < 3; i++) {
-      _missedEvent = false;
+    for (var i = 0; missed && i < 3; i++) {
+      missed = false;
       list = await _repository.getRecycleBinDiaries();
     }
     return list;
@@ -320,10 +318,7 @@ class RecycleBinDiaries extends _$RecycleBinDiaries {
 
   void _applyChange(DiaryEvent event) {
     final list = state.value;
-    if (list == null) {
-      _missedEvent = true;
-      return;
-    }
+    if (list == null) return;
     final items = applyDiaryEvent(list, event, belongs: (d) => !d.show);
     if (!identical(items, list)) state = .data(items);
   }

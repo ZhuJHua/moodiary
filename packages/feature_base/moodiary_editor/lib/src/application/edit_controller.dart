@@ -37,15 +37,19 @@ class EditController extends _$EditController {
     final repository = ref.watch(diaryRepositoryProvider);
     _persisted = !(diaryId == null || diaryId.isEmpty);
     _wasNewDraft = !_persisted;
-    if (_persisted) {
-      return _loadExisting(ref, repository, diaryId!);
-    }
+    final sub = repository.diaryEvents.listen(_applyEvent);
+    ref.onDispose(sub.cancel);
+    listenSelf((_, next) {
+      final value = next.value;
+      if (value != null) _latest = value;
+    });
+    if (_persisted) return _loadExisting(repository, diaryId!);
     if (defaultType == null) {
       throw ArgumentError('新建空白日记必须显式提供 defaultType（id 为空时）');
     }
     final diary = Diary.empty(type: defaultType)
         .copyWith(categoryId: defaultCategoryId);
-    return _attach(ref, diary, repository);
+    return _saved = _latest = diary;
   }
 
   Future<Diary?> reloadForEditing() async {
@@ -68,46 +72,34 @@ class EditController extends _$EditController {
   }
 
   Future<Diary> _loadExisting(
-    Ref operationRef,
     DiaryRepository repository,
     String diaryId,
   ) async {
     final stored = await repository.getDiaryByBusinessId(diaryId);
     if (stored == null) throw StateError('Diary not found: $diaryId');
-    if (!operationRef.mounted) return stored;
-    return _attach(operationRef, stored, repository);
+    return _saved = _latest = stored;
   }
 
-  Diary _attach(Ref operationRef, Diary diary, DiaryRepository repository) {
-    _latest = diary;
-    _saved = diary;
-    final sub = repository.diaryEvents.listen((event) {
-      switch (event) {
-        // A sync pull upserts over an existing diary and emits DiaryCreated.
-        case DiaryCreated(:final diary) || DiaryUpdated(:final diary):
-          if (diary.id != _latest?.id ||
-              _inFlight != null ||
-              !identical(_latest, _saved)) {
-            return;
-          }
-          _latest = diary;
-          _saved = diary;
-          state = .data(diary);
-        case DiaryDeleted(:final id):
-          if (id == _latest?.id) {
-            state = .error(
-              StateError('Diary not found: $id'),
-              StackTrace.current,
-            );
-          }
-      }
-    });
-    operationRef.onDispose(sub.cancel);
-    listenSelf((_, next) {
-      final value = next.value;
-      if (value != null) _latest = value;
-    });
-    return diary;
+  void _applyEvent(DiaryEvent event) {
+    switch (event) {
+      // A sync pull upserts over an existing diary and emits DiaryCreated.
+      case DiaryCreated(:final diary) || DiaryUpdated(:final diary):
+        if (diary.id != _latest?.id ||
+            _inFlight != null ||
+            !identical(_latest, _saved)) {
+          return;
+        }
+        _latest = diary;
+        _saved = diary;
+        state = .data(diary);
+      case DiaryDeleted(:final id):
+        if (id == _latest?.id) {
+          state = .error(
+            StateError('Diary not found: $id'),
+            StackTrace.current,
+          );
+        }
+    }
   }
 
   // UTC when new, local when read back, so convert before reading fields.

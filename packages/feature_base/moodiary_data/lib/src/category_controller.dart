@@ -32,17 +32,18 @@ List<Category> _applyEvent(List<Category> list, CategoryEvent event) {
 class CategoryController extends _$CategoryController {
   CategoryRepository get _repository => ref.read(categoryRepositoryProvider);
 
-  bool _missedEvent = false;
-
   @override
   FutureOr<List<Category>> build() async {
-    final operationRef = ref;
     final repository = ref.watch(categoryRepositoryProvider);
-    final sub = repository.categoryEvents.listen(_applyChange);
+    var missed = false;
+    final sub = repository.categoryEvents.listen((event) {
+      if (state.value == null) missed = true;
+      _applyChange(event);
+    });
     ref.onDispose(sub.cancel);
     var list = await repository.getAllCategories();
-    for (var i = 0; operationRef.mounted && _missedEvent && i < 3; i++) {
-      _missedEvent = false;
+    for (var i = 0; missed && i < 3; i++) {
+      missed = false;
       list = await repository.getAllCategories();
     }
     return list;
@@ -50,10 +51,7 @@ class CategoryController extends _$CategoryController {
 
   void _applyChange(CategoryEvent event) {
     final list = state.value;
-    if (list == null) {
-      _missedEvent = true;
-      return;
-    }
+    if (list == null) return;
     state = .data(_applyEvent(list, event));
   }
 

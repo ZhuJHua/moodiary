@@ -33,7 +33,7 @@ final class PlaceControllerProvider
   PlaceController create() => PlaceController();
 }
 
-String _$placeControllerHash() => r'ca2726978b2c74cced9882d2799b23d12ed5711b';
+String _$placeControllerHash() => r'e5cc55702afd1e0b4d684105c6ab27d5650aa344';
 
 abstract class _$PlaceController extends $AsyncNotifier<List<Place>> {
   FutureOr<List<Place>> build();

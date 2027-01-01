@@ -57,7 +57,7 @@ final class DiaryControllerProvider
   }
 }
 
-String _$diaryControllerHash() => r'b19173d37ed5059d11728fae00fd688f6277ae84';
+String _$diaryControllerHash() => r'4cf914ef1b3364132bea9ae76ceb0e91bda949fd';
 
 final class DiaryControllerFamily extends $Family
     with
@@ -176,7 +176,7 @@ final class RecycleBinDiariesProvider
   RecycleBinDiaries create() => RecycleBinDiaries();
 }
 
-String _$recycleBinDiariesHash() => r'e8bf9203fb25618c4067b86afa77a8a286925ab5';
+String _$recycleBinDiariesHash() => r'94e133cd9881a5e9dc211293592be0242d47b5fb';
 
 abstract class _$RecycleBinDiaries extends $AsyncNotifier<List<Diary>> {
   FutureOr<List<Diary>> build();
