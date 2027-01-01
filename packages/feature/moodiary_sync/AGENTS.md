@@ -41,3 +41,8 @@
   including objects skipped as already converted when toggling encryption.
   Conversion is not transactional: do not treat a partial report as success or
   discard the local key after failed encryption removal.
+
+## LAN transfer
+
+- Keep zip handling in Rust; LAN archives use entry-level AES-256 encryption.
+- `lanProtoVersion` is 5: `lan_receiver._admit` requires the `x-moodiary-proto` header to equal 5.

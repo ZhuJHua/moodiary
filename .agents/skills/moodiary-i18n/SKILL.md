@@ -1,4 +1,18 @@
-# moodiary_i18n: translation conventions
+---
+name: moodiary-i18n
+description: Add, change or move user-visible strings in Moodiary (slang, *.i18n.yaml), or change language handling.
+---
+
+# Moodiary translations
+
+Two slang catalogs, each behind a Flutter `LocalizationsDelegate`: the App (`moodiary_i18n`, `context.l10n` / top-level `l10n`) and mui (`context.muiL10n`). **i18n** is the mechanism, **l10n** the resolved strings, **Localizations** Flutter's delegate chain.
+
+- Widgets use `context.l10n.xxx` (rebuilds on language change); services / export / callbacks use top-level `l10n.xxx`. Parameters are named. Write `l10n.xxx.yyy` in full.
+- One namespace file per feature under `packages/core/moodiary_i18n/lib/src/i18n/`; other packages do not install slang (mui excepted).
+- After editing a `*.i18n.yaml` file run `fvm dart tool/task.dart i18n` (generated files are committed). A missing English key or a mismatched parameter fails to compile.
+- To change the language, write `MoodiaryKVs.language`; `appLocaleProvider` applies it.
+- Text for the model (prompts, tool descriptions, tool results) is hardcoded English and never enters i18n; text for the user goes through slang.
+- Some Chinese literals are kept on purpose (font family names, legal text, stress-test marker); check moodiary_i18n's list before translating one.
 
 | Word | Meaning | Used in |
 |---|---|---|
