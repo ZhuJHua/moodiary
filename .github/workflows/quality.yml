@@ -71,7 +71,7 @@ jobs:
                 # Skip crates the PR deletes.
                 [ -f "packages/foundation/$c/rust/Cargo.toml" ] && printf '%s\n' "$c" >>"$crates"
                 ;;
-              *.md | docs/* | res/* | .github/* | .vscode/* | LICENSE | .mcp.json) ;;
+              *.md | docs/* | res/* | .github/* | .vscode/* | LICENSE) ;;
               *) dart=true ;;
             esac
           done <"$files"
