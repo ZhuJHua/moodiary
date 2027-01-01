@@ -35,10 +35,11 @@ class DashboardController extends _$DashboardController {
   void _markStale(void _) => _stale = true;
 
   Future<void> refreshIfStale() async {
+    final operationRef = ref;
     if (!_stale) return;
     _stale = false;
     final stats = await _compute();
-    if (!ref.mounted) return;
+    if (!operationRef.mounted) return;
     state = AsyncData(stats);
   }
 

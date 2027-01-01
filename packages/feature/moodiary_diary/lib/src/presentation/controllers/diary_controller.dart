@@ -329,17 +329,20 @@ class RecycleBinDiaries extends _$RecycleBinDiaries {
   }
 
   Future<bool> restore(Diary diary) async {
+    final operationRef = ref;
     try {
       await _repository.setVisibility(diary, show: true);
-      return true;
+      return operationRef.mounted;
     } catch (_) {
       return false;
     }
   }
 
   Future<bool> permanentDelete(String id) async {
+    final operationRef = ref;
     try {
-      return await _repository.deleteADiary(id, onlyHidden: true);
+      final deleted = await _repository.deleteADiary(id, onlyHidden: true);
+      return operationRef.mounted && deleted;
     } catch (_) {
       return false;
     }

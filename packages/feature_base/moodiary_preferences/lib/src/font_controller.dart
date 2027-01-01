@@ -27,6 +27,7 @@ class FontController extends _$FontController {
   }
 
   Future<String?> addFont({bool ttfOnly = false}) async {
+    final operationRef = ref;
     final repository = ref.read(fontRepositoryProvider);
     final picker = ref.read(filePickerProvider);
     final xFile = ttfOnly
@@ -35,7 +36,7 @@ class FontController extends _$FontController {
     if (xFile == null) return null;
     final fontName = await FontManager.getFontName(filePath: xFile.path);
     if (fontName == null || fontName.isEmpty) return l10n.app.fontNameFailed;
-    if (!ref.mounted) return null;
+    if (!operationRef.mounted) return null;
     final current = state.value ?? const <Font>[];
     if (current.any((e) => e.fontFamily == fontName)) {
       return l10n.app.fontExists;
@@ -49,18 +50,19 @@ class FontController extends _$FontController {
     await xFile.saveTo(newPath);
     await repository.insertFont(newFont);
     await FontManager.loadFont(fontName: newFont.fontFamily, fontPath: newPath);
-    if (ref.mounted) state = .data([...?state.value, newFont]);
+    if (operationRef.mounted) state = .data([...?state.value, newFont]);
     return '';
   }
 
   Future<void> removeFont(Font font) async {
+    final operationRef = ref;
     final repository = ref.read(fontRepositoryProvider);
     if (MoodiaryKVs.customFont.get() == font.fontFamily) {
       await setActive(null);
     }
     await repository.deleteFontByFamily(font.fontFamily);
     await AppFiles.deleteFile(AppFiles.getRealPath('font', font.fontFileName));
-    if (!ref.mounted) return;
+    if (!operationRef.mounted) return;
     final next = (state.value ?? const <Font>[])
         .where((e) => e.fontFamily != font.fontFamily)
         .toList();

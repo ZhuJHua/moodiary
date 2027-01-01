@@ -43,13 +43,14 @@ class MoodInsightsController extends _$MoodInsightsController {
   }
 
   Future<void> refreshIfStale() async {
+    final operationRef = ref;
     if (!_stale && _loadedDay == moodDayKey(DateTime.now())) return;
     _stale = false;
     try {
       final data = await _compute();
-      if (ref.mounted) state = AsyncData(data);
+      if (operationRef.mounted) state = AsyncData(data);
     } catch (e, s) {
-      if (!ref.mounted) return;
+      if (!operationRef.mounted) return;
       _stale = true;
       logger.e('Mood card refresh failed', error: e, stackTrace: s);
       state = AsyncError(e, s);

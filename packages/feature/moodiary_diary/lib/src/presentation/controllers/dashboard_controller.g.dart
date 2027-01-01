@@ -34,7 +34,7 @@ final class DashboardControllerProvider
 }
 
 String _$dashboardControllerHash() =>
-    r'3fef2ff329224b7a2f8594a15c1b12e5e6ab6475';
+    r'237cb67f1636cc328248059be7b4aeeeb01e980c';
 
 abstract class _$DashboardController extends $AsyncNotifier<DashboardStats> {
   FutureOr<DashboardStats> build();

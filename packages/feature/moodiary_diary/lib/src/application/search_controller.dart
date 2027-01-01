@@ -91,7 +91,6 @@ class DiarySearchController extends _$DiarySearchController {
 
   @override
   DiarySearchState build() {
-    _seq++;
     ref.onDispose(_stopRelated);
     void restart() => unawaited(_findRelated());
     ref.listen(semanticSearchProvider, (_, _) => restart());
@@ -188,6 +187,7 @@ class DiarySearchController extends _$DiarySearchController {
   }
 
   Future<void> _search({bool related = true}) async {
+    final operationRef = ref;
     final seq = ++_seq;
     if (!state.hasSearch) {
       _request = null;
@@ -223,7 +223,7 @@ class DiarySearchController extends _$DiarySearchController {
         ? results.length
         : await request.count();
     stopwatch.stop();
-    if (!ref.mounted || seq != _seq) return;
+    if (!operationRef.mounted || seq != _seq) return;
     state = state.copyWith(
       results: results,
       totalCount: total,
@@ -233,6 +233,7 @@ class DiarySearchController extends _$DiarySearchController {
   }
 
   Future<void> loadMore() async {
+    final operationRef = ref;
     if (state.isSearching || state.isLoadingMore || !state.hasMore) return;
     final seq = _seq;
     state = state.copyWith(isLoadingMore: true);
@@ -241,7 +242,7 @@ class DiarySearchController extends _$DiarySearchController {
       limit: _pageSize,
       offset: state.results.length,
     );
-    if (!ref.mounted || seq != _seq) return;
+    if (!operationRef.mounted || seq != _seq) return;
     final results = [...state.results, ...next];
     state = state.copyWith(
       results: results,
