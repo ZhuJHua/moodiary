@@ -34,7 +34,7 @@ final class CategoryControllerProvider
 }
 
 String _$categoryControllerHash() =>
-    r'ded3ca1eab82cd9a636f4b11a157a54330c1dfc3';
+    r'800ab08edfb1bcb391a1c27b1729b5c1eb4fe62c';
 
 abstract class _$CategoryController extends $AsyncNotifier<List<Category>> {
   FutureOr<List<Category>> build();

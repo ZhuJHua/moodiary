@@ -40,6 +40,7 @@ class PagedList<T> {
 
 mixin LoadMoreMixin<ItemT, StateT extends PagedList<ItemT>>
     on AnyNotifier<AsyncValue<StateT>, StateT> {
+  // ref.mounted stays true after a rebuild, so this tells builds apart.
   int _epoch = 0;
   Object? _append;
   int _revision = 0;
@@ -67,11 +68,10 @@ mixin LoadMoreMixin<ItemT, StateT extends PagedList<ItemT>>
   Future<StateT> init() => _readFirstPage();
 
   Future<StateT> _readFirstPage({bool refresh = false}) async {
-    final operationRef = ref;
     final epoch = ++_epoch;
     _append = null;
     _readingFirstPage = true;
-    bool active() => operationRef.mounted && epoch == _epoch;
+    bool active() => ref.mounted && epoch == _epoch;
     try {
       final previous = refresh ? state.value : null;
       if (previous case final page? when page.isLoadingMore) {
@@ -88,6 +88,7 @@ mixin LoadMoreMixin<ItemT, StateT extends PagedList<ItemT>>
         _missedEvent = false;
         final rows = await load(limit: pageSize, offset: 0);
         if (!active()) break;
+        // Reading state flushes any pending rebuild, which starts a new epoch.
         final _ = state;
         if (!active()) break;
         if (_missedEvent) continue;
@@ -121,11 +122,10 @@ mixin LoadMoreMixin<ItemT, StateT extends PagedList<ItemT>>
   }
 
   Future<bool> loadMore({int? count}) async {
-    final operationRef = ref;
     final epoch = _epoch;
     final current = state;
     final page = current.value;
-    if (!operationRef.mounted ||
+    if (!ref.mounted ||
         epoch != _epoch ||
         current.hasError ||
         current.isLoading ||
@@ -138,7 +138,7 @@ mixin LoadMoreMixin<ItemT, StateT extends PagedList<ItemT>>
 
     final token = _append = Object();
     bool active() =>
-        operationRef.mounted && epoch == _epoch && identical(_append, token);
+        ref.mounted && epoch == _epoch && identical(_append, token);
     StateT? currentPage() {
       if (!active()) return null;
       final latest = state.value;

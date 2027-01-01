@@ -35,18 +35,19 @@ List<Place> _applyEvent(List<Place> list, PlaceEvent event) {
 class PlaceController extends _$PlaceController {
   late PlaceRepository _repository;
 
-  bool _missedEvent = false;
-
   @override
   FutureOr<List<Place>> build() async {
-    final operationRef = ref;
     final repository = ref.watch(placeRepositoryProvider);
     _repository = repository;
-    final sub = repository.placeEvents.listen(_applyChange);
+    var missed = false;
+    final sub = repository.placeEvents.listen((event) {
+      if (state.value == null) missed = true;
+      _applyChange(event);
+    });
     ref.onDispose(sub.cancel);
     var list = await repository.getAllPlaces();
-    for (var i = 0; operationRef.mounted && _missedEvent && i < 3; i++) {
-      _missedEvent = false;
+    for (var i = 0; missed && i < 3; i++) {
+      missed = false;
       list = await repository.getAllPlaces();
     }
     return list;
@@ -54,10 +55,7 @@ class PlaceController extends _$PlaceController {
 
   void _applyChange(PlaceEvent event) {
     final list = state.value;
-    if (list == null) {
-      _missedEvent = true;
-      return;
-    }
+    if (list == null) return;
     state = .data(_applyEvent(list, event));
   }
 

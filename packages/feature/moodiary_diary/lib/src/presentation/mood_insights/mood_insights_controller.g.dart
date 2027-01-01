@@ -35,7 +35,7 @@ final class MoodInsightsControllerProvider
 }
 
 String _$moodInsightsControllerHash() =>
-    r'221285d99574bdf4f456f79ab36c451624568dbc';
+    r'ca5aa7e9841c57fc67a2b295bc4888e40571cdc4';
 
 abstract class _$MoodInsightsController
     extends $AsyncNotifier<MoodInsightsCardData> {
