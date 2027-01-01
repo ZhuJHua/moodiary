@@ -41,3 +41,8 @@
   including objects skipped as already converted when toggling encryption.
   Conversion is not transactional: do not treat a partial report as success or
   discard the local key after failed encryption removal.
+
+## LAN transfer
+
+- The `x-moodiary-proto` header must equal `lanProtoVersion`.
+- Archives are built in Rust (`fast_zip`) with AES-256 entry encryption.

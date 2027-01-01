@@ -1,12 +1,12 @@
 # moodiary_assistant: assistant conventions
 
-Dart owns prompts, retrieval, memory and permissions. `AssistantBackends` picks the `AssistantBackend` for a provider: `CloudAssistant` here, which sends requests through `RigAssistantService`, or the on-device one from `moodiary_local_ai`. Behaviour that differs between them belongs in the backend or `AssistantTraits`, never in a provider check. Keep rig dependencies pinned rather than tracking `main`.
+`AssistantBackends` picks the `AssistantBackend` for a provider: `CloudAssistant` here, or the on-device one from `moodiary_local_ai`. Behavior that differs between them belongs in the backend or `AssistantTraits`, never in a provider check. Keep rig pinned rather than tracking `main`.
 
-## Screens and sessions
+## Sessions
 
-- Share message widgets and application logic between the mobile and desktop pages. Keep navigation, dialogs, focus and scroll controllers in the owning screen.
-- Each open chat owns an `AssistantConversationController` and its `AssistantModelSelection`. Replace the controller on desktop session changes. Deliver token updates through `AssistantChatController.streaming` so only the active reply rebuilds.
-- Never cross between backends by fallback. Persist an explicit switch before sending. Cancel stale background work on session or model changes and never retry cancellation.
+- Deliver token updates through `AssistantChatController.streaming` so only the active reply rebuilds.
+- Never fall back from one backend to the other. Persist an explicit switch before sending.
+- Cancel stale background work on session or model changes, and never retry a cancellation.
 
 ## Prompts and memory
 
