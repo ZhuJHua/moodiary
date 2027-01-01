@@ -1,20 +1,9 @@
-# Mobile: the composition root
+# Mobile composition
 
-## Dependency injection
-
-- `lib/main.dart` wraps `AppStartupWidget` in a standard Riverpod 3 `ProviderScope(retry: (_, _) => null, overrides: buildMobilePortOverrides())`, above the navigator and all routes.
-- `lib/app/di/overrides.dart` binds the ports listed in the root [AGENTS.md](../AGENTS.md) and wires the HTTP error toast via `httpClientProvider`, backup via `backupArchiveProvider` and legacy export via `legacyDataExporterProvider`. Verify these bindings in `test/app/di/port_overrides_test.dart`, not with runtime startup assertions.
-- `lib/app/di/app_startup.dart` wraps `runAppStartup` from `moodiary_startup` in the single-shot `appStartupProvider`. `main.dart` defers the first frame until it settles. The mobile contribution configures system UI before phase 1 and warms `appRouterProvider` after theme initialization. On success `AppStartupFrame` keeps the watchers subscribed and the app watches the router.
-- Bind contributions in order (mobile, sync, reminder, MCP). Sync opens its logger alongside the database. Both boot and migration recovery use `resumeDataStartup`, which awaits reminders before legacy mood scenes and starts auto-sync. After the frame, sync purges tombstones and stale `sync-media` staging files. If `syncOperationGuardProvider.tryRun` is busy, cleanup waits until the next launch. Android restores MCP keep-alive before the service.
-- `main.dart` calls `registerThirdPartyLicenses()` from `moodiary_startup` before mounting the app. The mobile hook delegates manifest generation to `license_hook`.
-- On failure, `BootFailurePage` from `moodiary_startup` offers copyable error and stack details, the log path when available, and `resetAllData`. The [shared reset](../packages/feature_base/moodiary_startup/AGENTS.md) runs reminder cancellation first. If startup failed before KV/SecureKV were installed, reset still deletes the `mmkv/` directory and clears `FlutterSecureStorage`.
-
-## App theme and localization
-
-- Mount `MuiApp.router` and keep the route's `MToastHost` in its builder. The app always uses touch density.
-- Pass the same router to `ReminderNavigation` from `moodiary_reminder`. It defers notification taps on lock and migration routes using `isGateRoute` from `moodiary_router`. Pass the router to `AppLockObserver` from `moodiary_lock` for lock-on-hide.
-- Watch `appLocaleProvider` in `Moodiary` and pass `appLocale.flutterLocale`, `GlobalAppLocalizations.delegate` and `GlobalAppLocalizations.supportedLocales` to `MuiApp.router`. `MuiApp` adds the `mui` and `Widgets` localization delegates; `PickerScope` installs third-party Material localizations.
-
-## Android build
-
-- **Android**: AGP 9.3.1 / Gradle 9.5.0 / KGP 2.4.20, built-in Kotlin (`android.builtInKotlin=true`) and new DSL (`android.newDsl=true`); daemon JVM pinned to 21 in `gradle-daemon-jvm.properties`.
+- Startup contributions run in the order mobile, sync, reminder, MCP. Android restores the MCP keep-alive before the service.
+- `main.dart` defers the first frame until `appStartupProvider` settles. Boot and migration recovery share `resumeDataStartup`, which awaits reminders before legacy mood scenes and then starts auto-sync.
+- After the first frame, sync purges tombstones and stale `sync-media` files. If `syncOperationGuardProvider.tryRun` is busy, that waits until the next launch.
+- If startup failed before the KV stores were installed, reset still deletes the `mmkv/` directory and clears `FlutterSecureStorage`. The rest is in the [shared reset](../packages/feature_base/moodiary_startup/AGENTS.md).
+- Pass the app's one router to `ReminderNavigation`, which defers notification taps on lock and migration routes, and to `AppLockObserver`.
+- Media pickers live in `lib/app/picker/`; shared packages reach them through ports. `PickerScope` supplies the Material localizations that `wechat_assets_picker` needs.
+- Android uses AGP's built-in Kotlin and the new DSL (`android.builtInKotlin`, `android.newDsl`), with the Gradle daemon pinned to JVM 21.

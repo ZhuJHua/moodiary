@@ -1,23 +1,21 @@
 # mui: component library internals
 
-Rules for working inside `packages/foundation/mui`. What business UI uses is in the root [AGENTS.md](../../../AGENTS.md).
+For using mui in the app, see the `moodiary-ui` skill (`.agents/skills/moodiary-ui/SKILL.md`). mui depends on no `moodiary_*` package and ships its own slang strings.
 
 ## Theme
 
-- Mount `MuiApp` or `MuiApp.router` (which also mount `MHapticsScope`, `MInputScope` and `MWindowClassScope`, configured via `hapticsEnabled` and `hapticsDriver`). `buildMuiTheme()` creates `MuiThemeData` with `MuiColors` and typography. Use `MuiTheme` for a local override and `AnimatedMuiTheme` for an animated change.
-- Surfaces, text and borders use the Radix gray scale paired with the accent (`gray`, `mauve`, `slate`, `sage`, `olive` or `sand`), with white light pages. Raw Radix steps stay inside the theme engine.
-- `MuiAccent` selects one of 18 Radix Themes presets (default `gray`, also for unknown names). Bright scales (`sky`, `mint`, `lime`, `yellow`, `amber`) are left out because step 9 is under 2:1 on white, and `brown`, `gold` and `bronze` because they barely differ from each other and from gray. Accent and status solid fills use official step 9 and the preset contrast foreground; `gray` uses Radix highContrast at every contrast level (step 12 fill, step 1 foreground). Soft accent fills use a3/a4/a5 for every preset; `chipSelected` maps to soft accents for colored presets and solid accent under `gray`; `switchThumb` is white except on dark `gray` or dark high-contrast tracks. `lib/src/themes/color/radix_scales.dart` holds the hardcoded Radix Themes 3.3.0 12-step tables (treat as read-only).
+- Raw Radix steps stay inside the theme engine. `radix_scales.dart` holds the official Radix 3.3.0 tables and is read-only.
+- `MuiAccent` offers 18 presets and defaults to `gray`, also for unknown stored names. `sky`, `mint`, `lime`, `yellow` and `amber` are left out because step 9 is under 2:1 on white; `brown`, `gold` and `bronze` because they barely differ from gray.
+- Solid accent and status fills use step 9 with the preset's contrast color. `gray` always uses step 12 with step 1 text.
 
 ## Components
 
-- Non-pill rounded surfaces and clips (>4px) use G2 superellipses via `MuiShape` (`RoundedSuperellipseBorder` / `ShapeDecoration`), `MClip` (`ClipRSuperellipse`), and `@internal MSliverClipRSuperellipse` (never `Container(clipBehavior:)` with `ShapeDecoration`, and never `PhysicalModel`). Container shells publish their effective `BorderRadius` via `MuiRadiusScope` so descendants can compute concentric inner corners with `MuiRadius.of(context)` + `MuiRadius.inside`.
-- In pointer density, `MDockedPane` uses `background`. Keep `MDivider` for structural lines. Flat setting groups use the lighter `MListDivider` only between rows, inset 8 px. Set `dividerIndent: MListTile.leadingTextInsetOf(context)` for rows with standard leading icons.
-- Pointer setting headers use emphasized `titleMedium`, 8 px sides and 6 px below. Set `first: true` on the first titled sliver group or its box group’s `MListHeader` so the page owns the top gap. Subsequent headers supply 32 px. Use `trailing` for a title-row action. Group tiles use `bodyMedium` and muted `bodySmall`, 8 px horizontal and 12 px vertical padding, and minimum heights of 56 or 64 px with a subtitle (8 px less inside `MListSubgroup`).
-- Pointer `MSelectMark` defaults to 18 px. Pointer `MEmptyState` uses a 32 px icon and emphasized `titleMedium`.
-- `MField` includes IME composition protection. Wrap other text inputs that need it in `MComposingScope` and supply their live composition state.
-- Use `MInkWell` for hover, keyboard activation and the keyboard focus ring. Tappable controls expose button semantics by default. Set `semanticButton: false` when a parent supplies the role or the control has another role.
-- Multi-group live-applying menus use `MMenuHeader` and `MMenu.showBuilder` with `closeOnSelect: false` and explicit `selected`. Selected rows and open submenus use `fill`. Hover and keyboard focus use `fillHover`, or `danger.subtle` for destructive actions.
-- Internal controls trigger tactile feedback through `MHaptics`, never `HapticFeedback`.
+- Never use `Container(clipBehavior:)` with `ShapeDecoration`, or `PhysicalModel`; use `MClip` or `MSliverClipRSuperellipse`. Container shells publish their radius through `MuiRadiusScope`.
+- The component that owns an interactive background supplies its rest, hover and pressed fills. Use overlays only on media and custom colors.
+- Use `MInkWell` for hover, keyboard activation and the focus ring. Set `semanticButton: false` when a parent supplies the role.
+- Wrap text inputs other than `MField` in `MComposingScope` so IME composition is protected.
+- Menus that apply changes live use `MMenu.showBuilder` with `closeOnSelect: false`.
+- Set `first: true` on a page's first titled group so the page owns the top gap. Align dividers under leading icons with `MListTile.leadingTextInsetOf(context)`.
 
 ## Adaptive axes
 

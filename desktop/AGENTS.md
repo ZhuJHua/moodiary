@@ -1,11 +1,16 @@
 # Desktop composition
 
-- `lib/main.dart` mounts one Riverpod scope. Bind ports in `lib/app/di/overrides.dart` and cover them in `test/app/di/port_overrides_test.dart`. `DesktopApp` watches `appLocaleProvider` and passes `appLocale.flutterLocale`, `GlobalAppLocalizations.delegate` and `GlobalAppLocalizations.supportedLocales` to `MuiApp.router`. Startup contributions run in desktop, sync, reminder, MCP, local AI order. The local AI contribution starts a watcher and drains only with an available embedder.
-- `lib/app/shell/` composes the workspace, coordinates navigation across sections and dispatches commands and shortcuts. macOS uses `PlatformMenuBar`; Windows shows the File, View and Help menus of the same command tree through a title bar `MMenu` button.
-- Build the router in `lib/app/router/` with shared startup gates and pointer density. `DesktopShell` (`SectionDeck`) lazily mounts and retains section roots. Its 240 px `MSidebar` morphs continuously to a 52 px `MNavRail` in sync with `WindowFrame`'s leading region (auto-collapsing below 1140 px or toggled via `Cmd/Ctrl+Shift+B`, with a floating overlay drawer in narrow windows); diary/assistant list panes (`Cmd/Ctrl+\`) and inspector/details panes (`Cmd/Ctrl+Shift+I`) collapse independently.
-- A window-wide navigator presents settings as one centered `MSheet` over the bar and content. `DesktopSettingsView` owns the nested settings router. `DesktopIdleLock` and sleep lock cover the entire stack.
-- `DesktopEditorPane` (in `moodiary_diary`) pairs the shared editor body with a customizable formatting toolbar (`DesktopToolbarPrefs` in `MoodiaryKVs.desktopEditorToolbar`, configured via drag-and-drop or `Option/Alt+Left/Right` in `DesktopEditorToolbarSettingsPage`), paragraph style menu, grouped mark/block/insert tools, `+ Insert` menu with held-selection focus restoration, `moodiary_native` image paste and rich HTML clipboard (`NSPasteboardTypeHTML` on macOS, `CF_HTML` on Windows), session save status, and a writing-stats footer shown only while actively editing.
-- Targets macOS 14+ and Windows 10/11 (`x86_64-pc-windows-msvc`) with one implicit Flutter view (`runApp`). Keep `window_manager`, `nativeapi` and Pigeon (`pigeons/window_events.dart`) bridges in `lib/app/window/`. Both runners start hidden, configure chrome before `runApp`, restore bounds outside build, force a hidden frame and reveal after rasterization or a two-second timeout; macOS centers traffic lights in the 40 px bar while Windows places custom caption buttons at the trailing edge.
-- A notification tap reveals the window and defers navigation until unlocked.
-- Register pending edits with `OpenDiaryRegistry.registerFlush` and call `markEdited` before debouncing changes. After confirmation, wrap batch mutations, recycle and undo, place changes, image optimization and storage cleanup in `WriteScope.run(context, write)`. `ExitInputGuard` installs the scope above the window navigator. A false result means exit has started. Keep the selection and skip progress and success feedback. Let write failures reach the scope before handling them in the UI. Failed or stalled saves and active transfers prompt before quitting. On macOS, closing hides the window for Dock reopen and `Cmd+Q` quits; on Windows, closing quits unless `MoodiaryKVs.desktopCloseToTray` is on and the tray icon is mounted.
-- App-local tests run the license hook. Install `cargo install cargo-about --version 0.9.2 --locked --features cli` or set `hooks.user_defines.moodiary_desktop.licenses` to false in the root pubspec for tests only.
+- `desktop/` holds window chrome, menus, shortcuts, the tray, the exit barrier and multi-pane composition. `window_manager`, `nativeapi` and window Pigeon bridges stay in `lib/app/window/`.
+- There is one Flutter view. Both runners start hidden, restore bounds outside build and reveal after the first frame or a two-second timeout.
+- macOS `PlatformMenuBar` and the Windows title bar menu share one command tree.
+- Settings open as one centered `MSheet` on a window-wide navigator. `DesktopIdleLock` and sleep lock cover the whole stack, and a notification tap defers navigation until unlock.
+- Startup contributions run in the order desktop, sync, reminder, MCP, local AI.
+- Closing hides the window on macOS. On Windows it quits, unless `MoodiaryKVs.desktopCloseToTray` is on and the tray icon is mounted.
+- Windows reminders fire only while the app runs.
+
+## Writes and quitting
+
+- Register pending edits with `OpenDiaryRegistry.registerFlush`, and call `markEdited` before debouncing.
+- Run batch mutations, recycle and undo, place changes, image optimization and storage cleanup in `WriteScope.run(context, write)`, after any confirmation.
+- A false result means the app is exiting: keep the selection and show no progress or success. Let write failures reach the scope before handling them in the UI.
+- Failed or stalled saves and active transfers prompt before quitting.

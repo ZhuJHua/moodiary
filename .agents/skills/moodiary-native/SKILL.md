@@ -7,31 +7,37 @@ description: Change Moodiary native code or its build, covering Rust fast_* crat
 
 ## Pigeon
 
-Window-level Pigeon bridges tied to host windowing or app lifecycle belong in `desktop/` (`pigeons/window_events.dart`, `macos/Runner`, `windows/runner`). All other app-level Flutter-to-native calls use Pigeon APIs in `moodiary_native` (clipboard, location, reminder notifications and permission, file staging, keyboard height, background keep-alive; `windows/` implements the desktop APIs in C++). Avoid ad-hoc MethodChannels and native feature code in app runners. `sharedDarwinSource: true` shares Swift sources between iOS and macOS. The `mhaptics` plugin in `foundation` belongs exclusively to `mui`. One pigeon file per feature, generating only the platforms it needs, all into one Kotlin package and one Swift module; each platform's error class comes from the first file that targets it (in `moodiary_native`, Kotlin and Swift: `html_clipboard.dart`), and every later file sets `includeErrorClass: false` for that platform, while Windows C++ outputs use `moodiary_native::<feature>` namespaces.
+- App-level Flutter-to-native calls are Pigeon APIs in `moodiary_native`, not MethodChannels or code in the app runners. Only bridges tied to the window or app lifecycle live in `desktop/`. `mhaptics` is for `mui` alone.
+- Use one pigeon file per feature and generate only the platforms it needs. Kotlin and Swift outputs share one package and module, so only the first file for a platform (`html_clipboard.dart`) defines the error class; the others set `includeErrorClass: false`. Windows C++ uses `moodiary_native::<feature>` namespaces.
+- iOS and macOS share Swift sources through `sharedDarwinSource: true`.
+- After editing, run `fvm dart tool/task.dart pigeon`.
 
 ## Rust
 
-Principle: split freely, never duplicate dependencies. http / sync / llm share one network base in `fast_core`; graph lives there too. Each package ships its own crate, native library, hook (via `rust_hook`), about.toml, rust-toolchain and Cargo.lock.
+Each `fast_*` package ships its own crate, library, hook, toolchain file and lockfile. Split freely, but never duplicate a dependency stack: HTTP, sync and LLM share the network base in `fast_core`.
 
-| Package | Owner | Loading |
+| Package | Used by | Loaded |
 |---|---|---|
-| fast_core | one owner per facade: http.dart -> moodiary_http, sync.dart -> moodiary_sync, llm.dart -> moodiary_assistant, graph.dart -> moodiary_diary (`_rustFacadeOwners`) | lazy |
-| fast_image | whole repo | startup, `FastImageRuntime.init` |
-| fast_press | moodiary_export (`_nativePkgOwners`) | first export |
-| fast_zip | moodiary_export / moodiary_sync (`_nativePkgOwners`) | first archive / extract |
-| fast_crypto | whole repo | facade self-initializes per call |
-| fast_llama | moodiary_local_ai (`_nativePkgOwners`) | first model load (macOS) / hardware probe (Windows) |
+| fast_core | one owner per facade (`_rustFacadeOwners`) | lazily |
+| fast_image | everywhere | at startup |
+| fast_press | moodiary_export | on first export |
+| fast_zip | moodiary_export, moodiary_sync | on first archive or extract |
+| fast_crypto | everywhere | on each call |
+| fast_llama | moodiary_local_ai | on first model load (macOS) or hardware probe (Windows) |
 
-- Flutter tests and desktop builds share a host target, so the Rust and license hooks run by default on the host. The `Dart` job in `quality.yml` opts out for tests with `hooks.user_defines.<pkg>.build_assets: false` for Rust and `hooks.user_defines.<app pub name>.licenses: false` for each app in the workspace root pubspec. **Two third-party code assets are needed by the tests** — `sqlite3_vec` and `sqlite3_simple` build for the host (`diary_fts` cannot even be created without the `simple` tokenizer), which is why the root pubspec dev-depends on `moodiary_data` and `sqlite3_vec`.
-- Initialize each native runtime before constructing its opaque handles (`CancelToken`); handles cannot cross native libraries. After touching `rust/src/api` run `fvm dart tool/task.dart gen-rust`.
-- Use FRB for the in-repo native libraries.
-- New iOS native frameworks need a required-reason check; `mobile/ios/scripts/embed_framework_privacy_manifests.sh` writes manifests from `mobile/ios/PrivacyManifests/` (`fast*` get `rust.xcprivacy` automatically; add any other framework to the script).
-- No `[workspace.dependencies]`: the same crate is pinned per package, and `tool/check_generated.dart` fails on drift across Cargo.toml, toolchain channel and FRB / ffigen pins.
-- Each app calls `buildLicenseManifest(args)` from `license_hook` in its `hook/build.dart` and bundles `assets/licenses/third_party.json`. Generation requires `cargo-about` 0.9.2. The hook scans the in-repo crates (`fast_llama` for desktop) and merges the root `third_party.json` of `sqlite3_simple`, `flutter_tiptap`, `mui` and, for desktop, `sqlite3_vec`, resolved through the workspace `.dart_tool/package_config.json`.
+- After touching `rust/src/api`, run `fvm dart tool/task.dart gen-rust`.
+- Initialize a runtime before constructing its opaque handles, such as `CancelToken`. Handles cannot cross native libraries.
+- There is no `[workspace.dependencies]`: pin the same crate to the same version in every package.
+
+## Hooks, licenses and privacy
+
+- Rust and license hooks also run for tests and desktop builds. To skip them in tests, set `hooks.user_defines.<pkg>.build_assets: false` or `hooks.user_defines.<app>.licenses: false` in the root pubspec, and do not commit that.
+- Tests need `sqlite3_vec` and `sqlite3_simple` built for the host. The root pubspec dev-depends on `moodiary_data`, `sqlite3_vec` and `mui` because hooks and test assets only build for the current package's dependencies.
+- The license manifest needs `cargo install cargo-about --version 0.9.2 --locked --features cli`.
+- A new iOS native framework needs a required-reason check and an entry in `mobile/ios/scripts/embed_framework_privacy_manifests.sh`. `fast*` frameworks are covered automatically.
 
 ## Windows
 
-- Prerequisites: Visual Studio C++ Build Tools (with ATL), Windows SDK (C++/WinRT), Vulkan SDK (its `Bin` on `PATH`; build hooks never see `VULKAN_SDK`), CMake, Ninja (`rust_hook` sets `CMAKE_GENERATOR=Ninja`), Python 3 (`ggml-vulkan` Shaderc build), NASM (`turbojpeg-sys` SIMD), and `git config --global core.longpaths true` for cargo's llama.cpp checkout.
+- Install Visual Studio C++ Build Tools with ATL, the Windows SDK, the Vulkan SDK, CMake, Ninja, Python 3 and NASM, and set `git config --global core.longpaths true`. Put the Vulkan SDK's `Bin` on `PATH`: build hooks never see `VULKAN_SDK`.
 - `fast_llama` builds in `%USERPROFILE%\.fl` to stay under MAX_PATH. Set `CARGO_TARGET_DIR` to it when running cargo on that crate directly.
-- The AUMID `cn.yooss.moodiary` must match in `windows/runner/main.cpp`, `windows/installer/moodiary.iss` and `moodiary_native`'s `win_utils.h`, and the single-instance mutex in `main.cpp` and `windows/installer/ui.iss`.
-- Reminders fire in-process, so only while the app runs.
+- The AUMID `cn.yooss.moodiary` must match in `windows/runner/main.cpp`, `windows/installer/moodiary.iss` and `moodiary_native`'s `win_utils.h`. The single-instance mutex must match in `main.cpp` and `windows/installer/ui.iss`.

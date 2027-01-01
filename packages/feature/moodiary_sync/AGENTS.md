@@ -44,5 +44,5 @@
 
 ## LAN transfer
 
-- Keep zip handling in Rust; LAN archives use entry-level AES-256 encryption.
-- `lanProtoVersion` is 5: `lan_receiver._admit` requires the `x-moodiary-proto` header to equal 5.
+- The `x-moodiary-proto` header must equal `lanProtoVersion`.
+- Archives are built in Rust (`fast_zip`) with AES-256 entry encryption.

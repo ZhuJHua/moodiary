@@ -5,29 +5,54 @@ description: Build or change Moodiary UI with the mui component library. Use for
 
 # Moodiary UI
 
-- Business UI imports `package:mui/mui.dart` for components and Flutter widgets. mui and the app import neither Material nor Cupertino; `tool/check_layers.dart` enforces it (`flutter_tiptap` keeps Cupertino's selection controls). Third-party packages that draw Material themselves get their colors from our side: `AssistantMarkdown` sets every gpt_markdown color, the picker delegate overrides wechat_assets_picker's theme, and `PickerScope` supplies the strings it reads. Use `MuiTestApp` from `package:mui/testing.dart` for widget tests.
-- Read fonts, color roles, density, radii and motion from `context.theme`; use `MuiTheme` for a local override.
-- Surfaces, overlays and non-pill controls (>4px) use G2 continuous corners via `MuiShape` (`RoundedSuperellipseBorder` / `ShapeDecoration`) and `MClip` (`ClipRSuperellipse`); circles, true pills (`StadiumBorder`) and micro-radii (<=4px) stay circular/stadium. Derive container radii from `theme.containerRadius(.group | .modal)`, control radii from `MuiRadius.forHeight(...)`, and nested inner radii concentrically with `MuiRadius.inside(outer, inset)` (reading the enclosing container's radius via `MuiRadius.of(context)` / `MSurface.radiusOf(context)` when inside `MSurface`, `MSheet`, `MPopover`, `MMenu`, `MListGroup` or `MGlassContainer`).
-- Density mode is the app's fixed component style (mobile touch, desktop pointer); every component still takes touch, mouse and keyboard, and live input only changes feedback (axes in [mui/AGENTS.md](packages/foundation/mui/AGENTS.md)).
-- Tactile feedback goes through `MHaptics` (controlled by `MuiApp.hapticsEnabled` / `MHapticsScope`, backed by `mhaptics` Android LRA / iOS Taptic Engine by default with a pluggable `MHapticsDriver`, silent on desktop and mouse input) instead of calling `HapticFeedback` directly.
-- Use `MField` for text input and search, with `errorText` for validation. The six-cell LAN PIN owns its hidden editor. Limit read-only selection to assistant messages, with one `MSelectionArea` per selectable message.
-- Give each setting row a single action. Put options that depend on another row under it with `MListSubgroup`, and leave them out while that row is off or not configured.
-- Use `MSheet` for forms and multi-field flows, `MSelect` / `MListTile.select` for single-choice values, `MMenu` (with `MMenuHeader` / `MMenu.showBuilder` for grouped live selection) for anchored actions and value menus, `MAlert` for confirmations (at most 2 actions), `MPopover` for anchored custom panels, and `MTooltip` for control hints. Value selection menus (`MSelect`, `MListTile.select`, filter/sort/view menus) are text-only with a trailing `accentText` check mark (`MSelectOption` carries no `icon`); command/action `MMenu`s may use semantic verb icons consistently across a group, never decorative or repeated icons. Use `toast` (mounted via `MToastHost`) for passive feedback and `MSnackbar` for actionable/undoable feedback. Build route pages with `MPage` and imperative routes with `MPageRoute`.
-- Business UI reads semantic tokens from `MuiColors`. `MuiAccent` offers only the 18 Radix presets whose solid fill reaches about 3:1 on page backgrounds and does not read as a tinted gray, defaults to `gray` (also for unknown stored names), and determines the paired gray scale. Raw Radix steps stay inside mui's theme engine and come from the official Radix 12-step tables. Accent and status solid fills and their contrast foregrounds use those values as-is. The high-contrast theme strengthens text and boundaries.
-- Use `background` for pages, `fillSubtle` for low surfaces, `fillTint` for faint neutral tints, and `fill`/`fillHover`/`fillPressed` for gray controls at rest, on hover and on press. Use `selected`/`onSelected` for neutral selection such as navigation, and `thumb` for the segmented control thumb. Use `raised` for floating surfaces, `divider` for separators, and `border`/`borderHover` for control and surface outlines. Use `textMuted` for secondary text and icons, and `text` at `states.disabledOpacity` for disabled content.
-- Use `accent`/`accentHover`/`accentPressed` with `onAccent` for solid primary actions, `accentSoft`/`accentSoftHover`/`accentSoftPressed` with `onAccentSoft` for secondary soft fills and search matches, `accentSoftSubtle` for faint accent tints, and `accentBorder`/`accentBorderHover` for accent outlines. Selected chips and tags use `chipSelected`/`chipSelectedHover`/`chipSelectedPressed` with `onChipSelected` (soft for colored presets, solid under `gray`), and the switch's on-state thumb uses `switchThumb`. Use accent for progress and selected or on states in controls such as chips and switches. Tool icons, desktop sidebar/rail navigation, unselected controls and inputs use gray; the mobile bottom tab bar (`MGlassNavBar`) keeps a neutral `selected` pill while tinting its active tab icon/label and primary action with `accentText`. Menu highlights use soft neutral fills (`fill` for selected / open submenu, `fillHover` for active hover or keyboard focus, and `danger.subtle` for destructive rows) with normal foreground text and an `accentText` check mark. Use `accentText` for links and emphasized text, `focus` for focus rings, and `selection` for text selection. The component that owns an interactive background supplies its rest, hover and pressed fills. Neutral ghost controls use `fill` on hover and `fillHover` on press. Reserve explicit interaction overlays for media and custom colors.
-- `colors.status(...)` exposes fixed Radix red (danger), grass (success), amber (warning) and blue (info), each with `solid`, `solidHover`, `solidPressed`, `onSolid`, `subtle`, `subtleHover`, `subtlePressed`, `onSubtle`, `text` and `border`. Heatmaps use `chartLow` and `chartHigh` as endpoints, and graph edges use `chartIncoming` and `chartOutgoing`.
-- mui has zero `moodiary_*` deps and ships its own slang strings.
+Import `package:mui/mui.dart`, never Material or Cupertino. Read fonts, colors, density, radii and motion from `context.theme`. Mobile uses touch density and desktop pointer density; every component still accepts touch, mouse and keyboard. Use `MuiTestApp` from `package:mui/testing.dart` in widget tests.
 
-## Desktop surfaces, dividers and cards
+## Choosing a component
 
-Pick one grouping device per group; never stack them (a card plus dividers, a header plus an underline).
+- `MPage` and `MPageRoute` for pages, `MSheet` for forms and multi-field flows, `MAlert` for confirmations (at most two actions), `MPopover` for anchored panels.
+- `MSelect` or `MListTile.select` for a single choice; `MMenu` for anchored actions.
+- Value menus are text only, with a trailing check mark. Action menus use icons for every item in a group or for none.
+- `toast` for passive feedback, `MSnackbar` when there is something to act on or undo.
+- `MField` for text input and search. The LAN PIN field is the one exception.
+- `MHaptics`, never `HapticFeedback`.
+- Each setting row has one action. Options that depend on another row go under it in `MListSubgroup` and disappear while that row is off.
+- Only assistant messages have selectable text, with one `MSelectionArea` each.
 
-- Background: `fillSubtle` only for the main sidebar/rail and the settings rail; list pane, content, details pane and settings content use `background`.
-- Two line weights: `MDivider` (`divider`) for pane borders, the window bar edge, pinned footers and menu groups; `MListDivider`, the lighter row hairline, only between adjacent rows of setting, property and action lists. No line above the first row, below the last, or under a section header.
-- Lists that drive the content pane (sidebar, diary, recycle bin, search results) have no row dividers: hover `fill`, current row `selected`, multi-selected rows `fillHover` with an 18 px round `MSelectMark`.
-- Sections are a `MListHeader` plus spacing, never a filled or outlined box.
-- A card is only a grid cell that is itself an object (media and attachment thumbnails, font and accent samples, month-calendar days): `fillSubtle`, group radius, no border, no shadow. One-dimensional lists, setting groups, forms and empty states never sit in a card.
-- Tonal blocks (`fillSubtle`) hold embedded content only: toolbar layout stage, audio and code blocks, the object summary in a confirm dialog, error logs. Status that blocks the page uses `MCallout`; field-level status is inline text.
-- Shadows belong to floating layers only (`MSurface.floating`: menus, popovers, dialogs, toasts), drag feedback and the light `MSegmentedControl` thumb.
-- Empty states and dialog headers use a bare 32 px icon (24 px in narrow panes), no tile. Unselected chips and tags are `fill` pills, never `fillSubtle`; pressed or expanded toggles use `selected`. Disabled content uses `states.disabledOpacity` only.
+## Shape
+
+Rounded surfaces and controls above 4 px use continuous corners through `MuiShape` and `MClip`; circles, pills and smaller radii stay circular. Take radii from `theme.containerRadius(...)` and `MuiRadius.forHeight(...)`. Inside a container, use `MuiRadius.inside(MuiRadius.of(context), inset)` to stay concentric.
+
+## Color
+
+Use semantic tokens from `MuiColors`, never raw Radix steps.
+
+| Use | Token |
+|---|---|
+| Page, low surface, faint tint, floating surface | `background`, `fillSubtle`, `fillTint`, `raised` |
+| Gray control at rest, hover, press | `fill`, `fillHover`, `fillPressed` |
+| Neutral ghost control on hover, press | `fill`, `fillHover` |
+| Neutral selection such as navigation | `selected`, `onSelected` |
+| Separator, outline | `divider`, `border` |
+| Secondary text and icons | `textMuted` |
+| Disabled content | `text` at `states.disabledOpacity` |
+| Primary action | `accent`, `onAccent` |
+| Secondary accent fill, search match | `accentSoft`, `onAccentSoft` |
+| Selected chip or tag | `chipSelected`, `onChipSelected` |
+| Links, emphasized text, check marks | `accentText` |
+| Danger, success, warning, info | `colors.status(...)` |
+| Heatmap, graph edges | `chartLow` / `chartHigh`, `chartIncoming` / `chartOutgoing` |
+
+Accent marks primary actions, progress, and selected or on states. Tool icons, desktop navigation, inputs and unselected controls stay gray. The mobile tab bar keeps a neutral pill and tints only its active tab and primary action.
+
+## Desktop surfaces
+
+Use one grouping device per group, never a card plus dividers or a header plus an underline.
+
+- `fillSubtle` only for the main sidebar or rail and the settings rail; other panes use `background`.
+- `MDivider` separates panes, pinned footers and menu groups. The lighter `MListDivider` goes only between rows of setting, property and action lists, not above the first row or below the last.
+- Lists that drive the content pane have no row dividers: hover `fill`, current row `selected`, multi-selected rows `fillHover` with an `MSelectMark`.
+- Sections are an `MListHeader` plus spacing, never a box.
+- Only a grid cell that is itself an object (thumbnail, font sample, calendar day) is a card: `fillSubtle`, no border or shadow.
+- `fillSubtle` blocks hold embedded content such as code, audio, logs or an object summary. Status that blocks the page uses `MCallout`.
+- Only floating layers, drag feedback and the `MSegmentedControl` thumb have shadows.
+- Empty states and dialog headers use a bare icon without a tile. Unselected chips are `fill` pills.
