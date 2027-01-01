@@ -176,7 +176,7 @@ final class RecycleBinDiariesProvider
   RecycleBinDiaries create() => RecycleBinDiaries();
 }
 
-String _$recycleBinDiariesHash() => r'524c322e5a64e53daf4562c8150c7662fa329047';
+String _$recycleBinDiariesHash() => r'e8bf9203fb25618c4067b86afa77a8a286925ab5';
 
 abstract class _$RecycleBinDiaries extends $AsyncNotifier<List<Diary>> {
   FutureOr<List<Diary>> build();

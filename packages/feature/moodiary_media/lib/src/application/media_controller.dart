@@ -57,10 +57,9 @@ class MediaItems extends _$MediaItems
   }
 
   Future<bool> tryRename(String fileName, String name) async {
-    final operationRef = ref;
     try {
       final editors = ref.read(openDiaryRegistryProvider);
-      if (!await editors.flushPendingEdits() || !operationRef.mounted) {
+      if (!await editors.flushPendingEdits() || !ref.mounted) {
         return false;
       }
       final count = await ref
@@ -68,7 +67,7 @@ class MediaItems extends _$MediaItems
           .renameMedia(type, fileName, name, onWritten: editors.reloadMedia);
       return count > 0;
     } catch (e, s) {
-      if (!operationRef.mounted) return false;
+      if (!ref.mounted) return false;
       logger.e('rename media failed: $fileName', error: e, stackTrace: s);
       return false;
     }

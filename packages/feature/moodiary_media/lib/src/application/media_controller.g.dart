@@ -50,7 +50,7 @@ final class MediaItemsProvider
   }
 }
 
-String _$mediaItemsHash() => r'0d99389dca455aa2b5850b5edb50b2ea90550e62';
+String _$mediaItemsHash() => r'2160efe3735387417c330193a87ccb716606b9ff';
 
 final class MediaItemsFamily extends $Family
     with
